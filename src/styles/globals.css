@@ -13,10 +13,11 @@
  * Every component reads these tokens — light and dark only redefine them.
  * ------------------------------------------------------------------- */
 :root {
-  --radius: 0.625rem;
+  /* Square, flush UI: no rounded corners anywhere. */
+  --radius: 0rem;
 
   /* Light theme */
-  --background: oklch(0.962 0.004 270);
+  --background: oklch(0.975 0.003 270);
   --foreground: oklch(0.21 0.012 270);
 
   --card: oklch(1 0 0);
@@ -56,7 +57,7 @@
   --success: oklch(0.6 0.15 150);
   --warning: oklch(0.7 0.16 70);
 
-  --panel-shadow: 0 1px 2px oklch(0.2 0.02 270 / 6%), 0 4px 16px -4px oklch(0.2 0.02 270 / 8%);
+  --panel-shadow: none;
   --brand-gradient: linear-gradient(135deg, oklch(0.72 0.19 55), oklch(0.6 0.22 30));
 }
 
@@ -101,7 +102,7 @@
   --success: oklch(0.74 0.16 150);
   --warning: oklch(0.82 0.15 80);
 
-  --panel-shadow: 0 1px 0 oklch(1 0 0 / 4%) inset, 0 8px 24px -8px oklch(0 0 0 / 60%);
+  --panel-shadow: none;
   --brand-gradient: linear-gradient(135deg, oklch(0.78 0.17 60), oklch(0.64 0.21 35));
 }
 
@@ -135,10 +136,11 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --shadow-panel: var(--panel-shadow);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
   --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
     Roboto, Helvetica, Arial, sans-serif;
   /* Same stack VS Code ships as its default editor font on macOS. */
@@ -189,7 +191,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
-  border-radius: 8px;
+  border-radius: 0;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -211,48 +213,20 @@ body {
 }
 
 /* react-resizable-panels v4 separators.
- * The gap between two panels *is* the resize target — there is no visible
- * grip/handle. A hairline only fades in on hover, focus or while dragging,
- * so the layout reads as clean floating cards the rest of the time. */
+ * Panels sit flush against each other: the separator *is* the 1px border
+ * between them (no gap, no grip). Its hit area is widened invisibly via the
+ * Group's resizeTargetMinimumSize, and it turns accent-coloured on
+ * hover / focus / drag. */
 [data-separator] {
-  position: relative;
-  background: transparent;
+  background: var(--color-border);
   outline: none;
+  transition: background-color 120ms ease;
 }
-[data-separator]::after {
-  content: "";
-  position: absolute;
-  border-radius: 9999px;
+[data-separator]:hover,
+[data-separator="hover"],
+[data-separator="active"],
+[data-separator="focus"] {
   background: var(--color-primary);
-  opacity: 0;
-  transition: opacity 150ms ease, transform 150ms ease;
-}
-[aria-orientation="vertical"][data-separator]::after {
-  top: 12px;
-  bottom: 12px;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%) scaleY(0.6);
-}
-[aria-orientation="horizontal"][data-separator]::after {
-  left: 12px;
-  right: 12px;
-  top: 50%;
-  height: 2px;
-  transform: translateY(-50%) scaleX(0.6);
-}
-[data-separator]:hover::after,
-[data-separator="hover"]::after,
-[data-separator="active"]::after,
-[data-separator="focus"]::after {
-  opacity: 0.85;
-  transform: translate(-50%, 0) scale(1);
-}
-[aria-orientation="horizontal"][data-separator]:hover::after,
-[aria-orientation="horizontal"][data-separator="hover"]::after,
-[aria-orientation="horizontal"][data-separator="active"]::after,
-[aria-orientation="horizontal"][data-separator="focus"]::after {
-  transform: translate(0, -50%) scale(1);
 }
 
 /* Theme switch: briefly animate surface colours only (not layout), so a

@@ -1,0 +1,341 @@
+"use client";
+
+import {
+  CheckCircle2,
+  FilePlus,
+  LayoutGrid,
+  Loader2,
+  RotateCcw,
+  Save,
+  Share2,
+  X,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { LanguageIcon } from "@/components/icons/LanguageIcon";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePlayground } from "@/context/playground-context";
+import { iconForPath, LANGUAGES, type LanguageDef } from "@/lib/languages";
+import { basename } from "@/lib/project-files";
+import { cn } from "@/lib/utils";
+import { ThemeToggle } from "./ThemeToggle";
+
+/** A square, full-height cell of the top bar, separated by a 1px border. */
+const CELL =
+  "flex h-full shrink-0 items-center justify-center border-l border-border text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40";
+
+function TopBarButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(CELL, "w-10")}
+    >
+      {children}
+    </button>
+  );
+}
+
+function LanguagePicker() {
+  const { state, lang } = usePlayground();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  function choose(target: LanguageDef) {
+    setOpen(false);
+    if (target.slug === lang.slug) return;
+    const modified = state.files.some(
+      (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
+    );
+    if (
+      (modified || state.playgroundId) &&
+      !window.confirm(
+        `Switch to ${target.name}? This opens a new ${target.name} project.`,
+      )
+    ) {
+      return;
+    }
+    router.push(target.slug === "html" ? "/" : `/${target.slug}/`);
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        title={`Language: ${lang.name}`}
+        aria-label={`Language: ${lang.name}. Change language`}
+        className="flex h-full w-10 shrink-0 items-center justify-center text-foreground outline-none transition-colors hover:bg-accent data-[popup-open]:bg-accent"
+      >
+        <LanguageIcon icon={lang.icon} monogram={lang.monogram} color={lang.color} />
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={0} className="w-auto p-0">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] font-medium text-muted-foreground">
+          <LayoutGrid className="size-3.5" />
+          Languages
+        </div>
+        <div className="grid grid-cols-6 gap-px bg-border">
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.slug}
+              type="button"
+              title={l.name}
+              aria-label={l.name}
+              aria-pressed={l.slug === lang.slug}
+              onClick={() => choose(l)}
+              className={cn(
+                "flex size-12 items-center justify-center bg-popover text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent",
+                l.slug === lang.slug &&
+                  "bg-accent shadow-[inset_0_-2px_0_var(--color-primary)]",
+              )}
+            >
+              <LanguageIcon
+                icon={l.icon}
+                monogram={l.monogram}
+                color={l.color}
+                className="size-5 text-[10px]"
+              />
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FileTabs() {
+  const { state, actions } = usePlayground();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the active tab in view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the active file changes.
+  useEffect(() => {
+    scrollRef.current
+      ?.querySelector<HTMLElement>("[data-active='true']")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [state.activePath]);
+
+  return (
+    <div
+      ref={scrollRef}
+      role="tablist"
+      aria-label="Open files"
+      className="flex h-full min-w-0 flex-1 overflow-x-auto border-l border-border [scrollbar-width:none]"
+    >
+      {state.openTabs.map((path) => {
+        const isActive = path === state.activePath;
+        const icon = iconForPath(path);
+        return (
+          <div
+            key={path}
+            data-active={isActive}
+            className={cn(
+              "group relative flex h-full shrink-0 items-center border-r border-border text-xs",
+              isActive
+                ? "bg-editor text-foreground shadow-[inset_0_2px_0_var(--color-primary)]"
+                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+            )}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              title={path}
+              onClick={() => actions.openFile(path)}
+              onAuxClick={(e) => {
+                if (e.button === 1) actions.closeTab(path);
+              }}
+              className="flex h-full items-center gap-2 pr-1 pl-3 outline-none"
+            >
+              <LanguageIcon {...icon} className="size-3.5 text-[8px]" />
+              <span className="max-w-40 truncate">{basename(path)}</span>
+            </button>
+            <button
+              type="button"
+              aria-label={`Close ${basename(path)}`}
+              onClick={() => actions.closeTab(path)}
+              className={cn(
+                "mr-1.5 flex size-5 items-center justify-center text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100",
+                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              )}
+            >
+              <X className="size-3" />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ResetButton() {
+  const { state, actions } = usePlayground();
+  const [open, setOpen] = useState(false);
+  const isResetting = state.pendingAction === "reset";
+
+  async function handleReset() {
+    const ok = await actions.reset();
+    if (ok) setOpen(false);
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        className={cn(CELL, "w-10")}
+        title="Reset"
+        aria-label="Reset playground"
+      >
+        <RotateCcw className="size-4" />
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset this playground?</AlertDialogTitle>
+          <AlertDialogDescription>
+            All files will be replaced with the starter template
+            {state.playgroundId
+              ? " and the shared link for this playground will stop working"
+              : ""}
+            . This can&apos;t be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {state.actionError && (
+          <p className="text-xs text-destructive">{state.actionError}</p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isResetting}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={(e) => {
+              e.preventDefault();
+              void handleReset();
+            }}
+            disabled={isResetting}
+          >
+            {isResetting ? "Resetting…" : "Reset"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function useActionErrorAlert() {
+  const { state } = usePlayground();
+  const lastShown = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.actionError && state.actionError !== lastShown.current) {
+      lastShown.current = state.actionError;
+      window.alert(state.actionError);
+    }
+  }, [state.actionError]);
+}
+
+/** Small confirmation for state.notice ("Saved", "Link copied…"). */
+function NoticeToast() {
+  const { state } = usePlayground();
+  return (
+    <div
+      aria-live="polite"
+      className={cn(
+        "pointer-events-none fixed inset-x-0 top-12 z-50 flex justify-center transition-all duration-200",
+        state.notice ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
+      )}
+    >
+      {state.notice && (
+        <div className="flex items-center gap-2 border border-border bg-popover px-3.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg">
+          <CheckCircle2 className="size-3.5 text-success" />
+          {state.notice}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TopBar() {
+  const { state, actions, isReadOnly } = usePlayground();
+  useActionErrorAlert();
+  const isSaving = state.pendingAction === "save";
+  const isSharing = state.pendingAction === "share";
+
+  return (
+    <header className="flex h-10 shrink-0 items-stretch border-b border-border bg-panel">
+      <LanguagePicker />
+      <div className="flex shrink-0 items-center gap-2 border-l border-border px-3">
+        <span
+          className="flex size-5 items-center justify-center font-mono text-[11px] font-bold text-white"
+          style={{ backgroundImage: "var(--brand-gradient)" }}
+          aria-hidden
+        >
+          {"{}"}
+        </span>
+        <span className="hidden text-[13px] font-semibold tracking-tight text-foreground sm:inline">
+          Playground
+        </span>
+      </div>
+
+      <FileTabs />
+
+      {isReadOnly && (
+        <button
+          type="button"
+          className={cn(CELL, "gap-1.5 px-3 text-xs font-medium")}
+          onClick={() => {
+            window.location.href = `${window.location.origin}${window.location.pathname}`;
+          }}
+        >
+          <FilePlus className="size-4" />
+          New
+        </button>
+      )}
+      {!isReadOnly && (
+        <TopBarButton
+          label={state.playgroundId ? "Save" : "Run the code once before saving"}
+          onClick={() => void actions.save()}
+          disabled={!state.playgroundId || isSaving}
+        >
+          {isSaving ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Save className="size-4" />
+          )}
+        </TopBarButton>
+      )}
+      <TopBarButton
+        label={state.canShare ? "Share" : "Save first to get a shareable link"}
+        onClick={() => void actions.share()}
+        disabled={!state.canShare || isSharing}
+      >
+        {isSharing ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Share2 className="size-4" />
+        )}
+      </TopBarButton>
+      {!isReadOnly && <ResetButton />}
+      <ThemeToggle />
+      <NoticeToast />
+    </header>
+  );
+}
