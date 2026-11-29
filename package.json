@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint",
     "check": "biome check .",
-    "check:fix": "biome check --write ."
+    "check:fix": "biome check --write .",
+    "deploy:code": "NEXT_PUBLIC_SITE_URL=https://code.devslix.com pnpm build && wrangler deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -56,6 +57,7 @@
     "eslint-config-next": "16.3.5",
     "monaco-editor": "^0.57.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.169.1"
   }
 }
