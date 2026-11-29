@@ -53,10 +53,18 @@ export function applyMonacoTheme(monaco: Monaco, mode: "dark" | "light") {
       "editorGutter.background": resolveCssVar("--color-editor-gutter"),
       "editorLineNumber.foreground": resolveCssVar("--color-muted-foreground"),
       "editorLineNumber.activeForeground": resolveCssVar("--color-foreground"),
+      "editor.lineHighlightBackground": resolveCssVar("--color-editor-line"),
+      "editor.lineHighlightBorder": "#00000000",
+      "editorWidget.background": resolveCssVar("--color-popover"),
+      "editorWidget.border": resolveCssVar("--color-border"),
+      "editorHoverWidget.background": resolveCssVar("--color-popover"),
+      "editorHoverWidget.border": resolveCssVar("--color-border"),
       "editorSuggestWidget.background": resolveCssVar("--color-popover"),
       "editorSuggestWidget.border": resolveCssVar("--color-border"),
       "editorSuggestWidget.selectedBackground": resolveCssVar("--color-accent"),
-      "editorSuggestWidget.selectedForeground": resolveCssVar("--color-accent-foreground"),
+      "editorSuggestWidget.selectedForeground": resolveCssVar(
+        "--color-accent-foreground",
+      ),
     },
   });
   monaco.editor.setTheme("app");

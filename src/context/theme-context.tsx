@@ -78,6 +78,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   function toggleTheme() {
+    // Cross-fade surface colours for the explicit toggle only (never on
+    // first paint or system changes) — see `.theme-transition` in globals.css.
+    const root = document.documentElement;
+    root.classList.add("theme-transition");
+    window.setTimeout(() => root.classList.remove("theme-transition"), 260);
     setTheme(theme === "dark" ? "light" : "dark");
   }
 
