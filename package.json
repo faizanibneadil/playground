@@ -2,6 +2,7 @@
   "name": "code-playground",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
     "predev": "node scripts/prepare-runtimes.mjs",
     "dev": "next dev",
