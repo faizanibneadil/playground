@@ -23,7 +23,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "relative inline-flex h-8 items-center justify-center rounded-md border border-border/70 bg-muted p-0.5 text-muted-foreground",
+        "relative inline-flex h-8 items-center justify-center rounded-lg border border-border bg-muted/70 p-0.5 text-muted-foreground",
         className,
       )}
       {...props}
@@ -39,8 +39,8 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative z-10 inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[5px] px-3 text-xs font-medium whitespace-nowrap transition-colors outline-none",
-        "data-[active]:text-foreground",
+        "relative z-10 inline-flex h-[26px] flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "data-[active]:text-foreground [&[data-active]_svg]:text-primary",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
@@ -57,7 +57,7 @@ function TabsIndicator({
     <TabsPrimitive.Indicator
       data-slot="tabs-indicator"
       className={cn(
-        "absolute top-0.5 bottom-0.5 left-0 z-0 rounded-[5px] border border-border/60 bg-background shadow-sm transition-[transform,width] duration-200 ease-out",
+        "absolute top-0.5 bottom-0.5 left-0 z-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-md border border-border bg-popover shadow-sm transition-[translate,width] duration-200 ease-out dark:bg-accent",
         className,
       )}
       {...props}

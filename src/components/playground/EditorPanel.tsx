@@ -44,66 +44,91 @@ export function EditorPanel() {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-border bg-panel pr-2">
-        <div className="flex h-full">
-          {FILE_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                actions.setActiveFile(tab.key);
-                requestAnimationFrame(() => editorRefs.current[tab.key]?.refresh());
-              }}
-              className={cn(
-                "relative flex items-center gap-2 px-4 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-                tab.key === activeFile && "text-foreground",
-              )}
-            >
-              <span className={cn("size-1.5 rounded-full", tab.dotClass)} />
-              {tab.label}
-              {tab.key === activeFile && (
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border bg-panel px-1.5">
+        <div
+          className="flex h-full min-w-0 items-center gap-0.5 overflow-x-auto"
+          role="tablist"
+        >
+          {FILE_TABS.map((tab) => {
+            const isActive = tab.key === activeFile;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  actions.setActiveFile(tab.key);
+                  requestAnimationFrame(() => editorRefs.current[tab.key]?.refresh());
+                }}
+                className={cn(
+                  "relative flex h-8 shrink-0 items-center gap-2 rounded-lg border border-transparent px-3 text-xs font-medium text-muted-foreground outline-none transition-colors",
+                  "hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  isActive &&
+                    "border-border bg-editor text-foreground shadow-xs hover:bg-editor",
+                )}
+              >
                 <span
                   className={cn(
-                    "absolute inset-x-3 -bottom-px h-0.5 rounded-full",
+                    "size-2 rounded-full transition-opacity",
                     tab.dotClass,
+                    !isActive && "opacity-60",
                   )}
                 />
-              )}
-            </button>
-          ))}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        <Popover>
-          <PopoverTrigger
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-            title="Editor settings"
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => editorRefs.current[activeFile]?.format()}
+            title="Format document (Shift+Alt+F)"
+            aria-label="Format document"
+            className="hidden h-7 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:flex"
           >
-            <Settings2 className="size-3.5" />
-          </PopoverTrigger>
-          <PopoverContent className="w-56">
-            <button
-              type="button"
-              onClick={() => editorRefs.current[activeFile]?.format()}
-              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+            <Sparkles className="size-3.5" />
+            Format
+          </button>
+          <Popover>
+            <PopoverTrigger
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-[popup-open]:bg-accent data-[popup-open]:text-foreground"
+              title="Editor settings"
             >
-              <Sparkles className="size-3.5 text-muted-foreground" />
-              Format document
-              <span className="ml-auto text-[10px] text-muted-foreground">⇧⌥F</span>
-            </button>
-            <div className="my-1 h-px bg-border" />
-            <Label
-              htmlFor="line-wrap"
-              className="flex items-center justify-between px-2 py-1.5"
-            >
-              Line wrap
-              <Switch
-                id="line-wrap"
-                checked={lineWrap}
-                onCheckedChange={(checked) => setLineWrap(checked)}
-              />
-            </Label>
-          </PopoverContent>
-        </Popover>
+              <Settings2 className="size-3.5" />
+            </PopoverTrigger>
+            <PopoverContent className="w-60">
+              <p className="px-2 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Editor
+              </p>
+              <button
+                type="button"
+                onClick={() => editorRefs.current[activeFile]?.format()}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+              >
+                <Sparkles className="size-3.5 text-muted-foreground" />
+                Format document
+                <kbd className="ml-auto rounded border border-border bg-muted px-1 font-sans text-[10px] text-muted-foreground">
+                  ⇧⌥F
+                </kbd>
+              </button>
+              <div className="my-1 h-px bg-border" />
+              <Label
+                htmlFor="line-wrap"
+                className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-accent"
+              >
+                Line wrap
+                <Switch
+                  id="line-wrap"
+                  checked={lineWrap}
+                  onCheckedChange={(checked) => setLineWrap(checked)}
+                />
+              </Label>
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       <div className="relative min-h-0 flex-1">

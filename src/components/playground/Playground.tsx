@@ -2,8 +2,8 @@
 
 import { BookOpen, Code, Eye, type LucideIcon, Terminal } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, useState } from "react";
-import { Group, Panel } from "react-resizable-panels";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { Group, Panel, useDefaultLayout } from "react-resizable-panels";
 import { usePlayground } from "@/context/playground-context";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -16,17 +16,53 @@ import { ResizeHandle } from "./ResizeHandle";
 // Tiptap (the rich-text editor, ProseMirror, StarterKit's node/mark set)
 // only matters once someone opens the Theory tab, so it's loaded on
 // demand rather than bundled into the initial JS for the Practical view.
-const TheoryPanel = dynamic(() => import("./TheoryPanel").then((mod) => mod.TheoryPanel), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-      Loading editor…
-    </div>
-  ),
-});
+const TheoryPanel = dynamic(
+  () => import("./TheoryPanel").then((mod) => mod.TheoryPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+        Loading editor…
+      </div>
+    ),
+  },
+);
 
 // The header is a fixed-height Panel (not user-resizable).
-const HEADER_HEIGHT = 48;
+const HEADER_HEIGHT = 52;
+
+/** Rounded, bordered surface every desktop pane floats in. The gaps
+ * between cards double as the (invisible) resize targets. */
+function PanelCard({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "h-full overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** localStorage, guarded — it can throw in private mode / blocked storage. */
+const layoutStorage = {
+  getItem(key: string) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key: string, value: string) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Ignore — the layout still works, it just isn't remembered.
+    }
+  },
+};
 
 export function Playground() {
   const { state } = usePlayground();
@@ -47,31 +83,77 @@ export function Playground() {
       <Panel id="main-content" minSize={120}>
         {isMobile ? (
           <MobileView />
-        ) : state.mainView === "theory" ? (
-          <TheoryPanel />
         ) : (
-          <DesktopPracticalView />
+          <div className="h-full px-2 pb-2">
+            {state.mainView === "theory" ? (
+              <PanelCard>
+                <TheoryPanel />
+              </PanelCard>
+            ) : (
+              <DesktopPracticalView />
+            )}
+          </div>
         )}
       </Panel>
     </Group>
   );
 }
 
+const noopSubscribe = () => () => {};
+
+/** false while hydrating server-rendered HTML, true on every client render. */
+function useIsHydrated() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 function DesktopPracticalView() {
+  // Remembers the user's panel sizes between visits. Saved sizes only exist
+  // in the browser, so the panels are never server-rendered (that would
+  // hydrate with the default sizes and mismatch). A pure client render —
+  // e.g. the static export — mounts them straight away.
+  const isHydrated = useIsHydrated();
+  const columns = useDefaultLayout({
+    id: "playground:layout:columns",
+    storage: layoutStorage,
+  });
+  const rows = useDefaultLayout({ id: "playground:layout:rows", storage: layoutStorage });
+
+  if (!isHydrated) return null;
+
   return (
-    <Group orientation="horizontal" className="h-full">
-      <Panel id="editor" defaultSize={50} minSize={20}>
-        <EditorPanel />
+    <Group
+      orientation="horizontal"
+      className="h-full"
+      defaultLayout={columns.defaultLayout}
+      onLayoutChanged={columns.onLayoutChanged}
+    >
+      <Panel id="editor" defaultSize="50%" minSize="20%">
+        <PanelCard>
+          <EditorPanel />
+        </PanelCard>
       </Panel>
       <ResizeHandle direction="horizontal" />
-      <Panel id="preview-console-column" defaultSize={50} minSize={20}>
-        <Group orientation="vertical" className="h-full">
-          <Panel id="preview" defaultSize={70} minSize={15}>
-            <PreviewPanel />
+      <Panel id="preview-console-column" defaultSize="50%" minSize="20%">
+        <Group
+          orientation="vertical"
+          className="h-full"
+          defaultLayout={rows.defaultLayout}
+          onLayoutChanged={rows.onLayoutChanged}
+        >
+          <Panel id="preview" defaultSize="68%" minSize="15%">
+            <PanelCard>
+              <PreviewPanel />
+            </PanelCard>
           </Panel>
           <ResizeHandle direction="vertical" />
-          <Panel id="console" defaultSize={30} minSize={10}>
-            <ConsolePanel />
+          <Panel id="console" defaultSize="32%" minSize="10%">
+            <PanelCard>
+              <ConsolePanel />
+            </PanelCard>
           </Panel>
         </Group>
       </Panel>
@@ -120,7 +202,7 @@ function MobileView() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="relative min-h-0 flex-1">
+      <div className="relative mx-2 min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-panel shadow-panel">
         {isTheory ? (
           <TheoryPanel />
         ) : (
@@ -139,7 +221,7 @@ function MobileView() {
       </div>
       <nav
         aria-label="Playground view"
-        className="flex h-12 shrink-0 items-center justify-around border-t border-border bg-panel"
+        className="m-2 grid h-14 shrink-0 grid-cols-4 gap-1 rounded-xl border border-border bg-panel p-1 shadow-panel"
       >
         {MOBILE_PANES.map(({ id, label, icon: Icon }) => (
           <button
@@ -148,11 +230,11 @@ function MobileView() {
             aria-pressed={activePane === id}
             onClick={() => selectPane(id)}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
-              activePane === id && "bg-accent text-foreground",
+              "flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+              activePane === id && "bg-accent text-foreground shadow-sm",
             )}
           >
-            <Icon className="size-3.5" />
+            <Icon className={cn("size-4", activePane === id && "text-primary")} />
             {label}
           </button>
         ))}

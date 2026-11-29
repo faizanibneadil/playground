@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { FolderCode, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { usePlayground } from "@/context/playground-context";
@@ -35,7 +35,9 @@ export function ProjectNameField() {
         ref={inputRef}
         value={draft}
         onChange={(e) =>
-          setDraft(sanitizeProjectNameInput(e.target.value).slice(0, MAX_PROJECT_NAME_LENGTH))
+          setDraft(
+            sanitizeProjectNameInput(e.target.value).slice(0, MAX_PROJECT_NAME_LENGTH),
+          )
         }
         onBlur={commit}
         onKeyDown={(e) => {
@@ -52,7 +54,7 @@ export function ProjectNameField() {
         spellCheck={false}
         placeholder="project-name"
         maxLength={MAX_PROJECT_NAME_LENGTH}
-        className="h-6 w-32 font-mono text-xs sm:w-44"
+        className="h-8 w-40 rounded-lg bg-panel font-mono text-xs sm:w-56"
       />
     );
   }
@@ -66,12 +68,13 @@ export function ProjectNameField() {
       }}
       title="Click to rename this project"
       className={cn(
-        "group flex h-6 max-w-[70vw] items-center gap-1.5 truncate rounded-md border border-transparent px-2 font-mono text-xs text-muted-foreground",
-        "hover:border-border hover:bg-secondary/60 hover:text-foreground transition-colors",
+        "group flex h-8 min-w-0 max-w-[60vw] items-center gap-2 rounded-lg border border-transparent px-2.5 font-mono text-xs text-foreground/80 outline-none md:max-w-[28vw]",
+        "transition-colors hover:border-border hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
+      <FolderCode className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{projectName}</span>
-      <Pencil className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
+      <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </button>
   );
 }
