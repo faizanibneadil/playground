@@ -247,24 +247,27 @@ function PanelSlot({
   );
 }
 
-/** Ctrl (Cmd on Mac) + mouse wheel scrolls the workspace sideways, so a
- * plain mouse can move between panels without the horizontal scrollbar. */
-function useModifierWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+/** Shift + mouse wheel scrolls the workspace sideways, so a plain mouse can
+ * move between panels without the horizontal scrollbar. Ctrl/Cmd + wheel is
+ * deliberately left alone — browsers use it for zoom. */
+function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      // Nothing to scroll: leave the browser's own Ctrl+wheel behaviour alone.
+      // Only plain Shift + wheel; Ctrl/Cmd (zoom) and Alt combos are left alone.
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Nothing to scroll sideways: keep the normal Shift+wheel behaviour.
       if (el.scrollWidth <= el.clientWidth) return;
       e.preventDefault();
-      e.stopPropagation(); // Monaco and other panels must not see it.
+      e.stopPropagation(); // Monaco and other panels must not scroll too.
       const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? el.clientWidth : 1;
+      // Shift+wheel arrives as deltaX on some systems (macOS) and as deltaY on others.
       el.scrollLeft +=
         (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * unit;
     };
     // Capture + non-passive: runs before the editor's own wheel handling
-    // and is allowed to cancel the browser's Ctrl+wheel zoom.
+    // (Monaco would otherwise scroll its own content sideways).
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
     return () => el.removeEventListener("wheel", onWheel, { capture: true });
   }, [ref]);
@@ -272,7 +275,7 @@ function useModifierWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
 
 export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  useModifierWheelScroll(scrollerRef);
+  useShiftWheelScroll(scrollerRef);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
   const { widths, setWidths, hidden } = layout;
