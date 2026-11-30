@@ -17,8 +17,10 @@ import { cn } from "@/lib/utils";
  * panel on its left — the panels to the right just move over — so making a
  * panel bigger grows the workspace and it scrolls horizontally instead of
  * squeezing its neighbours. The editor (the `fill` panel) also stretches to
- * use any spare width. Panels can be closed (X) and reopened from the top
- * bar; widths and visibility are remembered in localStorage.
+ * use any spare width (or, with the editor closed, the last open panel).
+ * Every panel — the editor too — can be closed (X) and reopened from the
+ * top bar; closing the last one leaves the project (`onEmpty`). Widths and
+ * visibility are remembered in localStorage.
  */
 
 export type PanelId = "files" | "editor" | "output" | "ai" | "theory";
@@ -30,8 +32,6 @@ export interface PanelSpec {
   minWidth: number;
   /** Stretches to fill free space (the editor). */
   fill?: boolean;
-  /** Can't be closed. */
-  pinned?: boolean;
 }
 
 export const PANELS: PanelSpec[] = [
@@ -42,7 +42,6 @@ export const PANELS: PanelSpec[] = [
     defaultWidth: 400,
     minWidth: 320,
     fill: true,
-    pinned: true,
   },
   { id: "output", label: "Preview / Output", defaultWidth: 430, minWidth: 260 },
   { id: "ai", label: "AI Chat", defaultWidth: 320, minWidth: 260 },
@@ -70,6 +69,11 @@ function readStored(): StoredLayout | null {
     return null;
   }
 }
+
+/** A layout with every panel closed is never restored — it would open a
+ * language with nothing on screen. */
+const isAllHidden = (hidden: Iterable<PanelId>) =>
+  PANELS.every((p) => new Set(hidden).has(p.id));
 
 function writeStored(layout: StoredLayout) {
   try {
@@ -100,7 +104,15 @@ const defaultWidths = () =>
     number
   >;
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
+export function WorkspaceProvider({
+  children,
+  onEmpty,
+}: {
+  children: ReactNode;
+  /** Called when the last open panel is about to close. Return false to
+   * keep it open (e.g. the user cancelled). */
+  onEmpty?: () => boolean;
+}) {
   const [widths, setWidths] = useState<Record<PanelId, number>>(defaultWidths);
   const [hidden, setHidden] = useState<Set<PanelId>>(() => new Set(DEFAULT_HIDDEN));
   // Saving starts only once the stored layout has been applied, so the
@@ -112,24 +124,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const stored = readStored();
     if (stored) {
       setWidths((w) => ({ ...w, ...stored.widths }));
-      setHidden(
-        new Set(stored.hidden.filter((id) => !PANELS.find((p) => p.id === id)?.pinned)),
-      );
+      if (!isAllHidden(stored.hidden)) setHidden(new Set(stored.hidden));
     }
     setRestored(true);
   }, []);
 
   useEffect(() => {
-    if (restored) writeStored({ widths, hidden: [...hidden] });
+    if (!restored) return;
+    writeStored({ widths, hidden: isAllHidden(hidden) ? DEFAULT_HIDDEN : [...hidden] });
   }, [widths, hidden, restored]);
 
-  const setOpen = (id: PanelId, open: boolean) =>
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (open) next.delete(id);
-      else if (!PANELS.find((p) => p.id === id)?.pinned) next.add(id);
-      return next;
-    });
+  const setOpen = (id: PanelId, open: boolean) => {
+    const next = new Set(hidden);
+    if (open) next.delete(id);
+    else next.add(id);
+    // Closing the last panel leaves the project — unless onEmpty says no.
+    if (!open && isAllHidden(next) && onEmpty && !onEmpty()) return;
+    setHidden(next);
+  };
 
   const value: WorkspaceContextValue = {
     isOpen: (id) => !hidden.has(id),
@@ -217,12 +229,14 @@ function ResizeHandle({
 
 function PanelSlot({
   spec,
+  fill,
   width,
   children,
   onResize,
   onReset,
 }: {
   spec: PanelSpec;
+  fill: boolean;
   width: number;
   children: ReactNode;
   onResize: (width: number) => void;
@@ -237,7 +251,7 @@ function PanelSlot({
         style={{ width, minWidth: width }}
         className={cn(
           "h-full shrink-0 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
-          spec.fill && "grow",
+          fill && "grow",
         )}
       >
         {children}
@@ -280,6 +294,8 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
   const { widths, setWidths, hidden } = layout;
   const visible = PANELS.filter((p) => !hidden.has(p.id));
+  // The editor fills spare width; with it closed, the last open panel does.
+  const filler = visible.find((p) => p.fill) ?? visible.at(-1);
 
   return (
     <div
@@ -292,6 +308,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
           <PanelSlot
             key={spec.id}
             spec={spec}
+            fill={spec === filler}
             width={widths[spec.id] ?? spec.defaultWidth}
             onResize={(w) =>
               setWidths((prev) => ({

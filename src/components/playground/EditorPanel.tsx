@@ -7,6 +7,7 @@ import { usePlayground } from "@/context/playground-context";
 import { prettierParserFor } from "@/lib/format-code";
 import { cn } from "@/lib/utils";
 import type { CodeEditorHandle } from "./CodeEditor";
+import { PanelClose } from "./PanelClose";
 
 // Monaco and Prettier are the heaviest dependencies here — loaded lazily,
 // client-side only.
@@ -64,6 +65,7 @@ export function EditorPanel() {
           <Sparkles className="size-3.5" />
           Format
         </button>
+        <PanelClose id="editor" />
       </div>
 
       <div className="relative min-h-0 flex-1">

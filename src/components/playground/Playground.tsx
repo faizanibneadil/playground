@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { AiChatPanel } from "./AiChatPanel";
@@ -14,11 +15,34 @@ import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
  * Layout: top bar, then a horizontally scrollable row of panel cards —
  * Files | Editor | Preview/Output | AI Chat | Theory. Each card can be
  * resized (the workspace grows and scrolls rather than squeezing the
- * others) and closed; closed panels come back from the top bar.
+ * others) and closed; closed panels come back from the top bar. Closing
+ * the last panel returns to the initial state: "/" with no language.
  */
 export function Playground() {
+  const { state, lang } = usePlayground();
+  const router = useRouter();
+
+  function leaveProject() {
+    const edited =
+      state.theory.replace(/<[^>]*>/g, "").trim() !== "" ||
+      state.files.length !== lang.starter.length ||
+      state.files.some(
+        (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
+      );
+    if (
+      edited &&
+      !window.confirm(
+        "Close all panels and go back to the start page? Unsaved changes in this project will be lost.",
+      )
+    ) {
+      return false;
+    }
+    router.push("/");
+    return true;
+  }
+
   return (
-    <WorkspaceProvider>
+    <WorkspaceProvider onEmpty={leaveProject}>
       <div className="flex h-dvh flex-col bg-background">
         <TopBar />
         <Workspace

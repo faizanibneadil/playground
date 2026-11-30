@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  Code2,
   FilePlus,
   FolderTree,
   Loader2,
@@ -236,6 +237,7 @@ function NoticeToast() {
 
 const PANEL_TOGGLES: { id: PanelId; label: string; icon: typeof Bot }[] = [
   { id: "files", label: "Files", icon: FolderTree },
+  { id: "editor", label: "Editor", icon: Code2 },
   { id: "output", label: "Preview / Output", icon: MonitorPlay },
   { id: "ai", label: "AI Chat", icon: Bot },
   { id: "theory", label: "Theory", icon: BookOpen },
