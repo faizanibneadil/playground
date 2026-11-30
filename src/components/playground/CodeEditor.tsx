@@ -4,6 +4,7 @@ import Editor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { useTheme } from "@/context/theme-context";
+import { fontZoomStep, useFontZoom } from "@/hooks/use-font-zoom";
 import { formatCode, prettierParserFor } from "@/lib/format-code";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
@@ -38,6 +39,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     onChangeRef.current = onChange;
     const activeRef = useRef(activePath);
     activeRef.current = activePath;
+
+    const { size: fontSize, zoom } = useFontZoom({
+      storageKey: "playground:editor-font-size",
+      defaultSize: EDITOR_FONT_SIZE,
+    });
+    const zoomRef = useRef(zoom);
+    zoomRef.current = zoom;
 
     const active = files.find((f) => f.path === activePath);
     const language = monacoLanguageForPath(activePath);
@@ -117,8 +125,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         onChange={(v) => onChangeRef.current(activeRef.current, v ?? "")}
         options={{
           fontFamily: EDITOR_FONT_FAMILY,
-          fontSize: EDITOR_FONT_SIZE,
-          lineHeight: lineHeightFor(EDITOR_FONT_SIZE),
+          fontSize,
+          lineHeight: lineHeightFor(fontSize),
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           // Follows its container via ResizeObserver: panel drags etc.
@@ -202,6 +210,15 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             run: () => {
               void format();
             },
+          });
+
+          // Font zoom while the editor has focus — see use-font-zoom.ts.
+          editorInstance.onKeyDown((e) => {
+            const step = fontZoomStep(e.browserEvent);
+            if (step === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            zoomRef.current(step);
           });
 
           // VS Code's "View: Toggle Word Wrap" (Alt+Z) — the standalone
