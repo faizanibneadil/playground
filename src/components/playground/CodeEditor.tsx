@@ -23,7 +23,6 @@ interface CodeEditorProps {
   files: ProjectFile[];
   activePath: string;
   onChange: (path: string, value: string) => void;
-  lineWrap?: boolean;
   readOnly?: boolean;
   className?: string;
 }
@@ -31,10 +30,7 @@ interface CodeEditorProps {
 const uriFor = (path: string) => `file:///${path}`;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
-  function CodeEditor(
-    { files, activePath, onChange, lineWrap = true, readOnly = false, className },
-    ref,
-  ) {
+  function CodeEditor({ files, activePath, onChange, readOnly = false, className }, ref) {
     const { theme } = useTheme();
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<Monaco | null>(null);
@@ -77,12 +73,11 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
 
     useEffect(() => {
       editorRef.current?.updateOptions({
-        wordWrap: lineWrap ? "on" : "off",
         readOnly,
         // The auto-close-tag on-type provider only matters for HTML.
         formatOnType: language === "html",
       });
-    }, [lineWrap, readOnly, language]);
+    }, [readOnly, language]);
 
     // Keep a model per file in sync: create new ones, push external changes
     // (format, rename, reset, load) into background models, drop deleted ones.
@@ -132,7 +127,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           fixedOverflowWidgets: true,
           tabSize: 2,
           insertSpaces: true,
-          wordWrap: lineWrap ? "on" : "off",
+          // wordWrap is left at Monaco's default ("off") and not set here —
+          // these options are re-applied on re-render and would undo Alt+Z.
           readOnly,
           bracketPairColorization: { enabled: true },
           renderLineHighlight: "all",
@@ -205,6 +201,18 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF],
             run: () => {
               void format();
+            },
+          });
+
+          // VS Code's "View: Toggle Word Wrap" (Alt+Z) — the standalone
+          // Monaco build doesn't ship it.
+          editorInstance.addAction({
+            id: "editor.action.toggleWordWrap",
+            label: "View: Toggle Word Wrap",
+            keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyZ],
+            run: (ed) => {
+              const wrapped = ed.getOption(monaco.editor.EditorOption.wordWrap) !== "off";
+              ed.updateOptions({ wordWrap: wrapped ? "off" : "on" });
             },
           });
 

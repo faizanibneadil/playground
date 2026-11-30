@@ -1,11 +1,8 @@
 "use client";
 
-import { ChevronRight, FileCode2, Settings2, Sparkles, WrapText } from "lucide-react";
+import { ChevronRight, FileCode2, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Switch } from "@/components/ui/switch";
+import { useRef } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { prettierParserFor } from "@/lib/format-code";
 import { cn } from "@/lib/utils";
@@ -27,7 +24,6 @@ const TOOL =
 
 export function EditorPanel() {
   const { state, actions } = usePlayground();
-  const [lineWrap, setLineWrap] = useState(true);
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const { activePath } = state;
   const canFormat = activePath ? prettierParserFor(activePath) !== null : false;
@@ -68,31 +64,6 @@ export function EditorPanel() {
           <Sparkles className="size-3.5" />
           Format
         </button>
-        <Popover>
-          <PopoverTrigger
-            className={cn(TOOL, "w-7 justify-center px-0 data-[popup-open]:bg-accent")}
-            title="Editor settings"
-            aria-label="Editor settings"
-          >
-            <Settings2 className="size-3.5" />
-          </PopoverTrigger>
-          <PopoverContent className="w-56 p-1.5" sideOffset={6}>
-            <Label
-              htmlFor="line-wrap"
-              className="flex items-center justify-between rounded-md px-2.5 py-2 hover:bg-accent"
-            >
-              <span className="flex items-center gap-2">
-                <WrapText className="size-3.5 text-muted-foreground" />
-                Line wrap
-              </span>
-              <Switch
-                id="line-wrap"
-                checked={lineWrap}
-                onCheckedChange={(checked) => setLineWrap(checked)}
-              />
-            </Label>
-          </PopoverContent>
-        </Popover>
       </div>
 
       <div className="relative min-h-0 flex-1">
@@ -103,7 +74,6 @@ export function EditorPanel() {
               files={state.files}
               activePath={activePath}
               onChange={(path, value) => actions.setFileContent(path, value)}
-              lineWrap={lineWrap}
             />
           </div>
         ) : (
