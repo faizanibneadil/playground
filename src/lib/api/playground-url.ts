@@ -1,5 +1,6 @@
 const API_BASE = process.env.NEXT_PUBLIC_URL_SERVICE_URL ?? "https://url.devslix.com/api";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://playground.devslix.com";
+
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Saved playground payload.

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LANGUAGE_BLURBS } from "@/components/landing/content";
 import { Playground } from "@/components/playground/Playground";
 import { PlaygroundProvider } from "@/context/playground-context";
 import { getLanguage, LANGUAGES } from "@/lib/languages";
@@ -18,9 +19,16 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { language } = await params;
   const lang = getLanguage(language);
+  const info = LANGUAGE_BLURBS[lang.slug];
+  const title = `${lang.name} Playground — Online Editor & Compiler`;
+  const description = `Write, run and share ${lang.name} code online, free and right in your browser.${info ? ` ${info.blurb}` : ""}`;
+  const url = `/${lang.slug}/`;
   return {
-    title: `${lang.name} Playground — online editor & compiler`,
-    description: `Write, run and share ${lang.name} code online.`,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url },
+    twitter: { title, description },
   };
 }
 
