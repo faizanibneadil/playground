@@ -287,7 +287,15 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
-export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
+export function Workspace({
+  panels,
+  trailing,
+}: {
+  panels: Record<PanelId, ReactNode>;
+  /** Fixed content after the last panel (the shortcuts strip): not a panel —
+   * never resized, closed or toggled. */
+  trailing?: ReactNode;
+}) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   useShiftWheelScroll(scrollerRef);
   const layout = useContext(WorkspaceLayoutContext);
@@ -323,6 +331,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
             {panels[spec.id]}
           </PanelSlot>
         ))}
+        {trailing}
       </div>
     </div>
   );

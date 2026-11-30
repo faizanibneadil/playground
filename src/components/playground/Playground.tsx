@@ -7,6 +7,7 @@ import { AiChatPanel } from "./AiChatPanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
 import { OutputPanel } from "./OutputPanel";
+import { ShortcutsPanel } from "./ShortcutsPanel";
 import { TheoryCard } from "./TheoryCard";
 import { TopBar } from "./TopBar";
 import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
@@ -53,6 +54,7 @@ export function Playground() {
             ai: <AiChatPanel />,
             theory: <TheoryCard />,
           }}
+          trailing={<ShortcutsPanel />}
         />
       </div>
       <Shortcuts />

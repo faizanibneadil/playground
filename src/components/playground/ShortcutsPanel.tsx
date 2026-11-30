@@ -1,0 +1,62 @@
+"use client";
+
+import { Keyboard } from "lucide-react";
+import { SHORTCUT_GROUPS, shortcutKeys, usePlatform } from "@/lib/shortcuts";
+
+/**
+ * Always-last strip of the workspace listing the keyboard shortcuts for the
+ * viewer's platform. Deliberately not a card: no border, no background, not
+ * resizable and not in the top bar's panel toggles.
+ */
+export function ShortcutsPanel() {
+  const platform = usePlatform();
+  return (
+    <aside
+      aria-label="Keyboard shortcuts"
+      data-shortcuts-panel
+      className="flex h-full w-72 shrink-0 flex-col"
+    >
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-3">
+        <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
+          <Keyboard className="size-3.5" />
+        </span>
+        <span className="text-xs font-semibold text-foreground">Shortcuts</span>
+        <span className="text-[10px] text-muted-foreground">
+          {platform === "mac" ? "macOS" : "Windows / Linux"}
+        </span>
+      </div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pt-1 pb-4">
+        {SHORTCUT_GROUPS.map((group) => (
+          <section key={group.title} aria-label={group.title}>
+            <h3 className="mb-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              {group.title}
+            </h3>
+            <dl className="space-y-1">
+              {group.items.map((s) => (
+                <div
+                  key={s.action}
+                  className="flex items-center justify-between gap-3 py-0.5"
+                >
+                  <dt className="min-w-0 text-[12px] leading-tight text-foreground/90">
+                    {s.action}
+                  </dt>
+                  <dd className="flex shrink-0 items-center gap-0.5">
+                    {shortcutKeys(s, platform).map((k, i) => (
+                      <kbd
+                        // biome-ignore lint/suspicious/noArrayIndexKey: keys can repeat.
+                        key={i}
+                        className="min-w-5 rounded border border-border border-b-2 px-1 py-px text-center font-mono text-[10.5px] leading-4 text-muted-foreground"
+                      >
+                        {k}
+                      </kbd>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </aside>
+  );
+}
