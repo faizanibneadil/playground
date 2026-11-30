@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 
 // Self-hosted UI font (no external Google Fonts network call at build or
-// runtime). The code editor intentionally uses the system Menlo/Monaco
-// stack instead — see globals.css — matching VS Code's own default macOS
-// editor font rather than a bundled webfont.
+// runtime). The code editor uses VS Code's default macOS editor font
+// (Menlo); off macOS it falls back to DejaVu Sans Mono — the open-source
+// font Menlo is derived from — self-hosted below, so the editor looks the
+// same everywhere.
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
+import "@fontsource/dejavu-mono/400.css";
+import "@fontsource/dejavu-mono/700.css";
 
 // Fonts used by the shadcn/typeset preset (.typeset-docs) — see
 // globals.css. Self-hosted via @fontsource rather than next/font/google

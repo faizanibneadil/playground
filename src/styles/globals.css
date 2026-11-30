@@ -142,8 +142,9 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
     Roboto, Helvetica, Arial, sans-serif;
-  /* Same stack VS Code ships as its default editor font on macOS. */
-  --font-mono: Menlo, Monaco, "Courier New", monospace;
+  /* VS Code's default macOS editor font (Menlo). Elsewhere it falls back to
+     DejaVu Mono (self-hosted) — the open-source font Menlo is based on. */
+  --font-mono: Menlo, Monaco, "DejaVu Mono", "Courier New", monospace;
   /* Fonts consumed by the shadcn/typeset preset below — not used by the
      rest of the app chrome. */
   --font-oxanium: "Oxanium", "Segoe UI", ui-sans-serif, sans-serif;

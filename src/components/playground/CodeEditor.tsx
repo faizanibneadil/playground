@@ -7,6 +7,7 @@ import { useTheme } from "@/context/theme-context";
 import { formatCode, prettierParserFor } from "@/lib/format-code";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
+import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE, lineHeightFor } from "@/lib/monaco/font";
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
@@ -120,9 +121,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         }
         onChange={(v) => onChangeRef.current(activeRef.current, v ?? "")}
         options={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 13,
-          lineHeight: 21,
+          fontFamily: EDITOR_FONT_FAMILY,
+          fontSize: EDITOR_FONT_SIZE,
+          lineHeight: lineHeightFor(EDITOR_FONT_SIZE),
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           // Follows its container via ResizeObserver: panel drags etc.
@@ -206,6 +207,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
               void format();
             },
           });
+
+          // The self-hosted fallback font may finish loading after Monaco
+          // measured its glyphs — re-measure so the cursor lines up.
+          void document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
 
           registerAutoCloseTag(monaco, editorInstance, "html");
           registerTagRenameSync(monaco, "html");
