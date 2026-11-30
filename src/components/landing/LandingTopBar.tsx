@@ -1,15 +1,17 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { LanguagePicker } from "@/components/playground/LanguagePicker";
+import { BrandMark } from "@/components/playground/BrandMark";
 import { ThemeToggle } from "@/components/playground/ThemeToggle";
 
-/** Top bar of the initial state: no language selected yet, so the picker shows the logo. */
+/** Top bar of the initial state: just the logo (no language yet) and the theme toggle. */
 export function LandingTopBar() {
-  const router = useRouter();
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
-      <LanguagePicker current={null} onChoose={(l) => router.push(`/${l.slug}/`)} />
+      <span
+        role="img"
+        aria-label="Code Playground"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-panel shadow-xs"
+      >
+        <BrandMark />
+      </span>
       <span className="flex-1" />
       <ThemeToggle />
     </header>

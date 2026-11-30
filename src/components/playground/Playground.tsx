@@ -6,6 +6,7 @@ import { usePlayground } from "@/context/playground-context";
 import { AiChatPanel } from "./AiChatPanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
+import { LanguagePanelProvider, LanguagesPanel } from "./LanguagesPanel";
 import { OutputPanel } from "./OutputPanel";
 import { ShortcutsPanel } from "./ShortcutsPanel";
 import { TheoryCard } from "./TheoryCard";
@@ -44,19 +45,22 @@ export function Playground() {
 
   return (
     <WorkspaceProvider onEmpty={leaveProject}>
-      <div className="flex h-dvh flex-col bg-background">
-        <TopBar />
-        <Workspace
-          panels={{
-            files: <FileExplorer />,
-            editor: <EditorPanel />,
-            output: <OutputPanel />,
-            ai: <AiChatPanel />,
-            theory: <TheoryCard />,
-          }}
-          trailing={<ShortcutsPanel />}
-        />
-      </div>
+      <LanguagePanelProvider>
+        <div className="flex h-dvh flex-col bg-background">
+          <TopBar />
+          <Workspace
+            panels={{
+              files: <FileExplorer />,
+              editor: <EditorPanel />,
+              output: <OutputPanel />,
+              ai: <AiChatPanel />,
+              theory: <TheoryCard />,
+            }}
+            leading={<LanguagesPanel />}
+            trailing={<ShortcutsPanel />}
+          />
+        </div>
+      </LanguagePanelProvider>
       <Shortcuts />
     </WorkspaceProvider>
   );

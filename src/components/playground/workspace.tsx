@@ -30,6 +30,8 @@ export interface PanelSpec {
   label: string;
   defaultWidth: number;
   minWidth: number;
+  /** Upper bound for resizing (and for filling spare width). */
+  maxWidth?: number;
   /** Stretches to fill free space (the editor). */
   fill?: boolean;
 }
@@ -43,7 +45,14 @@ export const PANELS: PanelSpec[] = [
     minWidth: 320,
     fill: true,
   },
-  { id: "output", label: "Preview / Output", defaultWidth: 430, minWidth: 260 },
+  // Between a small phone (320px) and a Full HD TV screen (1920px) wide.
+  {
+    id: "output",
+    label: "Preview / Output",
+    defaultWidth: 430,
+    minWidth: 320,
+    maxWidth: 1920,
+  },
   { id: "ai", label: "AI Chat", defaultWidth: 320, minWidth: 260 },
   { id: "theory", label: "Theory", defaultWidth: 400, minWidth: 260 },
 ];
@@ -97,6 +106,9 @@ export function useWorkspace() {
   if (!ctx) throw new Error("useWorkspace must be used within a WorkspaceProvider");
   return ctx;
 }
+
+const clampWidth = (spec: PanelSpec, w: number) =>
+  Math.min(spec.maxWidth ?? Number.POSITIVE_INFINITY, Math.max(spec.minWidth, w));
 
 const defaultWidths = () =>
   Object.fromEntries(PANELS.map((p) => [p.id, p.defaultWidth])) as Record<
@@ -185,6 +197,7 @@ function ResizeHandle({
       aria-orientation="vertical"
       aria-label={`Resize ${spec.label}`}
       aria-valuemin={spec.minWidth}
+      aria-valuemax={spec.maxWidth}
       aria-valuenow={Math.round(panelRef.current?.offsetWidth ?? spec.defaultWidth)}
       tabIndex={0}
       data-dragging={dragging}
@@ -248,7 +261,7 @@ function PanelSlot({
       <div
         ref={ref}
         data-panel={spec.id}
-        style={{ width, minWidth: width }}
+        style={{ width, minWidth: width, maxWidth: spec.maxWidth }}
         className={cn(
           "h-full shrink-0 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
           fill && "grow",
@@ -289,9 +302,12 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
 
 export function Workspace({
   panels,
+  leading,
   trailing,
 }: {
   panels: Record<PanelId, ReactNode>;
+  /** Fixed content before the first panel (the language list, when open). */
+  leading?: ReactNode;
   /** Fixed content after the last panel (the shortcuts strip): not a panel —
    * never resized, closed or toggled. */
   trailing?: ReactNode;
@@ -312,16 +328,17 @@ export function Workspace({
       className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-2"
     >
       <div className="flex h-full min-w-full w-max">
+        {leading}
         {visible.map((spec) => (
           <PanelSlot
             key={spec.id}
             spec={spec}
             fill={spec === filler}
-            width={widths[spec.id] ?? spec.defaultWidth}
+            width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth)}
             onResize={(w) =>
               setWidths((prev) => ({
                 ...prev,
-                [spec.id]: Math.max(spec.minWidth, Math.round(w)),
+                [spec.id]: clampWidth(spec, Math.round(w)),
               }))
             }
             onReset={() =>

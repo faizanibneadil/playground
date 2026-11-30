@@ -24,21 +24,6 @@ export interface ShortcutGroup {
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
-    title: "Run",
-    items: [
-      { action: "Run code / refresh preview", keys: ["mod", "enter"] },
-      { action: "Send a line to input()", keys: ["enter"] },
-    ],
-  },
-  {
-    title: "Editor",
-    items: [
-      { action: "Command palette", keys: ["F1"] },
-      { action: "Format document", keys: ["shift", "alt", "F"] },
-      { action: "Toggle word wrap", keys: ["alt", "Z"] },
-    ],
-  },
-  {
     title: "Font size",
     items: [
       { action: "Bigger (editor / Theory)", keys: ["mod", "shift", "+"] },
@@ -48,7 +33,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: "Workspace",
-    items: [{ action: "Scroll panels sideways", keys: ["shift", "Wheel"] }],
+    items: [{ action: "Scroll panels sideways", keys: ["shift", "wheel"] }],
   },
 ];
 

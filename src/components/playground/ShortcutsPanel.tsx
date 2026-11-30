@@ -1,6 +1,6 @@
 "use client";
 
-import { Keyboard } from "lucide-react";
+import { Keyboard, Mouse } from "lucide-react";
 import { SHORTCUT_GROUPS, shortcutKeys, usePlatform } from "@/lib/shortcuts";
 
 /**
@@ -45,9 +45,13 @@ export function ShortcutsPanel() {
                       <kbd
                         // biome-ignore lint/suspicious/noArrayIndexKey: keys can repeat.
                         key={i}
-                        className="min-w-5 rounded border border-border border-b-2 px-1 py-px text-center font-mono text-[10.5px] leading-4 text-muted-foreground"
+                        className="flex h-[22px] min-w-5 items-center justify-center rounded border border-border border-b-2 px-1 font-mono text-[10.5px] leading-4 text-muted-foreground"
                       >
-                        {k}
+                        {k === "wheel" ? (
+                          <Mouse className="size-3.5" aria-label="Mouse wheel" />
+                        ) : (
+                          k
+                        )}
                       </kbd>
                     ))}
                   </dd>

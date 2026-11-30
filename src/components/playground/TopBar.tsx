@@ -14,7 +14,6 @@ import {
   Share2,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import {
@@ -29,10 +28,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { usePlayground } from "@/context/playground-context";
-import { iconForPath, type LanguageDef } from "@/lib/languages";
+import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { LanguagePicker } from "./LanguagePicker";
+import { LanguageButton } from "./LanguagesPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { type PanelId, useWorkspace } from "./workspace";
 
@@ -66,29 +65,6 @@ function TopBarButton({
       {children}
     </button>
   );
-}
-
-/** Language picker wired to the current project (confirms before leaving edits). */
-function ProjectLanguagePicker() {
-  const { state, lang } = usePlayground();
-  const router = useRouter();
-
-  function choose(target: LanguageDef) {
-    const modified = state.files.some(
-      (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
-    );
-    if (
-      (modified || state.playgroundId) &&
-      !window.confirm(
-        `Switch to ${target.name}? This opens a new ${target.name} project.`,
-      )
-    ) {
-      return;
-    }
-    router.push(`/${target.slug}/`);
-  }
-
-  return <LanguagePicker current={lang} onChoose={choose} />;
 }
 
 function FileTabs() {
@@ -276,7 +252,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
-      <ProjectLanguagePicker />
+      <LanguageButton />
       <span className="mx-1 hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
 
       <FileTabs />
