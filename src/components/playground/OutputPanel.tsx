@@ -7,7 +7,6 @@ import {
   CircleX,
   Globe,
   Info,
-  Keyboard,
   Loader2,
   type LucideIcon,
   Play,
@@ -104,14 +103,78 @@ function ConsoleView({ logs }: { logs: ConsoleLogEntry[] }) {
 
 type OutputItem =
   | { kind: "line"; line: OutputLine }
-  | { kind: "table"; table: SqlResultSet };
+  | { kind: "table"; table: SqlResultSet }
+  /** Raw terminal text (Python): consecutive chunks flow together, so an
+   * input() prompt and the typed answer share a line. */
+  | { kind: "chunk"; stream: OutputLine["stream"]; text: string };
+
+/** Appends a chunk, merging it into the previous one from the same stream. */
+function appendChunk(
+  prev: OutputItem[],
+  stream: OutputLine["stream"],
+  text: string,
+): OutputItem[] {
+  const last = prev.at(-1);
+  if (last?.kind === "chunk" && last.stream === stream) {
+    return [...prev.slice(0, -1), { ...last, text: last.text + text }];
+  }
+  return [...prev, { kind: "chunk", stream, text }];
+}
+
+type OutputBlock =
+  | { kind: "table"; table: SqlResultSet }
+  | {
+      kind: "text";
+      parts: { stream: OutputLine["stream"]; text: string }[];
+      terminal: boolean;
+    };
+
+/** Lines stay separate blocks; runs of chunks become one terminal block. */
+function toBlocks(items: OutputItem[]): OutputBlock[] {
+  const blocks: OutputBlock[] = [];
+  for (const item of items) {
+    if (item.kind === "table") blocks.push(item);
+    else if (item.kind === "line") {
+      blocks.push({ kind: "text", parts: [item.line], terminal: false });
+    } else {
+      const last = blocks.at(-1);
+      if (last?.kind === "text" && last.terminal) last.parts.push(item);
+      else blocks.push({ kind: "text", parts: [item], terminal: true });
+    }
+  }
+  return blocks;
+}
 
 const STREAM_STYLES: Record<OutputLine["stream"], string> = {
   stdout: "text-foreground",
   stderr: "text-destructive",
   info: "text-success",
   system: "text-muted-foreground italic",
+  stdin: "text-primary",
 };
+
+/** The inline field shown where the program is waiting for input(). */
+function InputPrompt({ onSubmit }: { onSubmit: (value: string) => void }) {
+  const [value, setValue] = useState("");
+  return (
+    <input
+      // biome-ignore lint/a11y/noAutofocus: the running program is waiting for this line.
+      autoFocus
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onSubmit(value);
+        }
+      }}
+      spellCheck={false}
+      autoComplete="off"
+      aria-label="Program input — type a line and press Enter"
+      className="inline-block min-w-[12ch] max-w-full rounded-sm bg-primary/10 px-0.5 align-baseline font-mono text-primary caret-primary outline-none [field-sizing:content]"
+    />
+  );
+}
 
 function ResultTable({ table }: { table: SqlResultSet }) {
   return (
@@ -164,16 +227,24 @@ function ProgramOutput({
   items,
   running,
   result,
+  onInput,
 }: {
   items: OutputItem[];
   running: boolean;
   result: RunResult | null;
+  /** Set while the program waits for input(). */
+  onInput: ((value: string) => void) | null;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow new output.
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [items]);
+  }, [items, onInput]);
+
+  const blocks = toBlocks(items);
+  const last = blocks.at(-1);
+  // The field goes right after the prompt when the output ends in terminal text.
+  const inlineInput = onInput && last?.kind === "text" && last.terminal;
 
   return (
     <div className="flex h-full flex-col">
@@ -187,24 +258,31 @@ function ProgramOutput({
             Enter) to execute your code. Output shows up here.
           </p>
         )}
-        {items.map((item, i) =>
-          item.kind === "table" ? (
+        {blocks.map((block, i) =>
+          block.kind === "table" ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: output is append-only.
-            <ResultTable key={i} table={item.table} />
+            <ResultTable key={i} table={block.table} />
           ) : (
-            <pre
-              // biome-ignore lint/suspicious/noArrayIndexKey: output is append-only.
-              key={i}
-              className={cn(
-                "whitespace-pre-wrap break-words",
-                STREAM_STYLES[item.line.stream],
+            // biome-ignore lint/suspicious/noArrayIndexKey: output is append-only.
+            <pre key={i} className="whitespace-pre-wrap break-words">
+              {block.parts.map((part, j) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: output is append-only.
+                <span key={j} className={STREAM_STYLES[part.stream]}>
+                  {part.text}
+                </span>
+              ))}
+              {inlineInput && block === last && onInput && (
+                <InputPrompt onSubmit={onInput} />
               )}
-            >
-              {item.line.text}
             </pre>
           ),
         )}
-        {running && (
+        {onInput && !inlineInput && (
+          <pre className="whitespace-pre-wrap">
+            <InputPrompt onSubmit={onInput} />
+          </pre>
+        )}
+        {running && !onInput && (
           <p className="mt-1 flex items-center gap-2 font-sans text-xs text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> Running…
           </p>
@@ -303,8 +381,6 @@ function SplitHandle({
 export function OutputPanel() {
   const { state, lang, actions } = usePlayground();
   const isPreview = lang.runtime === "web" || lang.runtime === "react";
-  // Only Python programs read stdin (input()); JS/TS/SQL have no use for it.
-  const takesInput = lang.runtime === "python";
 
   // ---- preview (web / react) --------------------------------------
   const [autoRun, setAutoRun] = useState(true);
@@ -328,10 +404,7 @@ export function OutputPanel() {
 
   const [tab, setTab] = useState<string>(isPreview ? (pages[0] ?? "console") : "output");
   const activeTab =
-    tab === "console" ||
-    tab === "output" ||
-    (tab === "input" && takesInput) ||
-    pages.includes(tab)
+    tab === "console" || tab === "output" || pages.includes(tab)
       ? tab
       : (pages[0] ?? (isPreview ? "console" : "output"));
   // The page shown in the preview — it stays put while the console is open.
@@ -410,18 +483,28 @@ export function OutputPanel() {
   const [items, setItems] = useState<OutputItem[]>([]);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
+  /** Answers the program's pending input() call, while one is waiting. */
+  const [inputSubmit, setInputSubmit] = useState<((value: string) => void) | null>(null);
 
   const runProgramNow = useEffectEvent(async () => {
     if (isPreview) return;
-    setTab((t) => (t === "input" ? "output" : t));
     setItems([]);
+    setInputSubmit(null);
     setResult(null);
     setRunning(true);
     try {
       const { runProgram } = await import("@/lib/runtimes");
-      const res = await runProgram(lang, state.files, state.stdin, {
+      const res = await runProgram(lang, state.files, {
         onLine: (line) => setItems((prev) => [...prev, { kind: "line", line }]),
         onTable: (table) => setItems((prev) => [...prev, { kind: "table", table }]),
+        onChunk: (stream, text) => setItems((prev) => appendChunk(prev, stream, text)),
+        onInputRequest: (submit) =>
+          setInputSubmit(() => (value: string) => {
+            setInputSubmit(null);
+            // Echo the answer like a terminal does.
+            setItems((prev) => appendChunk(prev, "stdin", `${value}\n`));
+            submit(value);
+          }),
       });
       setResult(res);
     } catch (err) {
@@ -432,6 +515,7 @@ export function OutputPanel() {
       setResult({ status: "error", timeMs: 0 });
     } finally {
       setRunning(false);
+      setInputSubmit(null);
     }
   });
 
@@ -509,33 +593,16 @@ export function OutputPanel() {
               </button>
             </>
           ) : (
-            <>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "output"}
-                onClick={() => setTab("output")}
-                className={cn(TAB, activeTab === "output" ? TAB_ACTIVE : TAB_IDLE)}
-              >
-                <SquareTerminal className="size-3.5" />
-                Output
-              </button>
-              {takesInput && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "input"}
-                  onClick={() => setTab("input")}
-                  className={cn(TAB, activeTab === "input" ? TAB_ACTIVE : TAB_IDLE)}
-                >
-                  <Keyboard className="size-3.5" />
-                  Input
-                  {state.stdin.trim() && (
-                    <span className="size-1.5 rounded-full bg-primary" />
-                  )}
-                </button>
-              )}
-            </>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "output"}
+              onClick={() => setTab("output")}
+              className={cn(TAB, activeTab === "output" ? TAB_ACTIVE : TAB_IDLE)}
+            >
+              <SquareTerminal className="size-3.5" />
+              Output
+            </button>
           )}
         </div>
 
@@ -651,27 +718,11 @@ export function OutputPanel() {
         <div className="relative min-h-0 flex-1 bg-editor">
           {!isPreview && activeTab === "output" && (
             <div className="absolute inset-0">
-              <ProgramOutput items={items} running={running} result={result} />
-            </div>
-          )}
-          {takesInput && activeTab === "input" && (
-            <div className="absolute inset-0 flex flex-col">
-              <div className="border-b border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                <p className="font-medium text-foreground">
-                  Input for your program (stdin)
-                </p>
-                <p>
-                  When your code calls <code>input()</code>, it reads the lines you type
-                  here — one line per <code>input()</code> — when you press Run.
-                </p>
-              </div>
-              <textarea
-                value={state.stdin}
-                onChange={(e) => actions.setStdin(e.target.value)}
-                spellCheck={false}
-                placeholder={"Ayesha\n42"}
-                aria-label="Program input"
-                className="min-h-0 flex-1 resize-none bg-editor px-3 py-2 font-mono text-[12.5px] leading-5 text-foreground outline-none placeholder:text-muted-foreground/50"
+              <ProgramOutput
+                items={items}
+                running={running}
+                result={result}
+                onInput={inputSubmit}
               />
             </div>
           )}

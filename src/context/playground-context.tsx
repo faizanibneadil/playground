@@ -52,8 +52,6 @@ interface PlaygroundState {
   openTabs: string[];
   activePath: string | null;
   theory: string;
-  /** stdin fed to Python programs that read input (input()). */
-  stdin: string;
   logs: ConsoleLogEntry[];
   /** Bumped on every run request (mount, load, reset, Run, auto-run) — the
    * live preview rebuilds on it. */
@@ -80,7 +78,6 @@ type Action =
   | { type: "RENAME"; from: string; to: string }
   | { type: "DELETE"; path: string }
   | { type: "SET_THEORY"; content: string }
-  | { type: "SET_STDIN"; value: string }
   | { type: "RESET_LOCAL" }
   | { type: "RUN"; user?: boolean }
   | { type: "ADD_LOG"; entry: Omit<ConsoleLogEntry, "id"> }
@@ -109,7 +106,6 @@ function initialState(language: string): PlaygroundState {
     ...starterState(getLanguage(language)),
     projectName: DEFAULT_PROJECT_NAME,
     theory: "",
-    stdin: "",
     logs: [],
     runVersion: 0,
     userRunVersion: 0,
@@ -196,8 +192,6 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
     }
     case "SET_THEORY":
       return { ...state, theory: action.content };
-    case "SET_STDIN":
-      return { ...state, stdin: action.value };
     case "RESET_LOCAL":
       return {
         ...state,
@@ -330,7 +324,6 @@ export interface PlaygroundActions {
   renamePath: (from: string, to: string) => string | null;
   deletePath: (path: string) => void;
   setTheory: (content: string) => void;
-  setStdin: (value: string) => void;
   addLog: (entry: Omit<ConsoleLogEntry, "id">) => void;
   clearLogs: () => void;
   refresh: () => Promise<void>;
@@ -568,7 +561,6 @@ export function PlaygroundProvider({
     },
     deletePath: (path) => dispatch({ type: "DELETE", path }),
     setTheory: (content) => dispatch({ type: "SET_THEORY", content }),
-    setStdin: (value) => dispatch({ type: "SET_STDIN", value }),
     addLog: (entry) => dispatch({ type: "ADD_LOG", entry }),
     clearLogs: () => dispatch({ type: "CLEAR_LOGS" }),
     refresh,

@@ -5,114 +5,33 @@
  *
  * - every project file is written to the virtual filesystem, so
  *   `import helpers` and open("data.txt") work
- * - input() reads lines from the Input tab
+ * - input() is interactive: the program pauses, the Output panel shows an
+ *   input field after the prompt, and the typed line is handed back through
+ *   the stdin service worker (public/stdin-sw.js) — like a real terminal
+ * - the worker itself lives in public/workers/python.mjs
  * - third-party packages (numpy, pandas, …) are fetched on demand from the
  *   Pyodide CDN when imported
  */
 import type { ProjectFile } from "@/lib/languages";
+import { ensureStdinBridge, sendStdin } from "./stdin-bridge";
 import type { RunHandlers, RunResult } from "./types";
 
 const TIME_LIMIT_MS = 60000;
 const PYODIDE_VERSION = "314.0.8";
 
-const WORKER_SOURCE = (origin: string) => `
-import { loadPyodide } from "${origin}/runtimes/pyodide/pyodide.mjs";
-let pyodidePromise = null;
-const PROJECT = "/home/pyodide/project";
-
-function getPyodide() {
-  pyodidePromise ??= loadPyodide({
-    indexURL: "${origin}/runtimes/pyodide/",
-    packageBaseUrl: "https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/",
-  });
-  return pyodidePromise;
-}
-
-function rmrf(fs, path) {
-  if (!fs.analyzePath(path).exists) return;
-  for (const name of fs.readdir(path)) {
-    if (name === "." || name === "..") continue;
-    const p = path + "/" + name;
-    if (fs.isDir(fs.stat(p).mode)) rmrf(fs, p); else fs.unlink(p);
-  }
-  fs.rmdir(path);
-}
-
-self.onmessage = async (e) => {
-  const { files, entry, stdin } = e.data;
-  const line = (stream, text) => postMessage({ type: "line", stream, text });
-  try {
-    const firstLoad = pyodidePromise === null;
-    if (firstLoad) line("system", "Loading Python runtime…");
-    const py = await getPyodide();
-    if (firstLoad) postMessage({ type: "ready" });
-
-    const fs = py.FS;
-    rmrf(fs, PROJECT);
-    fs.mkdirTree(PROJECT);
-    for (const f of files) {
-      const dir = (PROJECT + "/" + f.path).replace(/\\/[^/]*$/, "");
-      fs.mkdirTree(dir);
-      fs.writeFile(PROJECT + "/" + f.path, f.content);
-    }
-
-    const inputs = stdin.length ? stdin.replace(/\\r/g, "").split("\\n") : [];
-    py.setStdin({ stdin: () => (inputs.length ? inputs.shift() : undefined), autoEOF: true });
-    py.setStdout({ batched: (s) => line("stdout", s) });
-    py.setStderr({ batched: (s) => line("stderr", s) });
-
-    const code = files.find((f) => f.path === entry)?.content ?? "";
-    try {
-      await py.loadPackagesFromImports(code, {
-        messageCallback: (m) => line("system", m),
-        errorCallback: (m) => line("stderr", m),
-      });
-    } catch (err) {
-      line("stderr", "Could not download a package: " + (err && err.message ? err.message : JSON.stringify(err)));
-    }
-
-    py.globals.set("__entry__", PROJECT + "/" + entry);
-    py.globals.set("__project__", PROJECT);
-    await py.runPythonAsync(\`
-import os, sys, runpy
-os.chdir(__project__)
-if __project__ not in sys.path:
-    sys.path.insert(0, __project__)
-for _name, _mod in list(sys.modules.items()):
-    if (getattr(_mod, "__file__", None) or "").startswith(__project__):
-        del sys.modules[_name]
-try:
-    runpy.run_path(__entry__, run_name="__main__")
-except SystemExit as _e:
-    if _e.code not in (None, 0):
-        raise
-\`);
-    postMessage({ type: "done", ok: true });
-  } catch (err) {
-    const msg = String(err && err.message ? err.message : err);
-    // Show only the user's frames, with project-relative paths (like a
-    // normal "python main.py" traceback).
-    const lines = msg.split("\\n");
-    const first = lines.findIndex((l) => l.includes('File "' + PROJECT + "/"));
-    const cleaned = (first === -1
-      ? msg
-      : "Traceback (most recent call last):\\n" + lines.slice(first).join("\\n")
-    ).split(PROJECT + "/").join("");
-    line("stderr", cleaned.trim());
-    postMessage({ type: "done", ok: false });
-  }
-};
-`;
-
 let worker: Worker | null = null;
-let workerUrl: string | null = null;
+/** Whether the current worker started under the stdin service worker. */
+let workerInteractive = false;
+/** The input() call currently waiting for a line, if any. */
+let pendingInputKey: string | null = null;
 
-function getWorker(): Worker {
+function getWorker(interactive: boolean): Worker {
+  // A worker started before the service worker took over isn't controlled
+  // by it — start a fresh one once it is.
+  if (worker && interactive && !workerInteractive) stopPython();
   if (!worker) {
-    workerUrl = URL.createObjectURL(
-      new Blob([WORKER_SOURCE(window.location.origin)], { type: "text/javascript" }),
-    );
-    worker = new Worker(workerUrl, { type: "module" });
+    worker = new Worker("/workers/python.mjs", { type: "module" });
+    workerInteractive = interactive;
   }
   return worker;
 }
@@ -120,18 +39,19 @@ function getWorker(): Worker {
 export function stopPython() {
   worker?.terminate();
   worker = null;
-  if (workerUrl) URL.revokeObjectURL(workerUrl);
-  workerUrl = null;
+  if (pendingInputKey) void sendStdin(pendingInputKey, null);
+  pendingInputKey = null;
 }
 
-export function runPython(
+export async function runPython(
   files: ProjectFile[],
   entry: string,
-  stdin: string,
   handlers: RunHandlers,
 ): Promise<RunResult> {
-  const w = getWorker();
+  const interactive = await ensureStdinBridge();
+  const w = getWorker(interactive);
   let started = performance.now();
+  const runId = Math.random().toString(36).slice(2);
 
   return new Promise<RunResult>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -155,7 +75,29 @@ export function runPython(
     w.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg?.type === "line") handlers.onLine({ stream: msg.stream, text: msg.text });
-      else if (msg?.type === "ready") {
+      else if (msg?.type === "chunk") {
+        if (handlers.onChunk) handlers.onChunk(msg.stream, msg.text);
+        else handlers.onLine({ stream: msg.stream, text: msg.text });
+      } else if (msg?.type === "input") {
+        if (!msg.interactive) {
+          handlers.onLine({
+            stream: "system",
+            text: "This browser can't pause for input() here, so it reads end-of-input.",
+          });
+          return;
+        }
+        // Waiting for the user doesn't count against the time limit.
+        if (timer) clearTimeout(timer);
+        pendingInputKey = msg.key;
+        const submit = (value: string | null) => {
+          if (pendingInputKey !== msg.key) return;
+          pendingInputKey = null;
+          armTimer();
+          void sendStdin(msg.key, value);
+        };
+        if (handlers.onInputRequest) handlers.onInputRequest(submit);
+        else submit(null);
+      } else if (msg?.type === "ready") {
         // Don't count the one-off runtime download against the program.
         started = performance.now();
         if (timer) clearTimeout(timer);
@@ -170,6 +112,13 @@ export function runPython(
       stopPython();
       finish("error");
     };
-    w.postMessage({ files, entry, stdin });
+    w.postMessage({
+      files,
+      entry,
+      runId,
+      interactive,
+      indexURL: `${window.location.origin}/runtimes/pyodide/`,
+      packageBaseUrl: `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`,
+    });
   });
 }

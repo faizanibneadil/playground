@@ -8,7 +8,6 @@ import type { RunHandlers, RunResult } from "./types";
 export function runProgram(
   lang: LanguageDef,
   files: ProjectFile[],
-  stdin: string,
   handlers: RunHandlers,
 ): Promise<RunResult> {
   const entry = files.some((f) => f.path === lang.entry)
@@ -16,7 +15,7 @@ export function runProgram(
     : (files[0]?.path ?? "");
   switch (lang.runtime) {
     case "python":
-      return runPython(files, entry, stdin, handlers);
+      return runPython(files, entry, handlers);
     case "sql":
       return runSql(files, entry, handlers);
     default:

@@ -1,4 +1,5 @@
-export type OutputStream = "stdout" | "stderr" | "info" | "system";
+/** "stdin" is the text the user typed, echoed like a terminal does. */
+export type OutputStream = "stdout" | "stderr" | "info" | "system" | "stdin";
 
 export interface OutputLine {
   stream: OutputStream;
@@ -19,4 +20,8 @@ export interface RunResult {
 export interface RunHandlers {
   onLine: (line: OutputLine) => void;
   onTable?: (table: SqlResultSet) => void;
+  /** Raw output that isn't split into lines (e.g. an input() prompt). */
+  onChunk?: (stream: OutputStream, text: string) => void;
+  /** The program is waiting for a line; call submit with it (null = EOF). */
+  onInputRequest?: (submit: (value: string | null) => void) => void;
 }

@@ -36,7 +36,7 @@ export const LANGUAGE_BLURBS: Record<string, { runtime: string; blurb: string }>
   python: {
     runtime: "Pyodide · WASM",
     blurb:
-      "Real CPython compiled to WebAssembly. Feed input() from the Input tab, use the standard library and see print() output stream in.",
+      "Real CPython compiled to WebAssembly. Interactive input() right in the output — just like a terminal — the standard library, and print() output that streams in.",
   },
   sql: {
     runtime: "SQLite · WASM",
@@ -170,7 +170,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can my Python program read input?",
-    a: "Yes. Type the lines your program expects in the Input tab; each call to input() reads the next line when you press Run.",
+    a: "Yes — just like a terminal. When your program calls input(), it pauses and a cursor appears right after the prompt in the Output panel; type your answer, press Enter and the program carries on.",
   },
   {
     q: "How do I share my code?",
