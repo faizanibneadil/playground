@@ -4,12 +4,12 @@ import { ChevronRight, FileCode2, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { usePlayground } from "@/context/playground-context";
-import { prettierParserFor } from "@/lib/format-code";
+import { monacoLanguageForPath } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { PanelClose } from "./PanelClose";
 
-// Monaco and Prettier are the heaviest dependencies here — loaded lazily,
+// Monaco is the heaviest dependency here — loaded lazily,
 // client-side only.
 const CodeEditor = dynamic(() => import("./CodeEditor").then((mod) => mod.CodeEditor), {
   ssr: false,
@@ -23,11 +23,24 @@ const CodeEditor = dynamic(() => import("./CodeEditor").then((mod) => mod.CodeEd
 const TOOL =
   "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
+/** Languages Monaco ships a built-in document formatter for. */
+const MONACO_FORMATTABLE = new Set([
+  "javascript",
+  "typescript",
+  "html",
+  "css",
+  "scss",
+  "less",
+  "json",
+]);
+
 export function EditorPanel() {
   const { state, actions } = usePlayground();
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const { activePath } = state;
-  const canFormat = activePath ? prettierParserFor(activePath) !== null : false;
+  const canFormat = activePath
+    ? MONACO_FORMATTABLE.has(monacoLanguageForPath(activePath))
+    : false;
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
@@ -53,17 +66,17 @@ export function EditorPanel() {
         </div>
         <button
           type="button"
-          className={TOOL}
-          onClick={() => editorRef.current?.format()}
+          className={cn(TOOL, "w-7 justify-center px-0")}
+          onClick={() => void editorRef.current?.format()}
           disabled={!canFormat}
           title={
             canFormat
               ? "Format document (Shift+Alt+F)"
-              : "No formatter for this file type"
+              : "No built-in formatter for this file type"
           }
+          aria-label="Format document"
         >
           <Sparkles className="size-3.5" />
-          Format
         </button>
         <PanelClose id="editor" />
       </div>

@@ -5,7 +5,6 @@ import type { editor } from "monaco-editor";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { useTheme } from "@/context/theme-context";
 import { fontZoomStep, useFontZoom } from "@/hooks/use-font-zoom";
-import { formatCode, prettierParserFor } from "@/lib/format-code";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
 import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE, lineHeightFor } from "@/lib/monaco/font";
@@ -14,6 +13,7 @@ import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
 
 export interface CodeEditorHandle {
+  /** Runs Monaco's built-in "Format Document" (same as Shift+Alt+F). */
   format: () => Promise<void>;
   focus: () => void;
 }
@@ -52,20 +52,11 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
 
     const format = useCallback(async () => {
       const ed = editorRef.current;
-      const model = ed?.getModel();
-      const path = activeRef.current;
-      if (!ed || !model || !prettierParserFor(path)) return;
-      try {
-        const formatted = await formatCode(model.getValue(), path);
-        ed.pushUndoStop();
-        ed.executeEdits("format", [
-          { range: model.getFullModelRange(), text: formatted },
-        ]);
-        ed.pushUndoStop();
-        onChangeRef.current(path, formatted);
-      } catch {
-        // Invalid syntax can't be formatted — leave the editor content as-is.
-      }
+      if (!ed) return;
+      ed.focus();
+      // Monaco's own formatter for the file's language; the edit goes through
+      // the model, so onChange picks it up and it's one undo step.
+      await ed.getAction("editor.action.formatDocument")?.run();
     }, []);
 
     useImperativeHandle(
@@ -135,8 +126,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           fixedOverflowWidgets: true,
           tabSize: 2,
           insertSpaces: true,
-          // wordWrap is left at Monaco's default ("off") and not set here —
-          // these options are re-applied on re-render and would undo Alt+Z.
+          // wordWrap is set once in onMount, not here — these options are
+          // re-applied on re-render and would undo Alt+Z.
           readOnly,
           bracketPairColorization: { enabled: true },
           renderLineHighlight: "all",
@@ -201,16 +192,16 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           editorRef.current = editorInstance;
           monacoRef.current = monaco;
 
-          // Re-registering this action id shadows Monaco's built-in formatter
-          // with our Prettier-backed one, on the same Shift+Alt+F shortcut.
-          editorInstance.addAction({
-            id: "editor.action.formatDocument",
-            label: "Format Document",
-            keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF],
-            run: () => {
-              void format();
-            },
-          });
+          // Shift+Alt+F on every OS (Monaco binds Ctrl+Shift+I on Linux) —
+          // still Monaco's own built-in formatter.
+          editorInstance.addCommand(
+            monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF,
+            () => void editorInstance.getAction("editor.action.formatDocument")?.run(),
+          );
+
+          // Word wrap starts off (VS Code's default); Alt+Z toggles it below.
+          // Set once here, not in `options`, which re-apply on re-render.
+          editorInstance.updateOptions({ wordWrap: "off" });
 
           // Font zoom while the editor has focus — see use-font-zoom.ts.
           editorInstance.onKeyDown((e) => {

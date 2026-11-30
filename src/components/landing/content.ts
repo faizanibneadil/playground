@@ -75,7 +75,7 @@ export const FEATURES: Feature[] = [
     body: "Monaco — the engine behind VS Code — with the same font, shortcuts and smarts you use every day.",
     points: [
       "IntelliSense, error squiggles and type-checking for JS and TS",
-      "Format with Prettier (Shift + Alt + F), auto-close and rename HTML tags",
+      "One-click formatting (Shift + Alt + F), auto-close and rename HTML tags",
       "Alt + Z toggles word wrap; Ctrl/Cmd + Shift + “+” / “−” zooms the font",
     ],
   },
@@ -143,7 +143,7 @@ export const STEPS = [
 
 export const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ["Ctrl/Cmd", "Enter"], action: "Run the code / refresh the preview" },
-  { keys: ["Shift", "Alt", "F"], action: "Format the file with Prettier" },
+  { keys: ["Shift", "Alt", "F"], action: "Format the file" },
   { keys: ["Alt", "Z"], action: "Toggle word wrap" },
   { keys: ["Ctrl/Cmd", "Shift", "+"], action: "Bigger font (editor or Theory)" },
   { keys: ["Ctrl/Cmd", "Shift", "−"], action: "Smaller font (editor or Theory)" },
