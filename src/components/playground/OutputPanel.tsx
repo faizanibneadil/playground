@@ -233,6 +233,70 @@ function ProgramOutput({
 }
 
 /* ------------------------------------------------------------------ */
+/* Preview / console splitter                                          */
+/* ------------------------------------------------------------------ */
+
+const MIN_RATIO = 0.15;
+const MAX_RATIO = 0.85;
+const clampRatio = (r: number) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, r));
+
+/** Horizontal drag bar between the preview (top) and the console (bottom). */
+function SplitHandle({
+  containerRef,
+  ratio,
+  onChange,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  ratio: number;
+  onChange: (ratio: number) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an <hr> can't be focused/dragged; this is the ARIA window-splitter pattern.
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize preview and console"
+      aria-valuemin={MIN_RATIO * 100}
+      aria-valuemax={MAX_RATIO * 100}
+      aria-valuenow={Math.round(ratio * 100)}
+      tabIndex={0}
+      className="relative h-1.5 shrink-0 cursor-row-resize touch-none border-y border-border bg-panel outline-none transition-colors hover:bg-primary/30 focus-visible:bg-primary/40"
+      onDoubleClick={() => onChange(0.6)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          onChange(clampRatio(ratio + (e.key === "ArrowDown" ? 0.05 : -0.05)));
+        }
+      }}
+      onPointerDown={(e) => {
+        const box = containerRef.current?.getBoundingClientRect();
+        if (e.button !== 0 || !box) return;
+        e.preventDefault();
+        const handle = e.currentTarget;
+        handle.setPointerCapture(e.pointerId);
+        document.body.style.cursor = "row-resize";
+        document.body.style.userSelect = "none";
+        // The preview iframe would swallow pointer events mid-drag.
+        document.body.classList.add("is-resizing");
+        const move = (ev: PointerEvent) =>
+          onChange(clampRatio((ev.clientY - box.top) / box.height));
+        const up = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", up);
+          handle.removeEventListener("pointercancel", up);
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
+          document.body.classList.remove("is-resizing");
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+        handle.addEventListener("pointercancel", up);
+      }}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -270,7 +334,17 @@ export function OutputPanel() {
     pages.includes(tab)
       ? tab
       : (pages[0] ?? (isPreview ? "console" : "output"));
-  const previewPage = pages.includes(activeTab) ? activeTab : (pages[0] ?? null);
+  // The page shown in the preview — it stays put while the console is open.
+  const [lastPage, setLastPage] = useState<string | null>(null);
+  const previewPage = pages.includes(activeTab)
+    ? activeTab
+    : lastPage && pages.includes(lastPage)
+      ? lastPage
+      : (pages[0] ?? null);
+  /** Console open → preview on top, console below (fraction for the preview). */
+  const consoleSplit = isPreview && activeTab === "console";
+  const [previewRatio, setPreviewRatio] = useState(0.6);
+  const splitRef = useRef<HTMLDivElement | null>(null);
 
   const rebuildPreview = useEffectEvent(async () => {
     if (!isPreview) return;
@@ -393,7 +467,10 @@ export function OutputPanel() {
                   role="tab"
                   aria-selected={activeTab === page}
                   title={page}
-                  onClick={() => setTab(page)}
+                  onClick={() => {
+                    setTab(page);
+                    setLastPage(page);
+                  }}
                   className={cn(TAB, activeTab === page ? TAB_ACTIVE : TAB_IDLE)}
                 >
                   <Globe className="size-3.5" />
@@ -406,7 +483,15 @@ export function OutputPanel() {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "console"}
-                onClick={() => setTab("console")}
+                title={
+                  activeTab === "console"
+                    ? "Hide console"
+                    : "Show console below the preview"
+                }
+                // Toggles: the preview stays on top, the console opens below it.
+                onClick={() =>
+                  setTab(activeTab === "console" ? (previewPage ?? "console") : "console")
+                }
                 className={cn(TAB, activeTab === "console" ? TAB_ACTIVE : TAB_IDLE)}
               >
                 <SquareTerminal className="size-3.5" />
@@ -530,13 +615,11 @@ export function OutputPanel() {
         <PanelClose id="output" />
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-editor">
-        {isPreview && (
+      {isPreview && (
+        <div ref={splitRef} className="flex min-h-0 flex-1 flex-col bg-editor">
           <div
-            className={cn(
-              "absolute inset-0 bg-white",
-              activeTab === "console" && "hidden",
-            )}
+            className="relative min-h-0 bg-white"
+            style={consoleSplit ? { height: `${previewRatio * 100}%` } : { flex: 1 }}
           >
             <iframe
               key={srcDoc.key}
@@ -547,39 +630,53 @@ export function OutputPanel() {
               srcDoc={srcDoc.html}
             />
           </div>
-        )}
-        {isPreview && activeTab === "console" && (
-          <div className="absolute inset-0">
-            <ConsoleView logs={state.logs} />
-          </div>
-        )}
-        {!isPreview && activeTab === "output" && (
-          <div className="absolute inset-0">
-            <ProgramOutput items={items} running={running} result={result} />
-          </div>
-        )}
-        {takesInput && activeTab === "input" && (
-          <div className="absolute inset-0 flex flex-col">
-            <div className="border-b border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-              <p className="font-medium text-foreground">
-                Input for your program (stdin)
-              </p>
-              <p>
-                When your code calls <code>input()</code>, it reads the lines you type
-                here — one line per <code>input()</code> — when you press Run.
-              </p>
+          {consoleSplit && (
+            <>
+              <SplitHandle
+                containerRef={splitRef}
+                ratio={previewRatio}
+                onChange={setPreviewRatio}
+              />
+              <div className="relative min-h-0 flex-1" data-console-pane>
+                <div className="absolute inset-0">
+                  <ConsoleView logs={state.logs} />
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {!isPreview && (
+        <div className="relative min-h-0 flex-1 bg-editor">
+          {!isPreview && activeTab === "output" && (
+            <div className="absolute inset-0">
+              <ProgramOutput items={items} running={running} result={result} />
             </div>
-            <textarea
-              value={state.stdin}
-              onChange={(e) => actions.setStdin(e.target.value)}
-              spellCheck={false}
-              placeholder={"Ayesha\n42"}
-              aria-label="Program input"
-              className="min-h-0 flex-1 resize-none bg-editor px-3 py-2 font-mono text-[12.5px] leading-5 text-foreground outline-none placeholder:text-muted-foreground/50"
-            />
-          </div>
-        )}
-      </div>
+          )}
+          {takesInput && activeTab === "input" && (
+            <div className="absolute inset-0 flex flex-col">
+              <div className="border-b border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  Input for your program (stdin)
+                </p>
+                <p>
+                  When your code calls <code>input()</code>, it reads the lines you type
+                  here — one line per <code>input()</code> — when you press Run.
+                </p>
+              </div>
+              <textarea
+                value={state.stdin}
+                onChange={(e) => actions.setStdin(e.target.value)}
+                spellCheck={false}
+                placeholder={"Ayesha\n42"}
+                aria-label="Program input"
+                className="min-h-0 flex-1 resize-none bg-editor px-3 py-2 font-mono text-[12.5px] leading-5 text-foreground outline-none placeholder:text-muted-foreground/50"
+              />
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
