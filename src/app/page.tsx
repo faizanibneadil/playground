@@ -1,14 +1,6 @@
-import { Suspense } from "react";
-import { Playground } from "@/components/playground/Playground";
-import { PlaygroundProvider } from "@/context/playground-context";
-import { DEFAULT_LANGUAGE } from "@/lib/languages";
+import { LandingPage } from "@/components/landing/LandingPage";
 
+/** "/" is the initial state: no language selected, no panels — the landing page. */
 export default function Home() {
-  return (
-    <Suspense fallback={null}>
-      <PlaygroundProvider language={DEFAULT_LANGUAGE}>
-        <Playground />
-      </PlaygroundProvider>
-    </Suspense>
-  );
+  return <LandingPage />;
 }

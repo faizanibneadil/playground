@@ -421,7 +421,7 @@ export function PlaygroundProvider({
         const params = new URLSearchParams(searchParams.toString());
         params.set("playgroundId", record.id);
         params.set("shortURL", record.shortURL);
-        const path = payload.language === "html" ? "/" : `/${payload.language}/`;
+        const path = `/${payload.language}/`;
         router.replace(`${path}?${params.toString()}`, { scroll: false });
       })
       .catch((err) => {

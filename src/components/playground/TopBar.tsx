@@ -84,7 +84,7 @@ function ProjectLanguagePicker() {
     ) {
       return;
     }
-    router.push(target.slug === "html" ? "/" : `/${target.slug}/`);
+    router.push(`/${target.slug}/`);
   }
 
   return <LanguagePicker current={lang} onChoose={choose} />;

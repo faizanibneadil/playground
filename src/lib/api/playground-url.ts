@@ -40,12 +40,11 @@ function buildUrlState(data: PlaygroundStateData): PlaygroundUrlState {
   return { type: "playground", version: 2, data };
 }
 
-/** Site URL of a language's page, e.g. https://playground.devslix.com/python/ */
+/** Site URL of a language's page, e.g. https://playground.devslix.com/python/
+ * ("/" itself is the landing page, so HTML lives at /html/ too). */
 function languageUrl(language: string | undefined): URL {
   const url = new URL(SITE_URL);
-  if (language && language !== "html") {
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/${language}/`;
-  }
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/${language || "html"}/`;
   return url;
 }
 
