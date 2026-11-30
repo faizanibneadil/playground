@@ -104,29 +104,39 @@ function LanguagePicker() {
           <LayoutGrid className="size-3.5" />
           Languages
         </div>
-        <div className="grid grid-cols-6 gap-1">
-          {LANGUAGES.map((l) => (
-            <button
-              key={l.slug}
-              type="button"
-              title={l.name}
-              aria-label={l.name}
-              aria-pressed={l.slug === lang.slug}
-              onClick={() => choose(l)}
-              className={cn(
-                "flex size-12 items-center justify-center bg-popover text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent",
-                l.slug === lang.slug &&
-                  "bg-accent shadow-[inset_0_-2px_0_var(--color-primary)]",
-              )}
-            >
-              <LanguageIcon
-                icon={l.icon}
-                monogram={l.monogram}
-                color={l.color}
-                className="size-5 text-[10px]"
-              />
-            </button>
-          ))}
+        <div className="grid grid-cols-3 gap-1.5">
+          {LANGUAGES.map((l) => {
+            const active = l.slug === lang.slug;
+            return (
+              <button
+                key={l.slug}
+                type="button"
+                aria-pressed={active}
+                onClick={() => choose(l)}
+                className={cn(
+                  "flex w-28 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-center text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary/50 bg-primary/10"
+                    : "border-transparent hover:border-border hover:bg-accent",
+                )}
+              >
+                <LanguageIcon
+                  icon={l.icon}
+                  monogram={l.monogram}
+                  color={l.color}
+                  className="size-6 text-[10px]"
+                />
+                <span
+                  className={cn(
+                    "w-full whitespace-nowrap text-[11px] leading-tight font-medium",
+                    active ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {l.name}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </PopoverContent>
     </Popover>

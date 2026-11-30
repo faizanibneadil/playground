@@ -1,47 +1,23 @@
 import {
   type SimpleIcon,
-  siC,
-  siCplusplus,
   siCss,
-  siDart,
-  siDotnet,
-  siGnubash,
-  siGo,
   siHtml5,
   siJavascript,
-  siKotlin,
-  siOpenjdk,
-  siPhp,
   siPython,
   siReact,
-  siRuby,
-  siRust,
   siSqlite,
-  siSwift,
   siTypescript,
 } from "simple-icons";
 import { cn } from "@/lib/utils";
 
 // Only the icons we use are imported, so the rest of simple-icons is tree-shaken.
 const ICONS: Record<string, SimpleIcon> = {
-  C: siC,
-  Cplusplus: siCplusplus,
   Css: siCss,
-  Dart: siDart,
-  Dotnet: siDotnet,
-  Gnubash: siGnubash,
-  Go: siGo,
   Html5: siHtml5,
   Javascript: siJavascript,
-  Kotlin: siKotlin,
-  Openjdk: siOpenjdk,
-  Php: siPhp,
   Python: siPython,
   React: siReact,
-  Ruby: siRuby,
-  Rust: siRust,
   Sqlite: siSqlite,
-  Swift: siSwift,
   Typescript: siTypescript,
 };
 

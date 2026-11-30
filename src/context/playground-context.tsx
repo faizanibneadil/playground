@@ -52,7 +52,7 @@ interface PlaygroundState {
   openTabs: string[];
   activePath: string | null;
   theory: string;
-  /** stdin fed to programs that read input (Python input(), remote runners). */
+  /** stdin fed to Python programs that read input (input()). */
   stdin: string;
   logs: ConsoleLogEntry[];
   /** Bumped on every run request (mount, load, reset, Run, auto-run) — the

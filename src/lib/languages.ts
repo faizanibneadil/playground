@@ -1,17 +1,17 @@
 /**
- * Every language the playground supports, in one place.
+ * Every language the playground supports, in one place. Everything runs in
+ * the browser — no server or container is involved.
  *
  * - `slug` is the URL segment: playground.devslix.com/<slug>
  * - `runtime` decides how "Run" works (see src/lib/runtimes):
  *     web     → multi-file HTML/CSS/JS rendered in a sandboxed iframe
  *     react   → JSX/TSX transpiled in the browser, rendered in an iframe
- *     script  → JS/TS executed in a sandboxed iframe, console → Output
+ *     script  → JS/TS executed in a module Web Worker, console → Output
  *     python  → Pyodide (CPython compiled to WASM) in a Web Worker
  *     sql     → SQLite (sql.js, WASM) in the browser
- *     remote  → needs a code-execution server (NEXT_PUBLIC_RUNNER_URL)
  */
 
-export type RuntimeKind = "web" | "react" | "script" | "python" | "sql" | "remote";
+export type RuntimeKind = "web" | "react" | "script" | "python" | "sql";
 
 export interface ProjectFile {
   path: string;
@@ -28,8 +28,6 @@ export interface LanguageDef {
   runtime: RuntimeKind;
   /** File that "Run" starts from. */
   entry: string;
-  /** Language id the remote runner understands. */
-  runnerId?: string;
   starter: ProjectFile[];
 }
 
@@ -115,7 +113,6 @@ export const LANGUAGES: LanguageDef[] = [
     color: "#F7DF1E",
     runtime: "script",
     entry: "main.js",
-    runnerId: "javascript",
     starter: [
       {
         path: "main.js",
@@ -144,7 +141,6 @@ console.log("Squares:", squares);
     color: "#3178C6",
     runtime: "script",
     entry: "main.ts",
-    runnerId: "typescript",
     starter: [
       {
         path: "main.ts",
@@ -233,7 +229,6 @@ button {
     color: "#3776AB",
     runtime: "python",
     entry: "main.py",
-    runnerId: "python",
     starter: [
       {
         path: "main.py",
@@ -288,182 +283,7 @@ ORDER BY avg_salary DESC;
       },
     ],
   },
-  remote(
-    "java",
-    "Java",
-    "Openjdk",
-    "Jv",
-    "#E76F00",
-    "Main.java",
-    `public class Main {
-    public static void main(String[] args) {
-        System.out.println("Hello, World!");
-    }
-}
-`,
-  ),
-  remote(
-    "c",
-    "C",
-    "C",
-    "C",
-    "#A8B9CC",
-    "main.c",
-    `#include <stdio.h>
-
-int main(void) {
-    printf("Hello, World!\\n");
-    return 0;
-}
-`,
-  ),
-  remote(
-    "cpp",
-    "C++",
-    "Cplusplus",
-    "C++",
-    "#00599C",
-    "main.cpp",
-    `#include <iostream>
-
-int main() {
-    std::cout << "Hello, World!" << std::endl;
-    return 0;
-}
-`,
-  ),
-  remote(
-    "csharp",
-    "C#",
-    "Dotnet",
-    "C#",
-    "#512BD4",
-    "Program.cs",
-    `using System;
-
-class Program {
-    static void Main() {
-        Console.WriteLine("Hello, World!");
-    }
-}
-`,
-  ),
-  remote(
-    "go",
-    "Go",
-    "Go",
-    "Go",
-    "#00ADD8",
-    "main.go",
-    `package main
-
-import "fmt"
-
-func main() {
-	fmt.Println("Hello, World!")
-}
-`,
-  ),
-  remote(
-    "rust",
-    "Rust",
-    "Rust",
-    "Rs",
-    "#DEA584",
-    "main.rs",
-    `fn main() {
-    println!("Hello, World!");
-}
-`,
-  ),
-  remote(
-    "php",
-    "PHP",
-    "Php",
-    "PHP",
-    "#777BB4",
-    "index.php",
-    `<?php
-echo "Hello, World!\\n";
-`,
-  ),
-  remote(
-    "ruby",
-    "Ruby",
-    "Ruby",
-    "Rb",
-    "#CC342D",
-    "main.rb",
-    `puts "Hello, World!"
-`,
-  ),
-  remote(
-    "kotlin",
-    "Kotlin",
-    "Kotlin",
-    "Kt",
-    "#7F52FF",
-    "Main.kt",
-    `fun main() {
-    println("Hello, World!")
-}
-`,
-  ),
-  remote(
-    "swift",
-    "Swift",
-    "Swift",
-    "Sw",
-    "#F05138",
-    "main.swift",
-    `print("Hello, World!")
-`,
-  ),
-  remote(
-    "bash",
-    "Bash",
-    "Gnubash",
-    "sh",
-    "#4EAA25",
-    "main.sh",
-    `echo "Hello, World!"
-`,
-  ),
-  remote(
-    "dart",
-    "Dart",
-    "Dart",
-    "Dt",
-    "#0175C2",
-    "main.dart",
-    `void main() {
-  print('Hello, World!');
-}
-`,
-  ),
 ];
-
-function remote(
-  slug: string,
-  name: string,
-  icon: string,
-  monogram: string,
-  color: string,
-  entry: string,
-  content: string,
-): LanguageDef {
-  return {
-    slug,
-    name,
-    icon,
-    monogram,
-    color,
-    runtime: "remote",
-    entry,
-    runnerId: slug,
-    starter: [{ path: entry, content }],
-  };
-}
 
 export const DEFAULT_LANGUAGE = "html";
 
@@ -493,21 +313,6 @@ export function monacoLanguageForPath(path: string): string {
     md: "markdown",
     py: "python",
     sql: "sql",
-    java: "java",
-    c: "c",
-    h: "c",
-    cpp: "cpp",
-    cc: "cpp",
-    hpp: "cpp",
-    cs: "csharp",
-    go: "go",
-    rs: "rust",
-    php: "php",
-    rb: "ruby",
-    kt: "kotlin",
-    swift: "swift",
-    sh: "shell",
-    dart: "dart",
     xml: "xml",
     yml: "yaml",
     yaml: "yaml",

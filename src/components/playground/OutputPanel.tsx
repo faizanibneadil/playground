@@ -99,7 +99,7 @@ function ConsoleView({ logs }: { logs: ConsoleLogEntry[] }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Program output (JS/TS/Python/SQL/remote)                            */
+/* Program output (JS/TS/Python/SQL)                                   */
 /* ------------------------------------------------------------------ */
 
 type OutputItem =
@@ -239,6 +239,8 @@ function ProgramOutput({
 export function OutputPanel() {
   const { state, lang, actions } = usePlayground();
   const isPreview = lang.runtime === "web" || lang.runtime === "react";
+  // Only Python programs read stdin (input()); JS/TS/SQL have no use for it.
+  const takesInput = lang.runtime === "python";
 
   // ---- preview (web / react) --------------------------------------
   const [autoRun, setAutoRun] = useState(true);
@@ -262,7 +264,10 @@ export function OutputPanel() {
 
   const [tab, setTab] = useState<string>(isPreview ? (pages[0] ?? "console") : "output");
   const activeTab =
-    tab === "console" || tab === "output" || tab === "input" || pages.includes(tab)
+    tab === "console" ||
+    tab === "output" ||
+    (tab === "input" && takesInput) ||
+    pages.includes(tab)
       ? tab
       : (pages[0] ?? (isPreview ? "console" : "output"));
   const previewPage = pages.includes(activeTab) ? activeTab : (pages[0] ?? null);
@@ -430,19 +435,21 @@ export function OutputPanel() {
                 <SquareTerminal className="size-3.5" />
                 Output
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "input"}
-                onClick={() => setTab("input")}
-                className={cn(TAB, activeTab === "input" ? TAB_ACTIVE : TAB_IDLE)}
-              >
-                <Keyboard className="size-3.5" />
-                Input
-                {state.stdin.trim() && (
-                  <span className="size-1.5 rounded-full bg-primary" />
-                )}
-              </button>
+              {takesInput && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "input"}
+                  onClick={() => setTab("input")}
+                  className={cn(TAB, activeTab === "input" ? TAB_ACTIVE : TAB_IDLE)}
+                >
+                  <Keyboard className="size-3.5" />
+                  Input
+                  {state.stdin.trim() && (
+                    <span className="size-1.5 rounded-full bg-primary" />
+                  )}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -551,16 +558,15 @@ export function OutputPanel() {
             <ProgramOutput items={items} running={running} result={result} />
           </div>
         )}
-        {!isPreview && activeTab === "input" && (
+        {takesInput && activeTab === "input" && (
           <div className="absolute inset-0 flex flex-col">
             <div className="border-b border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
               <p className="font-medium text-foreground">
                 Input for your program (stdin)
               </p>
               <p>
-                When your code asks the user for something — <code>input()</code> in
-                Python, <code>Scanner</code> in Java, <code>cin</code> in C++ — it reads
-                the lines you type here, one per prompt, when you press Run.
+                When your code calls <code>input()</code>, it reads the lines you type
+                here — one line per <code>input()</code> — when you press Run.
               </p>
             </div>
             <textarea
