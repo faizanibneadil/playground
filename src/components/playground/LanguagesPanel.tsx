@@ -98,7 +98,7 @@ export function LanguagesPanel() {
       id="languages-panel"
       aria-label="Languages"
       data-languages-panel
-      className="flex h-full w-60 shrink-0 flex-col pr-2"
+      className="flex h-full w-[23rem] shrink-0 flex-col pr-2"
     >
       <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-1">
         <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
@@ -106,32 +106,38 @@ export function LanguagesPanel() {
         </span>
         <span className="text-xs font-semibold text-foreground">Languages</span>
       </div>
-      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pt-1 pb-4">
+      <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pt-1 pb-4">
         {LANGUAGES.map((l) => {
           const active = l.slug === lang.slug;
           return (
             <li key={l.slug}>
+              {/* Card chrome (border, surface, shadow) appears on hover. */}
               <button
                 type="button"
                 aria-current={active ? "true" : undefined}
+                title={l.name}
                 onClick={() => choose(l)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  active ? "bg-primary/10" : "hover:bg-accent",
+                  "flex h-full w-full flex-col items-center gap-2 rounded-xl border px-2 pt-3.5 pb-3 text-center outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary/40 bg-primary/10"
+                    : "border-transparent hover:-translate-y-px hover:border-border hover:bg-panel hover:shadow-panel",
                 )}
               >
-                <LanguageIcon
-                  icon={l.icon}
-                  monogram={l.monogram}
-                  color={l.color}
-                  className="size-5 text-[10px]"
-                />
-                <span className="min-w-0">
-                  <span className="block truncate text-[13px] font-medium text-foreground">
+                <span className="flex size-10 items-center justify-center rounded-lg border border-border bg-background">
+                  <LanguageIcon
+                    icon={l.icon}
+                    monogram={l.monogram}
+                    color={l.color}
+                    className="size-5 text-[10px]"
+                  />
+                </span>
+                <span className="w-full">
+                  <span className="block text-[12px] leading-tight font-medium text-foreground">
                     {l.name}
                   </span>
                   {LANGUAGE_BLURBS[l.slug] && (
-                    <span className="block truncate text-[11px] text-muted-foreground">
+                    <span className="mt-0.5 block text-[10px] leading-tight text-muted-foreground">
                       {LANGUAGE_BLURBS[l.slug].runtime}
                     </span>
                   )}
