@@ -432,3 +432,20 @@ html.theme-transition *::after {
 .hljs-strong {
   font-weight: 700;
 }
+/* Landing page (initial state) — soft brand glow + faint grid behind the hero. */
+.landing-glow {
+  background:
+    radial-gradient(60% 50% at 50% 0%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 85% 30%, color-mix(in oklab, var(--css-accent) 12%, transparent), transparent 70%);
+}
+.landing-grid {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(70% 60% at 50% 0%, black, transparent 75%);
+  opacity: 0.6;
+}
+.landing {
+  scroll-behavior: smooth;
+}
