@@ -54,7 +54,7 @@ export function ProjectNameField() {
         spellCheck={false}
         placeholder="project-name"
         maxLength={MAX_PROJECT_NAME_LENGTH}
-        className="h-7 w-full bg-editor font-mono text-xs"
+        className="h-7 w-full rounded-md bg-editor font-mono text-xs"
       />
     );
   }
@@ -68,7 +68,7 @@ export function ProjectNameField() {
       }}
       title="Click to rename this project"
       className={cn(
-        "group flex h-7 w-full min-w-0 items-center gap-2 border border-transparent px-2 font-mono text-xs font-semibold text-foreground outline-none",
+        "group flex h-7 w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 font-mono text-xs font-semibold text-foreground outline-none",
         "transition-colors hover:bg-accent focus-visible:bg-accent",
       )}
     >

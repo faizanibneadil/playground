@@ -15,8 +15,8 @@ export function ThemeToggle() {
       title={isDark ? "Switch to light theme" : "Switch to dark theme"}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       className={cn(
-        "relative flex h-full w-10 shrink-0 items-center justify-center overflow-hidden border-l border-border text-muted-foreground outline-none",
-        "transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent",
+        "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-panel text-muted-foreground shadow-xs outline-none",
+        "transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
       <Sun

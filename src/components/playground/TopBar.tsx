@@ -1,10 +1,14 @@
 "use client";
 
 import {
+  BookOpen,
+  Bot,
   CheckCircle2,
   FilePlus,
+  FolderTree,
   LayoutGrid,
   Loader2,
+  MonitorPlay,
   RotateCcw,
   Save,
   Share2,
@@ -30,10 +34,14 @@ import { iconForPath, LANGUAGES, type LanguageDef } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
+import { type PanelId, useWorkspace } from "./workspace";
 
-/** A square, full-height cell of the top bar, separated by a 1px border. */
+/** An icon button inside a rounded toolbar group. */
 const CELL =
-  "flex h-full shrink-0 items-center justify-center border-l border-border text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40";
+  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
+/** A rounded, bordered group of toolbar buttons. */
+const GROUP =
+  "flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-panel p-0.5 shadow-xs";
 
 function TopBarButton({
   label,
@@ -53,7 +61,7 @@ function TopBarButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className={cn(CELL, "w-10")}
+      className={CELL}
     >
       {children}
     </button>
@@ -87,16 +95,16 @@ function LanguagePicker() {
       <PopoverTrigger
         title={`Language: ${lang.name}`}
         aria-label={`Language: ${lang.name}. Change language`}
-        className="flex h-full w-10 shrink-0 items-center justify-center text-foreground outline-none transition-colors hover:bg-accent data-[popup-open]:bg-accent"
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-panel text-foreground shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent"
       >
         <LanguageIcon icon={lang.icon} monogram={lang.monogram} color={lang.color} />
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={0} className="w-auto p-0">
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-[11px] font-medium text-muted-foreground">
+      <PopoverContent align="start" sideOffset={6} className="w-auto p-2">
+        <div className="flex items-center gap-2 px-1 pb-2 text-[11px] font-medium text-muted-foreground">
           <LayoutGrid className="size-3.5" />
           Languages
         </div>
-        <div className="grid grid-cols-6 gap-px bg-border">
+        <div className="grid grid-cols-6 gap-1">
           {LANGUAGES.map((l) => (
             <button
               key={l.slug}
@@ -142,7 +150,7 @@ function FileTabs() {
       ref={scrollRef}
       role="tablist"
       aria-label="Open files"
-      className="flex h-full min-w-0 flex-1 overflow-x-auto border-l border-border [scrollbar-width:none]"
+      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
     >
       {state.openTabs.map((path) => {
         const isActive = path === state.activePath;
@@ -152,10 +160,10 @@ function FileTabs() {
             key={path}
             data-active={isActive}
             className={cn(
-              "group relative flex h-full shrink-0 items-center border-r border-border text-xs",
+              "group relative flex h-8 shrink-0 items-center rounded-lg border text-xs transition-colors",
               isActive
-                ? "bg-editor text-foreground shadow-[inset_0_2px_0_var(--color-primary)]"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                ? "border-border bg-panel text-foreground shadow-xs"
+                : "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground",
             )}
           >
             <button
@@ -177,7 +185,7 @@ function FileTabs() {
               aria-label={`Close ${basename(path)}`}
               onClick={() => actions.closeTab(path)}
               className={cn(
-                "mr-1.5 flex size-5 items-center justify-center text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100",
+                "mr-1 flex size-5 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100",
                 isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
               )}
             >
@@ -202,11 +210,7 @@ function ResetButton() {
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger
-        className={cn(CELL, "w-10")}
-        title="Reset"
-        aria-label="Reset playground"
-      >
+      <AlertDialogTrigger className={CELL} title="Reset" aria-label="Reset playground">
         <RotateCcw className="size-4" />
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -259,17 +263,49 @@ function NoticeToast() {
     <div
       aria-live="polite"
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-12 z-50 flex justify-center transition-all duration-200",
+        "pointer-events-none fixed inset-x-0 top-14 z-50 flex justify-center transition-all duration-200",
         state.notice ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
       )}
     >
       {state.notice && (
-        <div className="flex items-center gap-2 border border-border bg-popover px-3.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg">
+        <div className="flex items-center gap-2 rounded-full border border-border bg-popover px-3.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg">
           <CheckCircle2 className="size-3.5 text-success" />
           {state.notice}
         </div>
       )}
     </div>
+  );
+}
+
+const PANEL_TOGGLES: { id: PanelId; label: string; icon: typeof Bot }[] = [
+  { id: "files", label: "Files", icon: FolderTree },
+  { id: "output", label: "Preview / Output", icon: MonitorPlay },
+  { id: "ai", label: "AI Chat", icon: Bot },
+  { id: "theory", label: "Theory", icon: BookOpen },
+];
+
+/** Show/hide panels (a closed panel comes back from here). */
+function PanelToggles() {
+  const { isOpen, toggle } = useWorkspace();
+  return (
+    <fieldset className={cn(GROUP, "m-0 min-w-0")} aria-label="Panels">
+      {PANEL_TOGGLES.map(({ id, label, icon: Icon }) => {
+        const open = isOpen(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={open}
+            title={open ? `Hide ${label}` : `Show ${label}`}
+            aria-label={`${label} panel`}
+            onClick={() => toggle(id)}
+            className={cn(CELL, open && "bg-accent text-foreground")}
+          >
+            <Icon className="size-4" />
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -280,11 +316,11 @@ export function TopBar() {
   const isSharing = state.pendingAction === "share";
 
   return (
-    <header className="flex h-10 shrink-0 items-stretch border-b border-border bg-panel">
+    <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
       <LanguagePicker />
-      <div className="flex shrink-0 items-center gap-2 border-l border-border px-3">
+      <div className="flex shrink-0 items-center gap-2 px-1">
         <span
-          className="flex size-5 items-center justify-center font-mono text-[11px] font-bold text-white"
+          className="flex size-7 items-center justify-center rounded-lg font-mono text-[12px] font-bold text-white shadow-sm"
           style={{ backgroundImage: "var(--brand-gradient)" }}
           aria-hidden
         >
@@ -294,46 +330,50 @@ export function TopBar() {
           Playground
         </span>
       </div>
+      <span className="mx-1 hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
 
       <FileTabs />
 
-      {isReadOnly && (
-        <button
-          type="button"
-          className={cn(CELL, "gap-1.5 px-3 text-xs font-medium")}
-          onClick={() => {
-            window.location.href = `${window.location.origin}${window.location.pathname}`;
-          }}
-        >
-          <FilePlus className="size-4" />
-          New
-        </button>
-      )}
-      {!isReadOnly && (
+      <PanelToggles />
+      <div className={GROUP}>
+        {isReadOnly && (
+          <button
+            type="button"
+            className={cn(CELL, "w-auto gap-1.5 px-2.5 text-xs font-medium")}
+            onClick={() => {
+              window.location.href = `${window.location.origin}${window.location.pathname}`;
+            }}
+          >
+            <FilePlus className="size-4" />
+            New
+          </button>
+        )}
+        {!isReadOnly && (
+          <TopBarButton
+            label={state.playgroundId ? "Save" : "Run the code once before saving"}
+            onClick={() => void actions.save()}
+            disabled={!state.playgroundId || isSaving}
+          >
+            {isSaving ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Save className="size-4" />
+            )}
+          </TopBarButton>
+        )}
         <TopBarButton
-          label={state.playgroundId ? "Save" : "Run the code once before saving"}
-          onClick={() => void actions.save()}
-          disabled={!state.playgroundId || isSaving}
+          label={state.canShare ? "Share" : "Save first to get a shareable link"}
+          onClick={() => void actions.share()}
+          disabled={!state.canShare || isSharing}
         >
-          {isSaving ? (
+          {isSharing ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
-            <Save className="size-4" />
+            <Share2 className="size-4" />
           )}
         </TopBarButton>
-      )}
-      <TopBarButton
-        label={state.canShare ? "Share" : "Save first to get a shareable link"}
-        onClick={() => void actions.share()}
-        disabled={!state.canShare || isSharing}
-      >
-        {isSharing ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Share2 className="size-4" />
-        )}
-      </TopBarButton>
-      {!isReadOnly && <ResetButton />}
+        {!isReadOnly && <ResetButton />}
+      </div>
       <ThemeToggle />
       <NoticeToast />
     </header>

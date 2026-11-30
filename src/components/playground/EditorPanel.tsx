@@ -23,7 +23,7 @@ const CodeEditor = dynamic(() => import("./CodeEditor").then((mod) => mod.CodeEd
 });
 
 const TOOL =
-  "flex h-full items-center gap-1.5 border-l border-border px-2.5 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40";
+  "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 export function EditorPanel() {
   const { state, actions } = usePlayground();
@@ -34,7 +34,7 @@ export function EditorPanel() {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
-      <div className="flex h-9 shrink-0 items-stretch border-b border-border bg-panel">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border bg-panel pr-1.5">
         <div className="flex min-w-0 flex-1 items-center gap-1 px-3 font-mono text-[11px] text-muted-foreground">
           {activePath ? (
             activePath.split("/").map((part, i, all) => (
@@ -70,16 +70,16 @@ export function EditorPanel() {
         </button>
         <Popover>
           <PopoverTrigger
-            className={cn(TOOL, "w-9 justify-center px-0 data-[popup-open]:bg-accent")}
+            className={cn(TOOL, "w-7 justify-center px-0 data-[popup-open]:bg-accent")}
             title="Editor settings"
             aria-label="Editor settings"
           >
             <Settings2 className="size-3.5" />
           </PopoverTrigger>
-          <PopoverContent className="w-56 p-0" sideOffset={0}>
+          <PopoverContent className="w-56 p-1.5" sideOffset={6}>
             <Label
               htmlFor="line-wrap"
-              className="flex items-center justify-between px-3 py-2.5 hover:bg-accent"
+              className="flex items-center justify-between rounded-md px-2.5 py-2 hover:bg-accent"
             >
               <span className="flex items-center gap-2">
                 <WrapText className="size-3.5 text-muted-foreground" />

@@ -2,7 +2,6 @@
 
 import {
   ArrowUp,
-  BookOpen,
   Bot,
   Bug,
   FileSearch,
@@ -11,29 +10,13 @@ import {
   Plug,
   X,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-
-// Tiptap only loads once someone opens the Theory tab.
-const TheoryPanel = dynamic(
-  () => import("./TheoryPanel").then((mod) => mod.TheoryPanel),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-        Loading editor…
-      </div>
-    ),
-  },
-);
-
-const TAB =
-  "flex h-full shrink-0 items-center gap-1.5 border-r border-border px-3 text-xs outline-none transition-colors focus-visible:bg-accent";
+import { PanelClose } from "./PanelClose";
 
 interface ChatMessage {
   id: number;
@@ -68,7 +51,7 @@ async function sendToAssistant(
   return "The AI assistant isn't connected yet. Once the Workers AI backend is set up, it will answer here — reviewing the files you attach, explaining code and finding bugs.";
 }
 
-function AiChat() {
+export function AiChatPanel() {
   const { state } = usePlayground();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -108,30 +91,40 @@ function AiChat() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <section className="flex h-full flex-col" aria-label="AI Chat">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3">
+        <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
+          <Bot className="size-3.5" />
+        </span>
+        <span className="text-xs font-semibold text-foreground">AI Chat</span>
+        <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
+          <Plug className="size-2.5" />
+          Not connected
+        </span>
+        <span className="flex-1" />
+        <PanelClose id="ai" />
+      </div>
+
       <div ref={listRef} className="min-h-0 flex-1 overflow-auto">
         {messages.length === 0 ? (
           <div className="flex min-h-full flex-col justify-end gap-4 p-4">
             <div>
-              <span className="mb-3 flex size-9 items-center justify-center border border-border bg-editor text-primary">
-                <Bot className="size-4.5" />
+              <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-primary shadow-xs">
+                <Bot className="size-5" />
               </span>
-              <h2 className="text-sm font-semibold text-foreground">AI assistant</h2>
+              <h2 className="text-sm font-semibold text-foreground">How can I help?</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Ask about your code. Attach files and get a review, explanations or bug
-                hunting.
-              </p>
-              <p className="mt-2 inline-flex items-center gap-1.5 border border-warning/40 bg-warning/10 px-2 py-1 text-[11px] text-warning">
-                <Plug className="size-3" /> Backend not connected yet
+                Ask about your code. Attach files to get a review, an explanation or a bug
+                hunt.
               </p>
             </div>
-            <div className="flex flex-col border border-border">
+            <div className="flex flex-col gap-1.5">
               {SUGGESTIONS.map(({ icon: Icon, label, prompt }) => (
                 <button
                   key={label}
                   type="button"
                   onClick={() => void send(prompt)}
-                  className="flex items-center gap-2.5 border-b border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none last:border-b-0 hover:bg-accent focus-visible:bg-accent"
+                  className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Icon className="size-3.5 text-muted-foreground" />
                   {label}
@@ -140,60 +133,63 @@ function AiChat() {
             </div>
           </div>
         ) : (
-          <ul className="flex flex-col">
+          <ul className="flex flex-col gap-3 p-3">
             {messages.map((m) => (
               <li
                 key={m.id}
                 className={cn(
-                  "border-b border-border px-3 py-3 text-xs leading-relaxed",
-                  m.role === "user" ? "bg-editor" : "bg-panel",
+                  "flex",
+                  m.role === "user" ? "justify-end" : "justify-start",
                 )}
               >
-                <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                  {m.role === "user" ? (
-                    "You"
-                  ) : (
-                    <>
-                      <Bot className="size-3.5 text-primary" /> Assistant
-                    </>
+                <div
+                  className={cn(
+                    "max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed",
+                    m.role === "user"
+                      ? "rounded-br-md bg-primary text-primary-foreground"
+                      : "rounded-bl-md border border-border bg-editor text-foreground",
                   )}
-                </p>
-                <p className="whitespace-pre-wrap text-foreground">{m.text}</p>
-                {m.files.length > 0 && (
-                  <p className="mt-1.5 flex flex-wrap gap-1">
-                    {m.files.map((f) => (
-                      <span
-                        key={f}
-                        className="border border-border px-1.5 font-mono text-[10px] text-muted-foreground"
-                      >
-                        {f}
-                      </span>
-                    ))}
-                  </p>
-                )}
+                >
+                  {m.role === "assistant" && (
+                    <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                      <Bot className="size-3.5 text-primary" /> Assistant
+                    </p>
+                  )}
+                  <p className="whitespace-pre-wrap">{m.text}</p>
+                  {m.files.length > 0 && (
+                    <p className="mt-1.5 flex flex-wrap gap-1">
+                      {m.files.map((f) => (
+                        <span
+                          key={f}
+                          className="rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px]"
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </div>
               </li>
             ))}
             {sending && (
-              <li className="px-3 py-3 text-xs text-muted-foreground">
-                Assistant is thinking…
-              </li>
+              <li className="text-xs text-muted-foreground">Assistant is thinking…</li>
             )}
           </ul>
         )}
       </div>
 
       <form
-        className="shrink-0 border-t border-border bg-editor"
+        className="m-2 shrink-0 rounded-xl border border-border bg-editor shadow-xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
         }}
       >
-        <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1 px-2 pt-2">
           {context.map((path) => (
             <span
               key={path}
-              className="flex items-center gap-1 border border-border bg-panel py-0.5 pr-0.5 pl-1.5 font-mono text-[10px] text-foreground"
+              className="flex items-center gap-1 rounded-md border border-border bg-panel py-0.5 pr-0.5 pl-1.5 font-mono text-[10px] text-foreground"
             >
               <LanguageIcon {...iconForPath(path)} className="size-3 text-[7px]" />
               {basename(path)}
@@ -202,13 +198,13 @@ function AiChat() {
                 aria-label={`Remove ${path}`}
                 onClick={() => setAttached((a) => a.filter((p) => p !== path))}
                 disabled={path === state.activePath}
-                className="flex size-4 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-0"
+                className="flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:hidden"
               >
                 <X className="size-2.5" />
               </button>
             </span>
           ))}
-          <label className="relative flex items-center gap-1 px-1 text-[10px] text-muted-foreground hover:text-foreground">
+          <label className="relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground">
             <Paperclip className="size-3" />
             Attach
             <select
@@ -250,49 +246,12 @@ function AiChat() {
             type="submit"
             aria-label="Send"
             disabled={!input.trim() || sending}
-            className="m-2 flex size-7 shrink-0 items-center justify-center bg-primary text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            className="m-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            <ArrowUp className="size-3.5" />
+            <ArrowUp className="size-4" />
           </button>
         </div>
       </form>
-    </div>
-  );
-}
-
-export function AssistantPanel() {
-  const [tab, setTab] = useState<"ai" | "theory">("ai");
-  return (
-    <section className="flex h-full min-w-0 flex-col bg-panel" aria-label="Assistant">
-      <div
-        role="tablist"
-        className="flex h-9 shrink-0 items-stretch border-b border-border"
-      >
-        {(
-          [
-            { id: "ai", label: "AI Chat", icon: Bot },
-            { id: "theory", label: "Theory", icon: BookOpen },
-          ] as const
-        ).map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={cn(
-              TAB,
-              tab === id
-                ? "bg-editor text-foreground shadow-[inset_0_2px_0_var(--color-primary)]"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-            )}
-          >
-            <Icon className="size-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1">{tab === "ai" ? <AiChat /> : <TheoryPanel />}</div>
     </section>
   );
 }

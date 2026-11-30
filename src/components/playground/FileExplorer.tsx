@@ -33,6 +33,7 @@ import {
   type TreeNode,
 } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
+import { PanelClose } from "./PanelClose";
 import { ProjectNameField } from "./ProjectNameField";
 
 type Draft =
@@ -113,7 +114,7 @@ function NameInput({
             }
           }}
           className={cn(
-            "h-6 min-w-0 flex-1 border bg-editor px-1.5 font-mono text-xs text-foreground outline-none",
+            "h-6 min-w-0 flex-1 rounded-md border bg-editor px-1.5 font-mono text-xs text-foreground outline-none",
             error ? "border-destructive" : "border-primary",
           )}
         />
@@ -256,11 +257,9 @@ export function FileExplorer() {
           }}
           style={{ paddingLeft: depth * INDENT + 8 }}
           className={cn(
-            "flex h-7 w-full items-center gap-1.5 pr-2 text-left text-xs outline-none transition-colors",
+            "flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-xs outline-none transition-colors",
             "hover:bg-accent/70 focus-visible:bg-accent",
-            isActive
-              ? "bg-accent text-foreground shadow-[inset_2px_0_0_var(--color-primary)]"
-              : "text-foreground/80",
+            isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/80",
             isTarget && !isActive && "bg-accent/50",
           )}
         >
@@ -297,7 +296,7 @@ export function FileExplorer() {
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 px-3 py-1.5 text-xs text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -307,8 +306,8 @@ export function FileExplorer() {
 
   return (
     <aside className="flex h-full flex-col bg-panel" aria-label="Files">
-      <div className="flex h-9 shrink-0 items-stretch border-b border-border">
-        <div className="flex min-w-0 flex-1 items-center pl-1">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border px-1.5">
+        <div className="flex min-w-0 flex-1 items-center">
           <ProjectNameField />
         </div>
         <button
@@ -316,7 +315,7 @@ export function FileExplorer() {
           title="New file"
           aria-label="New file"
           onClick={() => startCreate("new-file", currentFolder())}
-          className="flex w-8 shrink-0 items-center justify-center border-l border-border text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <FilePlus className="size-3.5" />
         </button>
@@ -325,15 +324,16 @@ export function FileExplorer() {
           title="New folder"
           aria-label="New folder"
           onClick={() => startCreate("new-folder", currentFolder())}
-          className="flex w-8 shrink-0 items-center justify-center border-l border-border text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:bg-accent"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <FolderPlus className="size-3.5" />
         </button>
+        <PanelClose id="files" />
       </div>
 
       <ContextMenu.Root>
         <ContextMenu.Trigger
-          className="min-h-0 flex-1 overflow-auto py-1"
+          className="min-h-0 flex-1 overflow-auto p-1.5"
           onContextMenu={(e) => {
             // Right-click on empty space targets the project root.
             if (e.target === e.currentTarget) setMenuTarget({ path: "", type: "root" });
@@ -353,7 +353,7 @@ export function FileExplorer() {
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Positioner className="z-50 outline-none">
-            <ContextMenu.Popup className="min-w-44 border border-border bg-popover py-1 shadow-xl outline-none">
+            <ContextMenu.Popup className="min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl outline-none">
               <ContextMenu.Item
                 className={menuItem}
                 onClick={() => startCreate("new-file", targetFolder)}

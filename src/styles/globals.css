@@ -13,11 +13,10 @@
  * Every component reads these tokens — light and dark only redefine them.
  * ------------------------------------------------------------------- */
 :root {
-  /* Square, flush UI: no rounded corners anywhere. */
-  --radius: 0rem;
+  --radius: 0.625rem;
 
   /* Light theme */
-  --background: oklch(0.975 0.003 270);
+  --background: oklch(0.955 0.004 270);
   --foreground: oklch(0.21 0.012 270);
 
   --card: oklch(1 0 0);
@@ -57,7 +56,7 @@
   --success: oklch(0.6 0.15 150);
   --warning: oklch(0.7 0.16 70);
 
-  --panel-shadow: none;
+  --panel-shadow: 0 1px 2px oklch(0.2 0.02 270 / 6%), 0 4px 16px -4px oklch(0.2 0.02 270 / 8%);
   --brand-gradient: linear-gradient(135deg, oklch(0.72 0.19 55), oklch(0.6 0.22 30));
 }
 
@@ -102,7 +101,7 @@
   --success: oklch(0.74 0.16 150);
   --warning: oklch(0.82 0.15 80);
 
-  --panel-shadow: none;
+  --panel-shadow: 0 1px 0 oklch(1 0 0 / 4%) inset, 0 8px 24px -8px oklch(0 0 0 / 60%);
   --brand-gradient: linear-gradient(135deg, oklch(0.78 0.17 60), oklch(0.64 0.21 35));
 }
 
@@ -136,11 +135,11 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --shadow-panel: var(--panel-shadow);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
     Roboto, Helvetica, Arial, sans-serif;
   /* Same stack VS Code ships as its default editor font on macOS. */
@@ -191,7 +190,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
-  border-radius: 0;
+  border-radius: 8px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -212,21 +211,37 @@ body {
   outline: none;
 }
 
-/* react-resizable-panels v4 separators.
- * Panels sit flush against each other: the separator *is* the 1px border
- * between them (no gap, no grip). Its hit area is widened invisibly via the
- * Group's resizeTargetMinimumSize, and it turns accent-coloured on
- * hover / focus / drag. */
-[data-separator] {
-  background: var(--color-border);
+/* Workspace resize handles (see Workspace.tsx).
+ * The gap between two panel cards is the drag target — no grip is drawn;
+ * an accent hairline fades in on hover, keyboard focus or while dragging. */
+.resize-handle {
+  position: relative;
   outline: none;
-  transition: background-color 120ms ease;
 }
-[data-separator]:hover,
-[data-separator="hover"],
-[data-separator="active"],
-[data-separator="focus"] {
+.resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 50%;
+  width: 2px;
+  border-radius: 9999px;
   background: var(--color-primary);
+  opacity: 0;
+  transform: translateX(-50%) scaleY(0.6);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+.resize-handle:hover::after,
+.resize-handle:focus-visible::after,
+.resize-handle[data-dragging="true"]::after {
+  opacity: 0.85;
+  transform: translateX(-50%) scaleY(1);
+}
+
+/* While dragging a resize handle, iframes (the preview) must not swallow
+ * the pointer. */
+body.is-resizing iframe {
+  pointer-events: none;
 }
 
 /* Theme switch: briefly animate surface colours only (not layout), so a

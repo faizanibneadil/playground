@@ -22,6 +22,7 @@ import { type ConsoleLogEntry, usePlayground } from "@/context/playground-contex
 import { basename } from "@/lib/project-files";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
 import { cn } from "@/lib/utils";
+import { PanelClose } from "./PanelClose";
 
 const AUTO_RUN_DEBOUNCE_MS = 500;
 const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]);
@@ -33,12 +34,12 @@ interface ConsoleBridgeMessage {
 }
 
 const TAB =
-  "relative flex h-full shrink-0 items-center gap-1.5 border-r border-border px-3 text-xs outline-none transition-colors focus-visible:bg-accent";
-const TAB_ACTIVE =
-  "bg-editor text-foreground shadow-[inset_0_2px_0_var(--color-primary)]";
-const TAB_IDLE = "text-muted-foreground hover:bg-accent/60 hover:text-foreground";
+  "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
+const TAB_ACTIVE = "border-border bg-editor text-foreground shadow-xs";
+const TAB_IDLE =
+  "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground";
 const TOOL =
-  "flex h-full shrink-0 items-center gap-1.5 border-l border-border px-3 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent disabled:pointer-events-none disabled:opacity-40";
+  "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 /* ------------------------------------------------------------------ */
 /* Console (web/react)                                                 */
@@ -114,7 +115,7 @@ const STREAM_STYLES: Record<OutputLine["stream"], string> = {
 
 function ResultTable({ table }: { table: SqlResultSet }) {
   return (
-    <div className="my-2 overflow-auto border border-border">
+    <div className="my-2 overflow-auto rounded-lg border border-border">
       <table className="w-full border-collapse font-mono text-[12px]">
         <thead>
           <tr>
@@ -373,10 +374,10 @@ export function OutputPanel() {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-panel" aria-label="Output">
-      <div className="flex h-9 shrink-0 items-stretch border-b border-border">
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1.5">
         <div
           role="tablist"
-          className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
         >
           {isPreview ? (
             <>
@@ -408,7 +409,7 @@ export function OutputPanel() {
                 {state.logs.length > 0 && (
                   <span
                     className={cn(
-                      "px-1 font-mono text-[10px] tabular-nums",
+                      "rounded-full px-1.5 font-mono text-[10px] tabular-nums",
                       errorCount > 0 ? "bg-destructive/15 text-destructive" : "bg-accent",
                     )}
                   >
@@ -438,7 +439,9 @@ export function OutputPanel() {
               >
                 <Keyboard className="size-3.5" />
                 Input
-                {state.stdin.trim() && <span className="size-1.5 bg-primary" />}
+                {state.stdin.trim() && (
+                  <span className="size-1.5 rounded-full bg-primary" />
+                )}
               </button>
             </>
           )}
@@ -485,7 +488,7 @@ export function OutputPanel() {
               aria-label="Refresh preview"
               className={cn(
                 TOOL,
-                "w-9 justify-center px-0 text-muted-foreground hover:bg-accent hover:text-foreground",
+                "w-7 justify-center px-0 text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
               <RotateCw className={cn("size-3.5", building && "animate-spin")} />
@@ -495,7 +498,10 @@ export function OutputPanel() {
           <button
             type="button"
             onClick={() => void stop()}
-            className={cn(TOOL, "bg-destructive px-4 text-white hover:bg-destructive/90")}
+            className={cn(
+              TOOL,
+              "bg-destructive px-3 text-white shadow-sm hover:bg-destructive/90",
+            )}
           >
             <Square className="size-3 fill-current" />
             Stop
@@ -507,13 +513,14 @@ export function OutputPanel() {
             title="Run (Ctrl+Enter)"
             className={cn(
               TOOL,
-              "bg-primary px-4 text-primary-foreground hover:bg-primary/90",
+              "bg-primary px-3 text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
             )}
           >
             <Play className="size-3 fill-current" />
             Run
           </button>
         )}
+        <PanelClose id="output" />
       </div>
 
       <div className="relative min-h-0 flex-1 bg-editor">
@@ -546,10 +553,16 @@ export function OutputPanel() {
         )}
         {!isPreview && activeTab === "input" && (
           <div className="absolute inset-0 flex flex-col">
-            <p className="border-b border-border px-3 py-2 text-[11px] text-muted-foreground">
-              Standard input (stdin) — one value per line, read by input(), Scanner, cin,
-              …
-            </p>
+            <div className="border-b border-border px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="font-medium text-foreground">
+                Input for your program (stdin)
+              </p>
+              <p>
+                When your code asks the user for something — <code>input()</code> in
+                Python, <code>Scanner</code> in Java, <code>cin</code> in C++ — it reads
+                the lines you type here, one per prompt, when you press Run.
+              </p>
+            </div>
             <textarea
               value={state.stdin}
               onChange={(e) => actions.setStdin(e.target.value)}
