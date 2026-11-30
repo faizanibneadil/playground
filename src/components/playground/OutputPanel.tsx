@@ -529,6 +529,7 @@ export function OutputPanel() {
     const { stopProgram } = await import("@/lib/runtimes");
     stopProgram();
     setRunning(false);
+    setInputSubmit(null);
     setResult({ status: "stopped", timeMs: 0 });
   }
 
