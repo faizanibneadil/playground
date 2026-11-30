@@ -36,17 +36,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { action: "Command palette", keys: ["F1"] },
       { action: "Format document", keys: ["shift", "alt", "F"] },
       { action: "Toggle word wrap", keys: ["alt", "Z"] },
-      { action: "Toggle comment", keys: ["mod", "/"] },
-      { action: "Find", keys: ["mod", "F"] },
-      { action: "Replace", keys: ["mod", "H"], macKeys: ["alt", "mod", "F"] },
-      { action: "Select next match", keys: ["mod", "D"] },
-      { action: "Add cursor", keys: ["alt", "Click"] },
-      { action: "Move line up / down", keys: ["alt", "↑/↓"] },
-      { action: "Copy line down", keys: ["shift", "alt", "↓"] },
-      { action: "Delete line", keys: ["mod", "shift", "K"] },
-      { action: "Go to line", keys: ["ctrl", "G"] },
-      { action: "Undo", keys: ["mod", "Z"] },
-      { action: "Redo", keys: ["mod", "Y"], macKeys: ["mod", "shift", "Z"] },
     ],
   },
   {
@@ -59,11 +48,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     title: "Workspace",
-    items: [
-      { action: "Scroll panels sideways", keys: ["shift", "Wheel"] },
-      { action: "Resize a panel", keys: ["Drag edge"] },
-      { action: "Close a file tab", keys: ["Middle-click"] },
-    ],
+    items: [{ action: "Scroll panels sideways", keys: ["shift", "Wheel"] }],
   },
 ];
 

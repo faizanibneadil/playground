@@ -35,8 +35,6 @@ interface ConsoleBridgeMessage {
 const TAB =
   "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const TAB_ACTIVE = "border-border bg-editor text-foreground shadow-xs";
-const TAB_IDLE =
-  "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground";
 const TOOL =
   "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
@@ -375,6 +373,69 @@ function SplitHandle({
 }
 
 /* ------------------------------------------------------------------ */
+/* Accordion section header (Preview / Console)                        */
+/* ------------------------------------------------------------------ */
+
+/** Agent-panel style header; clicking the title area opens/closes the section. */
+function SectionHeader({
+  icon: Icon,
+  iconClass,
+  title,
+  open,
+  onToggle,
+  controls,
+  badge,
+  className,
+  children,
+}: {
+  icon: LucideIcon;
+  iconClass: string;
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  controls: string;
+  badge?: React.ReactNode;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex h-11 shrink-0 items-center gap-1 border-border bg-panel pr-1.5",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={controls}
+        onClick={onToggle}
+        title={open ? `Hide ${title}` : `Show ${title}`}
+        className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <ChevronRight
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-90",
+          )}
+        />
+        <span
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-md",
+            iconClass,
+          )}
+        >
+          <Icon className="size-3.5" />
+        </span>
+        <span className="truncate text-xs font-semibold text-foreground">{title}</span>
+        {badge}
+      </button>
+      {children}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -402,20 +463,23 @@ export function OutputPanel() {
     a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b),
   );
 
-  const [tab, setTab] = useState<string>(isPreview ? (pages[0] ?? "console") : "output");
-  const activeTab =
-    tab === "console" || tab === "output" || pages.includes(tab)
-      ? tab
-      : (pages[0] ?? (isPreview ? "console" : "output"));
-  // The page shown in the preview — it stays put while the console is open.
-  const [lastPage, setLastPage] = useState<string | null>(null);
-  const previewPage = pages.includes(activeTab)
-    ? activeTab
-    : lastPage && pages.includes(lastPage)
-      ? lastPage
-      : (pages[0] ?? null);
-  /** Console open → preview on top, console below (fraction for the preview). */
-  const consoleSplit = isPreview && activeTab === "console";
+  // The HTML page shown in the preview (a picker appears with several pages).
+  const [page, setPage] = useState<string | null>(null);
+  const previewPage = page && pages.includes(page) ? page : (pages[0] ?? null);
+
+  // Preview and Console are accordion sections of this one panel. Either or
+  // both can be open, but never neither: closing one opens the other.
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  function togglePreview() {
+    if (previewOpen && !consoleOpen) setConsoleOpen(true);
+    setPreviewOpen(!previewOpen);
+  }
+  function toggleConsole() {
+    if (consoleOpen && !previewOpen) setPreviewOpen(true);
+    setConsoleOpen(!consoleOpen);
+  }
+  /** Preview's share of the height while both sections are open. */
   const [previewRatio, setPreviewRatio] = useState(0.6);
   const splitRef = useRef<HTMLDivElement | null>(null);
 
@@ -537,91 +601,34 @@ export function OutputPanel() {
   const errorCount = state.logs.filter((l) => l.level === "error").length;
 
   return (
-    <section className="flex h-full min-w-0 flex-col bg-panel" aria-label="Output">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1.5">
-        <div
-          role="tablist"
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
-        >
-          {isPreview ? (
-            <>
-              {pages.map((page) => (
-                <button
-                  key={page}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === page}
-                  title={page}
-                  onClick={() => {
-                    setTab(page);
-                    setLastPage(page);
-                  }}
-                  className={cn(TAB, activeTab === page ? TAB_ACTIVE : TAB_IDLE)}
-                >
-                  <Globe className="size-3.5" />
-                  {lang.runtime === "react" && !/\.html?$/i.test(page)
-                    ? "Preview"
-                    : basename(page)}
-                </button>
-              ))}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "console"}
-                title={
-                  activeTab === "console"
-                    ? "Hide console"
-                    : "Show console below the preview"
-                }
-                // Toggles: the preview stays on top, the console opens below it.
-                onClick={() =>
-                  setTab(activeTab === "console" ? (previewPage ?? "console") : "console")
-                }
-                className={cn(TAB, activeTab === "console" ? TAB_ACTIVE : TAB_IDLE)}
+    <section
+      className="flex h-full min-w-0 flex-col bg-panel"
+      aria-label={isPreview ? "Preview" : "Output"}
+    >
+      {isPreview ? (
+        <div ref={splitRef} className="flex min-h-0 flex-1 flex-col">
+          <SectionHeader
+            icon={Globe}
+            iconClass="bg-primary/12 text-primary"
+            title="Preview"
+            open={previewOpen}
+            onToggle={togglePreview}
+            controls="preview-body"
+            className="border-b"
+          >
+            {pages.length > 1 && (
+              <select
+                aria-label="Page to preview"
+                value={previewPage ?? ""}
+                onChange={(e) => setPage(e.target.value)}
+                className="h-7 max-w-32 rounded-md border border-border bg-panel px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <SquareTerminal className="size-3.5" />
-                Console
-                {state.logs.length > 0 && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 font-mono text-[10px] tabular-nums",
-                      errorCount > 0 ? "bg-destructive/15 text-destructive" : "bg-accent",
-                    )}
-                  >
-                    {state.logs.length}
-                  </span>
-                )}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "output"}
-              onClick={() => setTab("output")}
-              className={cn(TAB, activeTab === "output" ? TAB_ACTIVE : TAB_IDLE)}
-            >
-              <SquareTerminal className="size-3.5" />
-              Output
-            </button>
-          )}
-        </div>
-
-        {isPreview ? (
-          <>
-            {activeTab === "console" && (
-              <button
-                type="button"
-                className={cn(
-                  TOOL,
-                  "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )}
-                onClick={() => actions.clearLogs()}
-                disabled={state.logs.length === 0}
-                title="Clear console"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+                {pages.map((pg) => (
+                  <option key={pg} value={pg}>
+                    {basename(pg)}
+                  </option>
+                ))}
+              </select>
             )}
             <button
               type="button"
@@ -653,41 +660,14 @@ export function OutputPanel() {
             >
               <RotateCw className={cn("size-3.5", building && "animate-spin")} />
             </button>
-          </>
-        ) : running ? (
-          <button
-            type="button"
-            onClick={() => void stop()}
-            className={cn(
-              TOOL,
-              "bg-destructive px-3 text-white shadow-sm hover:bg-destructive/90",
-            )}
-          >
-            <Square className="size-3 fill-current" />
-            Stop
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void actions.refresh()}
-            title="Run (Ctrl+Enter)"
-            className={cn(
-              TOOL,
-              "bg-primary px-3 text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
-            )}
-          >
-            <Play className="size-3 fill-current" />
-            Run
-          </button>
-        )}
-        <PanelClose id="output" />
-      </div>
+            <PanelClose id="output" />
+          </SectionHeader>
 
-      {isPreview && (
-        <div ref={splitRef} className="flex min-h-0 flex-1 flex-col bg-editor">
+          {/* Stays mounted while collapsed, so the page keeps running and logging. */}
           <div
-            className="relative min-h-0 bg-white"
-            style={consoleSplit ? { height: `${previewRatio * 100}%` } : { flex: 1 }}
+            id="preview-body"
+            className={cn("relative min-h-0 bg-white", !previewOpen && "hidden")}
+            style={{ flex: consoleOpen ? `${previewRatio} 1 0` : "1 1 0" }}
           >
             <iframe
               key={srcDoc.key}
@@ -698,26 +678,105 @@ export function OutputPanel() {
               srcDoc={srcDoc.html}
             />
           </div>
-          {consoleSplit && (
-            <>
-              <SplitHandle
-                containerRef={splitRef}
-                ratio={previewRatio}
-                onChange={setPreviewRatio}
-              />
-              <div className="relative min-h-0 flex-1" data-console-pane>
-                <div className="absolute inset-0">
-                  <ConsoleView logs={state.logs} />
-                </div>
+          {previewOpen && consoleOpen && (
+            <SplitHandle
+              containerRef={splitRef}
+              ratio={previewRatio}
+              onChange={setPreviewRatio}
+            />
+          )}
+
+          <SectionHeader
+            icon={SquareTerminal}
+            iconClass="bg-css-accent/12 text-css-accent"
+            title="Console"
+            open={consoleOpen}
+            onToggle={toggleConsole}
+            controls="console-body"
+            className={cn(
+              previewOpen && !consoleOpen && "border-t",
+              consoleOpen && "border-b",
+            )}
+            badge={
+              state.logs.length > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 font-mono text-[10px] tabular-nums",
+                    errorCount > 0
+                      ? "bg-destructive/15 text-destructive"
+                      : "bg-accent text-muted-foreground",
+                  )}
+                >
+                  {state.logs.length}
+                </span>
+              )
+            }
+          >
+            <button
+              type="button"
+              className={cn(
+                TOOL,
+                "w-7 justify-center px-0 text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+              onClick={() => actions.clearLogs()}
+              disabled={state.logs.length === 0}
+              title="Clear console"
+              aria-label="Clear console"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </SectionHeader>
+          {consoleOpen && (
+            <div
+              id="console-body"
+              data-console-pane
+              className="relative min-h-0 bg-editor"
+              style={{ flex: previewOpen ? `${1 - previewRatio} 1 0` : "1 1 0" }}
+            >
+              <div className="absolute inset-0">
+                <ConsoleView logs={state.logs} />
               </div>
-            </>
+            </div>
           )}
         </div>
-      )}
-
-      {!isPreview && (
-        <div className="relative min-h-0 flex-1 bg-editor">
-          {!isPreview && activeTab === "output" && (
+      ) : (
+        <>
+          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <span className={cn(TAB, TAB_ACTIVE)}>
+                <SquareTerminal className="size-3.5" />
+                Output
+              </span>
+            </div>
+            {running ? (
+              <button
+                type="button"
+                onClick={() => void stop()}
+                className={cn(
+                  TOOL,
+                  "bg-destructive px-3 text-white shadow-sm hover:bg-destructive/90",
+                )}
+              >
+                <Square className="size-3 fill-current" />
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void actions.refresh()}
+                title="Run (Ctrl+Enter)"
+                className={cn(
+                  TOOL,
+                  "bg-primary px-3 text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
+                )}
+              >
+                <Play className="size-3 fill-current" />
+                Run
+              </button>
+            )}
+            <PanelClose id="output" />
+          </div>
+          <div className="relative min-h-0 flex-1 bg-editor">
             <div className="absolute inset-0">
               <ProgramOutput
                 items={items}
@@ -726,8 +785,8 @@ export function OutputPanel() {
                 onInput={inputSubmit}
               />
             </div>
-          )}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );
