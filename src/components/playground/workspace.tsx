@@ -247,14 +247,43 @@ function PanelSlot({
   );
 }
 
+/** Ctrl (Cmd on Mac) + mouse wheel scrolls the workspace sideways, so a
+ * plain mouse can move between panels without the horizontal scrollbar. */
+function useModifierWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      // Nothing to scroll: leave the browser's own Ctrl+wheel behaviour alone.
+      if (el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      e.stopPropagation(); // Monaco and other panels must not see it.
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? el.clientWidth : 1;
+      el.scrollLeft +=
+        (Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * unit;
+    };
+    // Capture + non-passive: runs before the editor's own wheel handling
+    // and is allowed to cancel the browser's Ctrl+wheel zoom.
+    el.addEventListener("wheel", onWheel, { passive: false, capture: true });
+    return () => el.removeEventListener("wheel", onWheel, { capture: true });
+  }, [ref]);
+}
+
 export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  useModifierWheelScroll(scrollerRef);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
   const { widths, setWidths, hidden } = layout;
   const visible = PANELS.filter((p) => !hidden.has(p.id));
 
   return (
-    <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-2">
+    <div
+      ref={scrollerRef}
+      data-workspace-scroller
+      className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-2"
+    >
       <div className="flex h-full min-w-full w-max">
         {visible.map((spec) => (
           <PanelSlot
