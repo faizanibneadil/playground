@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   FilePlus,
   FolderTree,
-  LayoutGrid,
   Loader2,
   MonitorPlay,
   RotateCcw,
@@ -28,11 +27,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePlayground } from "@/context/playground-context";
-import { iconForPath, LANGUAGES, type LanguageDef } from "@/lib/languages";
+import { iconForPath, type LanguageDef } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
+import { LanguagePicker } from "./LanguagePicker";
 import { ThemeToggle } from "./ThemeToggle";
 import { type PanelId, useWorkspace } from "./workspace";
 
@@ -68,14 +67,12 @@ function TopBarButton({
   );
 }
 
-function LanguagePicker() {
+/** Language picker wired to the current project (confirms before leaving edits). */
+function ProjectLanguagePicker() {
   const { state, lang } = usePlayground();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
 
   function choose(target: LanguageDef) {
-    setOpen(false);
-    if (target.slug === lang.slug) return;
     const modified = state.files.some(
       (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
     );
@@ -90,57 +87,7 @@ function LanguagePicker() {
     router.push(target.slug === "html" ? "/" : `/${target.slug}/`);
   }
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        title={`Language: ${lang.name}`}
-        aria-label={`Language: ${lang.name}. Change language`}
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-panel text-foreground shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent"
-      >
-        <LanguageIcon icon={lang.icon} monogram={lang.monogram} color={lang.color} />
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-auto p-2">
-        <div className="flex items-center gap-2 px-1 pb-2 text-[11px] font-medium text-muted-foreground">
-          <LayoutGrid className="size-3.5" />
-          Languages
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {LANGUAGES.map((l) => {
-            const active = l.slug === lang.slug;
-            return (
-              <button
-                key={l.slug}
-                type="button"
-                aria-pressed={active}
-                onClick={() => choose(l)}
-                className={cn(
-                  "flex w-28 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-center text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  active
-                    ? "border-primary/50 bg-primary/10"
-                    : "border-transparent hover:border-border hover:bg-accent",
-                )}
-              >
-                <LanguageIcon
-                  icon={l.icon}
-                  monogram={l.monogram}
-                  color={l.color}
-                  className="size-6 text-[10px]"
-                />
-                <span
-                  className={cn(
-                    "w-full whitespace-nowrap text-[11px] leading-tight font-medium",
-                    active ? "text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {l.name}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
+  return <LanguagePicker current={lang} onChoose={choose} />;
 }
 
 function FileTabs() {
@@ -327,19 +274,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
-      <LanguagePicker />
-      <div className="flex shrink-0 items-center gap-2 px-1">
-        <span
-          className="flex size-7 items-center justify-center rounded-lg font-mono text-[12px] font-bold text-white shadow-sm"
-          style={{ backgroundImage: "var(--brand-gradient)" }}
-          aria-hidden
-        >
-          {"{}"}
-        </span>
-        <span className="hidden text-[13px] font-semibold tracking-tight text-foreground sm:inline">
-          Playground
-        </span>
-      </div>
+      <ProjectLanguagePicker />
       <span className="mx-1 hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
 
       <FileTabs />
