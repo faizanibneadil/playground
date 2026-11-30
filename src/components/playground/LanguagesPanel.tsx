@@ -55,12 +55,18 @@ export function LanguageButton() {
       title={`Language: ${lang.name}`}
       aria-label={`Language: ${lang.name}. Change language`}
       onClick={() => setOpen(!open)}
+      // Just the icon with a soft shadow — no card around it.
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-panel text-foreground shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-        open && "bg-accent",
+        "flex size-9 shrink-0 items-center justify-center rounded-lg text-foreground outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring",
+        open && "scale-110",
       )}
     >
-      <LanguageIcon icon={lang.icon} monogram={lang.monogram} color={lang.color} />
+      <LanguageIcon
+        icon={lang.icon}
+        monogram={lang.monogram}
+        color={lang.color}
+        className="size-6 text-[11px] drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
+      />
     </button>
   );
 }

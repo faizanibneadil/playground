@@ -27,6 +27,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
@@ -223,24 +229,28 @@ const PANEL_TOGGLES: { id: PanelId; label: string; icon: typeof Bot }[] = [
 function PanelToggles() {
   const { isOpen, toggle } = useWorkspace();
   return (
-    <fieldset className={cn(GROUP, "m-0 min-w-0")} aria-label="Panels">
-      {PANEL_TOGGLES.map(({ id, label, icon: Icon }) => {
-        const open = isOpen(id);
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={open}
-            title={open ? `Hide ${label}` : `Show ${label}`}
-            aria-label={`${label} panel`}
-            onClick={() => toggle(id)}
-            className={cn(CELL, open && "bg-accent text-foreground")}
-          >
-            <Icon className="size-4" />
-          </button>
-        );
-      })}
-    </fieldset>
+    <TooltipProvider>
+      <fieldset className={cn(GROUP, "m-0 min-w-0")} aria-label="Panels">
+        {PANEL_TOGGLES.map(({ id, label, icon: Icon }) => {
+          const open = isOpen(id);
+          return (
+            <Tooltip key={id}>
+              <TooltipTrigger
+                type="button"
+                aria-pressed={open}
+                aria-label={`${label} panel`}
+                onClick={() => toggle(id)}
+                className={cn(CELL, open && "bg-accent text-foreground")}
+              >
+                <Icon className="size-4" />
+              </TooltipTrigger>
+              {/* The panel's name on hover. */}
+              <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </fieldset>
+    </TooltipProvider>
   );
 }
 
