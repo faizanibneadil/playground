@@ -238,7 +238,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = readStored();
     if (stored) {
-      setWidths((w) => ({ ...w, ...stored.widths }));
+      // A screen-wide width is a full-screen state, not a size to restore:
+      // panels start at their normal width again after a reload.
+      const fullScreen = window.innerWidth - WORKSPACE_GUTTER;
+      const saved = Object.fromEntries(
+        Object.entries(stored.widths).filter(([, w]) => (w ?? 0) < fullScreen - 1),
+      );
+      setWidths((w) => ({ ...w, ...saved }));
       if (!isAllHidden(stored.hidden)) setHidden(new Set(stored.hidden));
     }
     setRestored(true);
@@ -258,10 +264,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return next;
     });
 
+  /** Leaves full screen: unlock, then back to the width it had before. */
+  const restoreWidth = (id: PanelId) => {
+    const spec = specOf(id);
+    const target = clampWidth(spec, screen, screen);
+    if (locked === id) setLocked(null);
+    const previous = beforeMaximize.current[id] ?? spec.defaultWidth;
+    delete beforeMaximize.current[id];
+    setWidths((w) => ({
+      ...w,
+      [id]: Math.abs(previous - target) <= 1 ? spec.defaultWidth : previous,
+    }));
+  };
+
   const value: WorkspaceContextValue = {
     isOpen: (id) => !hidden.has(id),
     open: (id) => setOpen(id, true),
-    close: (id) => setOpen(id, false),
+    close: (id) => {
+      // A full-screen panel (locked or not) goes back to its earlier width
+      // when closed, so it doesn't reopen screen-wide.
+      if (maximized(id)) restoreWidth(id);
+      setOpen(id, false);
+    },
     toggle: (id) => setOpen(id, hidden.has(id)),
     isMaximized: maximized,
     toggleMaximize: (id) => {
@@ -269,12 +293,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const current = clampWidth(spec, widths[id], screen);
       const target = clampWidth(spec, screen, screen);
       if (Math.abs(current - target) <= 1) {
-        if (locked === id) setLocked(null);
-        const previous = beforeMaximize.current[id] ?? spec.defaultWidth;
-        setWidths((w) => ({
-          ...w,
-          [id]: previous === target ? spec.defaultWidth : previous,
-        }));
+        restoreWidth(id);
         return;
       }
       beforeMaximize.current[id] = current;
