@@ -150,6 +150,10 @@ interface WorkspaceContextValue {
   isMaximized: (id: PanelId) => boolean;
   /** Screen-wide panel (scrolled into view), or back to its previous width. */
   toggleMaximize: (id: PanelId) => void;
+  /** True while this maximized panel is locked (no sideways scrolling). */
+  isLocked: (id: PanelId) => boolean;
+  /** Locks / unlocks a maximized panel. Never automatic: the user decides. */
+  toggleLock: (id: PanelId) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -187,7 +191,7 @@ const clampWidth = (spec: PanelSpec, w: number, screen: number) =>
 const specOf = (id: PanelId) => PANELS.find((p) => p.id === id) as PanelSpec;
 
 /** Brings a panel's left edge to the left of the visible workspace. */
-function scrollPanelIntoView(id: PanelId) {
+function scrollPanelIntoView(id: PanelId, behavior: ScrollBehavior = "smooth") {
   requestAnimationFrame(() => {
     const panel = document.querySelector<HTMLElement>(`[data-panel="${id}"]`);
     const scroller = panel?.closest<HTMLElement>("[data-workspace-scroller]");
@@ -196,7 +200,7 @@ function scrollPanelIntoView(id: PanelId) {
       panel.getBoundingClientRect().left -
       scroller.getBoundingClientRect().left -
       WORKSPACE_GUTTER / 2;
-    scroller.scrollBy({ left: offset, behavior: "smooth" });
+    scroller.scrollBy({ left: offset, behavior });
   });
 }
 
@@ -215,6 +219,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const screen = useScreenWidth();
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
+  const [locked, setLocked] = useState<PanelId | null>(null);
+
+  const maximized = (id: PanelId) => {
+    const spec = specOf(id);
+    const target = clampWidth(spec, screen, screen);
+    return Math.abs(clampWidth(spec, widths[id], screen) - target) <= 1;
+  };
+  // A lock only holds while its panel is open and still screen-wide. Leaving
+  // full screen in any way (restore button, drag, window resize, close)
+  // unlocks it, so nobody has to unlock first and then restore.
+  const activeLock = locked && !hidden.has(locked) && maximized(locked) ? locked : null;
+  useEffect(() => {
+    if (locked && !activeLock) setLocked(null);
+  }, [locked, activeLock]);
 
   // Restore after mount (localStorage doesn't exist during prerendering).
   useEffect(() => {
@@ -245,16 +263,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     open: (id) => setOpen(id, true),
     close: (id) => setOpen(id, false),
     toggle: (id) => setOpen(id, hidden.has(id)),
-    isMaximized: (id) => {
-      const spec = specOf(id);
-      const target = clampWidth(spec, screen, screen);
-      return Math.abs(clampWidth(spec, widths[id], screen) - target) <= 1;
-    },
+    isMaximized: maximized,
     toggleMaximize: (id) => {
       const spec = specOf(id);
       const current = clampWidth(spec, widths[id], screen);
       const target = clampWidth(spec, screen, screen);
       if (Math.abs(current - target) <= 1) {
+        if (locked === id) setLocked(null);
         const previous = beforeMaximize.current[id] ?? spec.defaultWidth;
         setWidths((w) => ({
           ...w,
@@ -263,14 +278,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return;
       }
       beforeMaximize.current[id] = current;
+      setLocked(null); // the view moves to this panel
       setWidths((w) => ({ ...w, [id]: target }));
       scrollPanelIntoView(id);
+    },
+    isLocked: (id) => activeLock === id,
+    toggleLock: (id) => {
+      if (activeLock === id) {
+        setLocked(null);
+      } else if (maximized(id)) {
+        // Line the panel up with the screen, then hold it there.
+        scrollPanelIntoView(id, "instant");
+        setLocked(id);
+      }
     },
   };
 
   return (
     <WorkspaceContext value={value}>
-      <WorkspaceLayoutContext value={{ widths, setWidths, hidden, screen }}>
+      <WorkspaceLayoutContext
+        value={{ widths, setWidths, hidden, screen, locked: activeLock !== null }}
+      >
         {children}
       </WorkspaceLayoutContext>
     </WorkspaceContext>
@@ -282,6 +310,8 @@ const WorkspaceLayoutContext = createContext<{
   setWidths: React.Dispatch<React.SetStateAction<Record<PanelId, number>>>;
   hidden: Set<PanelId>;
   screen: number;
+  /** A maximized panel is locked: the workspace doesn't scroll sideways. */
+  locked: boolean;
 } | null>(null);
 
 function ResizeHandle({
@@ -390,10 +420,13 @@ function PanelSlot({
 /** Shift + mouse wheel scrolls the workspace sideways, so a plain mouse can
  * move between panels without the horizontal scrollbar. Ctrl/Cmd + wheel is
  * deliberately left alone — browsers use it for zoom. */
-function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
+function useShiftWheelScroll(
+  ref: React.RefObject<HTMLDivElement | null>,
+  locked: boolean,
+) {
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || locked) return; // locked: no sideways scrolling at all
     const onWheel = (e: WheelEvent) => {
       // Only plain Shift + wheel; Ctrl/Cmd (zoom) and Alt combos are left alone.
       if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -410,7 +443,7 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
     // (Monaco would otherwise scroll its own content sideways).
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
     return () => el.removeEventListener("wheel", onWheel, { capture: true });
-  }, [ref]);
+  }, [ref, locked]);
 }
 
 /**
@@ -476,10 +509,10 @@ export function Workspace({
   trailing?: ReactNode;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  useShiftWheelScroll(scrollerRef);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
-  const { widths, setWidths, hidden, screen } = layout;
+  const { widths, setWidths, hidden, screen, locked } = layout;
+  useShiftWheelScroll(scrollerRef, locked);
   const { open } = useWorkspace();
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
@@ -489,7 +522,12 @@ export function Workspace({
     <div
       ref={scrollerRef}
       data-workspace-scroller
-      className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-2"
+      data-locked={locked || undefined}
+      className={cn(
+        "min-h-0 flex-1 overflow-y-hidden px-2 pb-2",
+        // Locked: the full-screen panel stays put; it still scrolls inside.
+        locked ? "overflow-x-hidden" : "overflow-x-auto",
+      )}
     >
       <div className="flex h-full min-w-full w-max">
         {leading}
