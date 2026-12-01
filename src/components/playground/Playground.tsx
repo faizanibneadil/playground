@@ -1,5 +1,6 @@
 "use client";
 
+import { Globe, SquareTerminal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
 import { usePlayground } from "@/context/playground-context";
@@ -57,9 +58,12 @@ export function Playground() {
               ai: <AiChatPanel />,
               theory: <TheoryCard />,
             }}
-            labels={{
+            rails={{
+              // Same icon the open panel's header shows.
               output:
-                lang.runtime === "web" || lang.runtime === "react" ? "Preview" : "Output",
+                lang.runtime === "web" || lang.runtime === "react"
+                  ? { label: "Preview", icon: Globe }
+                  : { label: "Output", icon: SquareTerminal },
             }}
             leading={<LanguagesPanel />}
             trailing={<ShortcutsPanel />}

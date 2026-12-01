@@ -18,6 +18,7 @@ export function ShortcutsPanel() {
       <PanelRail
         railId="shortcuts"
         icon={Keyboard}
+        iconClass="bg-primary/12 text-primary"
         label="Shortcuts"
         onOpen={() => setOpen(true)}
       />

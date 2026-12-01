@@ -38,8 +38,10 @@ export type PanelId = "files" | "editor" | "output" | "ai" | "theory";
 export interface PanelSpec {
   id: PanelId;
   label: string;
-  /** Shown on the collapsed rail (and nowhere else). */
+  /** Shown on the collapsed rail, in a tinted badge like the open headers. */
   icon: LucideIcon;
+  /** Badge tint (background + icon colour). */
+  iconClass: string;
   defaultWidth: number;
   minWidth: number;
   /** Upper bound for resizing (and for filling spare width). */
@@ -51,12 +53,20 @@ export interface PanelSpec {
 }
 
 export const PANELS: PanelSpec[] = [
-  { id: "files", label: "Files", icon: FolderTree, defaultWidth: 220, minWidth: 170 },
+  {
+    id: "files",
+    label: "Files",
+    icon: FolderTree,
+    iconClass: "bg-success/12 text-success",
+    defaultWidth: 220,
+    minWidth: 170,
+  },
   // Editor, AI Chat and Theory: from a small phone (320px) up to the screen.
   {
     id: "editor",
     label: "Editor",
     icon: Code2,
+    iconClass: "bg-primary/12 text-primary",
     defaultWidth: 400,
     minWidth: 320,
     maxScreen: true,
@@ -67,6 +77,7 @@ export const PANELS: PanelSpec[] = [
     id: "output",
     label: "Preview / Output",
     icon: MonitorPlay,
+    iconClass: "bg-primary/12 text-primary",
     defaultWidth: 430,
     minWidth: 320,
     maxWidth: 1920,
@@ -76,6 +87,7 @@ export const PANELS: PanelSpec[] = [
     id: "ai",
     label: "AI Chat",
     icon: Bot,
+    iconClass: "bg-primary/12 text-primary",
     defaultWidth: 320,
     minWidth: 320,
     maxScreen: true,
@@ -84,6 +96,7 @@ export const PANELS: PanelSpec[] = [
     id: "theory",
     label: "Theory",
     icon: BookOpen,
+    iconClass: "bg-css-accent/12 text-css-accent",
     defaultWidth: 400,
     minWidth: 320,
     maxScreen: true,
@@ -410,15 +423,18 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
 
 /**
  * A closed panel, kept in its place like a collapsed horizontal accordion:
- * just the icon and a vertical label — no card until hovered. Click opens it.
+ * a slim card with the panel's header badge and a vertical label. Hovering
+ * only tints it; clicking opens the panel.
  */
 export function PanelRail({
   icon: Icon,
+  iconClass,
   label,
   onOpen,
   railId,
 }: {
   icon: LucideIcon;
+  iconClass: string;
   label: string;
   onOpen: () => void;
   railId: string;
@@ -430,10 +446,17 @@ export function PanelRail({
       onClick={onOpen}
       aria-label={`Open ${label} panel`}
       title={`Open ${label}`}
-      className="mr-1.5 flex h-full w-10 shrink-0 flex-col items-center gap-3 rounded-xl border border-transparent pt-3 text-muted-foreground outline-none transition-all hover:border-border hover:bg-panel hover:text-foreground hover:shadow-panel focus-visible:ring-2 focus-visible:ring-ring"
+      className="mr-1.5 flex h-full w-10 shrink-0 flex-col items-center gap-3 rounded-xl border border-border bg-panel pt-2.5 text-foreground shadow-panel outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Icon className="size-4 shrink-0" />
-      <span className="text-xs font-medium whitespace-nowrap [writing-mode:vertical-rl]">
+      <span
+        className={cn(
+          "flex size-6 shrink-0 items-center justify-center rounded-md",
+          iconClass,
+        )}
+      >
+        <Icon className="size-3.5" />
+      </span>
+      <span className="text-xs font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
         {label}
       </span>
     </button>
@@ -442,13 +465,13 @@ export function PanelRail({
 
 export function Workspace({
   panels,
-  labels,
+  rails,
   leading,
   trailing,
 }: {
   panels: Record<PanelId, ReactNode>;
-  /** Per-project label overrides for rails (e.g. "Preview" vs "Output"). */
-  labels?: Partial<Record<PanelId, string>>;
+  /** Per-project rail overrides (e.g. "Preview" with a globe vs "Output"). */
+  rails?: Partial<Record<PanelId, { label?: string; icon?: LucideIcon }>>;
   /** Fixed content before the first panel (the language list, when open). */
   leading?: ReactNode;
   /** Fixed content after the last panel (the shortcuts strip): not a panel —
@@ -478,8 +501,9 @@ export function Workspace({
             <PanelRail
               key={spec.id}
               railId={spec.id}
-              icon={spec.icon}
-              label={labels?.[spec.id] ?? spec.label}
+              icon={rails?.[spec.id]?.icon ?? spec.icon}
+              iconClass={spec.iconClass}
+              label={rails?.[spec.id]?.label ?? spec.label}
               onOpen={() => open(spec.id)}
             />
           ) : (
