@@ -15,9 +15,10 @@ export function BrandBox() {
     <span
       role="img"
       aria-label="Code Playground"
-      className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-panel shadow-xs"
+      // Just the mark — no card around it.
+      className="flex size-9 shrink-0 items-center justify-center"
     >
-      <BrandMark />
+      <BrandMark className="size-7 text-[12px]" />
     </span>
   );
 }

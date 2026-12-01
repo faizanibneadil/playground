@@ -2,13 +2,13 @@
 
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { LANGUAGE_BLURBS } from "@/components/landing/content";
 import { usePlayground } from "@/context/playground-context";
 import { LANGUAGES, type LanguageDef } from "@/lib/languages";
 import { cn } from "@/lib/utils";
-import { PanelRail } from "./workspace";
+import { PANELS, PanelRail, useWorkspace } from "./workspace";
 
 /** The current language's icon in the header-badge style. */
 function LanguageBadge() {
@@ -30,11 +30,24 @@ function LanguageBadge() {
  * starts closed as a rail, opens on click, has no border or background when
  * open and isn't resizable. Picking a language switches to it and closes the
  * strip; X or Escape close it too.
+ *
+ * With every workspace panel closed it is the only thing open, taking the
+ * whole width; opening any panel sends it back to its rail.
  */
 export function LanguagesPanel() {
   const { state, lang } = usePlayground();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const workspace = useWorkspace();
+  const allClosed = PANELS.every((p) => !workspace.isOpen(p.id));
+  const shown = open || allClosed;
+
+  // Leaving the "everything closed" state (a panel was opened) closes this.
+  const wasAllClosed = useRef(allClosed);
+  useEffect(() => {
+    if (wasAllClosed.current && !allClosed) setOpen(false);
+    wasAllClosed.current = allClosed;
+  }, [allClosed]);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +58,7 @@ export function LanguagesPanel() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!open) {
+  if (!shown) {
     return (
       <PanelRail
         railId="languages"
@@ -58,7 +71,12 @@ export function LanguagesPanel() {
 
   function choose(target: LanguageDef) {
     setOpen(false);
-    if (target.slug === lang.slug) return;
+    if (target.slug === lang.slug) {
+      // Nothing else open: bring the usual panels back for this language.
+      if (allClosed)
+        for (const id of ["files", "editor", "output"] as const) workspace.open(id);
+      return;
+    }
     const modified = state.files.some(
       (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
     );
@@ -78,23 +96,38 @@ export function LanguagesPanel() {
       id="languages-panel"
       aria-label="Languages"
       data-languages-panel
-      className="flex h-full w-[23rem] shrink-0 flex-col pr-2"
+      data-full={allClosed || undefined}
+      className={cn(
+        "flex h-full shrink-0 flex-col pr-2",
+        allClosed ? "min-w-[23rem] grow" : "w-[23rem]",
+      )}
     >
       <div className="flex h-11 shrink-0 items-center gap-2 pr-1 pl-1">
         <LanguageBadge />
         <span className="text-xs font-semibold text-foreground">Languages</span>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          title="Close Languages"
-          aria-label="Close Languages panel"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X className="size-3.5" />
-        </button>
+        {/* Nothing to go back to while every panel is closed. */}
+        {!allClosed && (
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            title="Close Languages"
+            aria-label="Close Languages panel"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
-      <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pt-1 pb-4">
+      <ul
+        className={cn(
+          "grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto pt-1 pb-4",
+          // Full width: as many columns as fit, in a centred column.
+          allClosed
+            ? "mx-auto w-full max-w-5xl grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] content-start pt-6"
+            : "grid-cols-3",
+        )}
+      >
         {LANGUAGES.map((l) => {
           const active = l.slug === lang.slug;
           return (

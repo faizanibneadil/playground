@@ -231,12 +231,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     writeStored({ widths, hidden: isAllHidden(hidden) ? DEFAULT_HIDDEN : [...hidden] });
   }, [widths, hidden, restored]);
 
-  const setOpen = (id: PanelId, open: boolean) => {
-    const next = new Set(hidden);
-    if (open) next.delete(id);
-    else next.add(id);
-    setHidden(next);
-  };
+  // Functional update, so several open/close calls in a row all apply.
+  const setOpen = (id: PanelId, open: boolean) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (open) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const value: WorkspaceContextValue = {
     isOpen: (id) => !hidden.has(id),
