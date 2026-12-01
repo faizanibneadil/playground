@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PANELS, type PanelId, useWorkspace } from "./workspace";
 
-/** The X in a panel's header — hides the panel (reopen it from the top bar). */
+/** The X in a panel's header — collapses the panel to its rail (click the rail to reopen). */
 export function PanelClose({ id, className }: { id: PanelId; className?: string }) {
   const { close } = useWorkspace();
   const label = PANELS.find((p) => p.id === id)?.label ?? id;

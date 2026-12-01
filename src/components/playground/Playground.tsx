@@ -17,7 +17,8 @@ import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
  * Layout: top bar, then a horizontally scrollable row of panel cards —
  * Files | Editor | Preview/Output | AI Chat | Theory. Each card can be
  * resized (the workspace grows and scrolls rather than squeezing the
- * others) and closed; closed panels come back from the top bar. Closing
+ * others) and closed; a closed panel stays in place as a slim rail (icon +
+ * vertical label) that opens it again on click. Closing
  * the last panel returns to the initial state: "/" with no language.
  */
 export function Playground() {
@@ -55,6 +56,10 @@ export function Playground() {
               output: <OutputPanel />,
               ai: <AiChatPanel />,
               theory: <TheoryCard />,
+            }}
+            labels={{
+              output:
+                lang.runtime === "web" || lang.runtime === "react" ? "Preview" : "Output",
             }}
             leading={<LanguagesPanel />}
             trailing={<ShortcutsPanel />}

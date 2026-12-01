@@ -1,15 +1,28 @@
 "use client";
 
-import { Keyboard, Mouse } from "lucide-react";
+import { Keyboard, Mouse, X } from "lucide-react";
+import { useState } from "react";
 import { SHORTCUT_GROUPS, shortcutKeys, usePlatform } from "@/lib/shortcuts";
+import { PanelRail } from "./workspace";
 
 /**
  * Always-last strip of the workspace listing the keyboard shortcuts for the
- * viewer's platform. Deliberately not a card: no border, no background, not
- * resizable and not in the top bar's panel toggles.
+ * viewer's platform. Deliberately not a card: no border, no background and
+ * not resizable. Starts closed as a rail, like the panels; X closes it again.
  */
 export function ShortcutsPanel() {
   const platform = usePlatform();
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <PanelRail
+        railId="shortcuts"
+        icon={Keyboard}
+        label="Shortcuts"
+        onOpen={() => setOpen(true)}
+      />
+    );
+  }
   return (
     <aside
       aria-label="Keyboard shortcuts"
@@ -24,6 +37,16 @@ export function ShortcutsPanel() {
         <span className="text-[10px] text-muted-foreground">
           {platform === "mac" ? "macOS" : "Windows / Linux"}
         </span>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          title="Close Shortcuts"
+          aria-label="Close Shortcuts panel"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3.5" />
+        </button>
       </div>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pt-1 pb-4">
         {SHORTCUT_GROUPS.map((group) => (

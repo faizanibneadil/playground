@@ -1,6 +1,14 @@
 "use client";
 
 import {
+  BookOpen,
+  Bot,
+  Code2,
+  FolderTree,
+  type LucideIcon,
+  MonitorPlay,
+} from "lucide-react";
+import {
   createContext,
   type ReactNode,
   useContext,
@@ -19,8 +27,9 @@ import { cn } from "@/lib/utils";
  * panel bigger grows the workspace and it scrolls horizontally instead of
  * squeezing its neighbours. The editor (the `fill` panel) also stretches to
  * use any spare width (or, with the editor closed, the last open panel).
- * Every panel — the editor too — can be closed (X) and reopened from the
- * top bar; closing the last one leaves the project (`onEmpty`). Widths and
+ * Every panel — the editor too — can be closed (X); it then stays in place
+ * as a rail (icon + vertical label) that reopens it, like a horizontal
+ * accordion. Closing the last one leaves the project (`onEmpty`). Widths and
  * visibility are remembered in localStorage.
  */
 
@@ -29,6 +38,8 @@ export type PanelId = "files" | "editor" | "output" | "ai" | "theory";
 export interface PanelSpec {
   id: PanelId;
   label: string;
+  /** Shown on the collapsed rail (and nowhere else). */
+  icon: LucideIcon;
   defaultWidth: number;
   minWidth: number;
   /** Upper bound for resizing (and for filling spare width). */
@@ -40,11 +51,12 @@ export interface PanelSpec {
 }
 
 export const PANELS: PanelSpec[] = [
-  { id: "files", label: "Files", defaultWidth: 220, minWidth: 170 },
+  { id: "files", label: "Files", icon: FolderTree, defaultWidth: 220, minWidth: 170 },
   // Editor, AI Chat and Theory: from a small phone (320px) up to the screen.
   {
     id: "editor",
     label: "Editor",
+    icon: Code2,
     defaultWidth: 400,
     minWidth: 320,
     maxScreen: true,
@@ -54,17 +66,35 @@ export const PANELS: PanelSpec[] = [
   {
     id: "output",
     label: "Preview / Output",
+    icon: MonitorPlay,
     defaultWidth: 430,
     minWidth: 320,
     maxWidth: 1920,
     maxScreen: true,
   },
-  { id: "ai", label: "AI Chat", defaultWidth: 320, minWidth: 320, maxScreen: true },
-  { id: "theory", label: "Theory", defaultWidth: 400, minWidth: 320, maxScreen: true },
+  {
+    id: "ai",
+    label: "AI Chat",
+    icon: Bot,
+    defaultWidth: 320,
+    minWidth: 320,
+    maxScreen: true,
+  },
+  {
+    id: "theory",
+    label: "Theory",
+    icon: BookOpen,
+    defaultWidth: 400,
+    minWidth: 320,
+    maxScreen: true,
+  },
 ];
 
-const STORAGE_KEY = "playground:workspace:v3";
-const DEFAULT_HIDDEN: PanelId[] = ["theory"];
+// v4: closed panels became rails and AI Chat starts closed — old layouts reset.
+const STORAGE_KEY = "playground:workspace:v4";
+/** Files, Editor and Preview/Output start open; Theory opens when a project
+ * has notes (see Playground). */
+const DEFAULT_HIDDEN: PanelId[] = ["ai", "theory"];
 const KEYBOARD_STEP = 24;
 
 interface StoredLayout {
@@ -378,12 +408,47 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
+/**
+ * A closed panel, kept in its place like a collapsed horizontal accordion:
+ * just the icon and a vertical label — no card until hovered. Click opens it.
+ */
+export function PanelRail({
+  icon: Icon,
+  label,
+  onOpen,
+  railId,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onOpen: () => void;
+  railId: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-rail={railId}
+      onClick={onOpen}
+      aria-label={`Open ${label} panel`}
+      title={`Open ${label}`}
+      className="mr-1.5 flex h-full w-10 shrink-0 flex-col items-center gap-3 rounded-xl border border-transparent pt-3 text-muted-foreground outline-none transition-all hover:border-border hover:bg-panel hover:text-foreground hover:shadow-panel focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className="text-xs font-medium whitespace-nowrap [writing-mode:vertical-rl]">
+        {label}
+      </span>
+    </button>
+  );
+}
+
 export function Workspace({
   panels,
+  labels,
   leading,
   trailing,
 }: {
   panels: Record<PanelId, ReactNode>;
+  /** Per-project label overrides for rails (e.g. "Preview" vs "Output"). */
+  labels?: Partial<Record<PanelId, string>>;
   /** Fixed content before the first panel (the language list, when open). */
   leading?: ReactNode;
   /** Fixed content after the last panel (the shortcuts strip): not a panel —
@@ -395,6 +460,7 @@ export function Workspace({
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
   const { widths, setWidths, hidden, screen } = layout;
+  const { open } = useWorkspace();
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
   const filler = visible.find((p) => p.fill) ?? visible.at(-1);
@@ -407,26 +473,36 @@ export function Workspace({
     >
       <div className="flex h-full min-w-full w-max">
         {leading}
-        {visible.map((spec) => (
-          <PanelSlot
-            key={spec.id}
-            spec={spec}
-            fill={spec === filler}
-            width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)}
-            maxWidth={maxWidthOf(spec, screen)}
-            onResize={(w) =>
-              setWidths((prev) => ({
-                ...prev,
-                [spec.id]: clampWidth(spec, Math.round(w), screen),
-              }))
-            }
-            onReset={() =>
-              setWidths((prev) => ({ ...prev, [spec.id]: spec.defaultWidth }))
-            }
-          >
-            {panels[spec.id]}
-          </PanelSlot>
-        ))}
+        {PANELS.map((spec) =>
+          hidden.has(spec.id) ? (
+            <PanelRail
+              key={spec.id}
+              railId={spec.id}
+              icon={spec.icon}
+              label={labels?.[spec.id] ?? spec.label}
+              onOpen={() => open(spec.id)}
+            />
+          ) : (
+            <PanelSlot
+              key={spec.id}
+              spec={spec}
+              fill={spec === filler}
+              width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)}
+              maxWidth={maxWidthOf(spec, screen)}
+              onResize={(w) =>
+                setWidths((prev) => ({
+                  ...prev,
+                  [spec.id]: clampWidth(spec, Math.round(w), screen),
+                }))
+              }
+              onReset={() =>
+                setWidths((prev) => ({ ...prev, [spec.id]: spec.defaultWidth }))
+              }
+            >
+              {panels[spec.id]}
+            </PanelSlot>
+          ),
+        )}
         {trailing}
       </div>
     </div>

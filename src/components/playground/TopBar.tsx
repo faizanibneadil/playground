@@ -1,14 +1,9 @@
 "use client";
 
 import {
-  BookOpen,
-  Bot,
   CheckCircle2,
-  Code2,
   FilePlus,
-  FolderTree,
   Loader2,
-  MonitorPlay,
   RotateCcw,
   Save,
   Share2,
@@ -27,19 +22,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
 import { LanguageButton } from "./LanguagesPanel";
 import { ThemeToggle } from "./ThemeToggle";
-import { type PanelId, useWorkspace } from "./workspace";
 
 /** An icon button inside a rounded toolbar group. */
 const CELL =
@@ -217,43 +205,6 @@ function NoticeToast() {
   );
 }
 
-const PANEL_TOGGLES: { id: PanelId; label: string; icon: typeof Bot }[] = [
-  { id: "files", label: "Files", icon: FolderTree },
-  { id: "editor", label: "Editor", icon: Code2 },
-  { id: "output", label: "Preview / Output", icon: MonitorPlay },
-  { id: "ai", label: "AI Chat", icon: Bot },
-  { id: "theory", label: "Theory", icon: BookOpen },
-];
-
-/** Show/hide panels (a closed panel comes back from here). */
-function PanelToggles() {
-  const { isOpen, toggle } = useWorkspace();
-  return (
-    <TooltipProvider>
-      <fieldset className={cn(GROUP, "m-0 min-w-0")} aria-label="Panels">
-        {PANEL_TOGGLES.map(({ id, label, icon: Icon }) => {
-          const open = isOpen(id);
-          return (
-            <Tooltip key={id}>
-              <TooltipTrigger
-                type="button"
-                aria-pressed={open}
-                aria-label={`${label} panel`}
-                onClick={() => toggle(id)}
-                className={cn(CELL, open && "bg-accent text-foreground")}
-              >
-                <Icon className="size-4" />
-              </TooltipTrigger>
-              {/* The panel's name on hover. */}
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </fieldset>
-    </TooltipProvider>
-  );
-}
-
 export function TopBar() {
   const { state, actions, isReadOnly } = usePlayground();
   useActionErrorAlert();
@@ -267,7 +218,6 @@ export function TopBar() {
 
       <FileTabs />
 
-      <PanelToggles />
       <div className={GROUP}>
         {isReadOnly && (
           <button
