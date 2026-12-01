@@ -2,7 +2,7 @@
 import type { LanguageDef, ProjectFile } from "@/lib/languages";
 import { runPython, stopPython } from "./python";
 import { runScript, stopScript } from "./script";
-import { runSql } from "./sql";
+import { runSql, stopSql } from "./sql";
 import type { RunHandlers, RunResult } from "./types";
 
 export function runProgram(
@@ -26,4 +26,5 @@ export function runProgram(
 export function stopProgram() {
   stopScript();
   stopPython();
+  stopSql();
 }

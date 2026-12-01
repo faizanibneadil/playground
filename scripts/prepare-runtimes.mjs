@@ -34,6 +34,8 @@ for (const f of [
 const sqlDir = path.join(root, "node_modules", "sql.js", "dist");
 mkdirSync(path.join(out, "sqljs"));
 cpSync(path.join(sqlDir, "sql-wasm.wasm"), path.join(out, "sqljs", "sql-wasm.wasm"));
+// Loader for the SQL Web Worker (public/workers/sql.js uses importScripts).
+cpSync(path.join(sqlDir, "sql-wasm.js"), path.join(out, "sqljs", "sql-wasm.js"));
 
 // --- React vendor bundle -----------------------------------------------------
 // One ESM file exporting three namespaces; the React runtime builds tiny shim
