@@ -27,8 +27,8 @@ function LanguageBadge() {
 
 /**
  * Language switcher at the start of the workspace. Like the Shortcuts strip:
- * starts closed as a rail, opens on click, has no border or background when
- * open and isn't resizable. Picking a language switches to it and closes the
+ * starts closed as a rail and opens on click into the same card as every
+ * other panel (not resizable). Picking a language switches to it and closes the
  * strip; X or Escape close it too.
  *
  * With every workspace panel closed it is the only thing open, taking the
@@ -98,11 +98,12 @@ export function LanguagesPanel() {
       data-languages-panel
       data-full={allClosed || undefined}
       className={cn(
-        "flex h-full shrink-0 flex-col pr-2",
+        // Same card as every other panel.
+        "mr-1.5 flex h-full shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
         allClosed ? "min-w-[23rem] grow" : "w-[23rem]",
       )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-1 pl-1">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3">
         <LanguageBadge />
         <span className="text-xs font-semibold text-foreground">Languages</span>
         <span className="flex-1" />
@@ -121,10 +122,10 @@ export function LanguagesPanel() {
       </div>
       <ul
         className={cn(
-          "grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto pt-1 pb-4",
+          "grid min-h-0 flex-1 auto-rows-min gap-2 overflow-y-auto p-3",
           // Full width: as many columns as fit, in a centred column.
           allClosed
-            ? "mx-auto w-full max-w-5xl grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] content-start pt-6"
+            ? "mx-auto w-full max-w-5xl grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] content-start py-6"
             : "grid-cols-3",
         )}
       >
@@ -132,7 +133,7 @@ export function LanguagesPanel() {
           const active = l.slug === lang.slug;
           return (
             <li key={l.slug}>
-              {/* Card chrome (border, surface, shadow) appears on hover. */}
+              {/* Card chrome (border, editor surface, shadow) appears on hover. */}
               <button
                 type="button"
                 aria-current={active ? "true" : undefined}
@@ -142,7 +143,7 @@ export function LanguagesPanel() {
                   "flex h-full w-full flex-col items-center gap-2 rounded-xl border px-2 pt-3.5 pb-3 text-center outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "border-primary/40 bg-primary/10"
-                    : "border-transparent hover:-translate-y-px hover:border-border hover:bg-panel hover:shadow-panel",
+                    : "border-transparent hover:-translate-y-px hover:border-border hover:bg-editor hover:shadow-panel",
                 )}
               >
                 <span className="flex size-10 items-center justify-center rounded-lg border border-border bg-background">
