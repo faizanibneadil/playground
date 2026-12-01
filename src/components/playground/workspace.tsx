@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
  * use any spare width (or, with the editor closed, the last open panel).
  * Every panel — the editor too — can be closed (X); it then stays in place
  * as a rail (icon + vertical label) that reopens it, like a horizontal
- * accordion. Closing the last one leaves the project (`onEmpty`). Widths and
+ * accordion. Widths and
  * visibility are remembered in localStorage.
  */
 
@@ -206,15 +206,7 @@ const defaultWidths = () =>
     number
   >;
 
-export function WorkspaceProvider({
-  children,
-  onEmpty,
-}: {
-  children: ReactNode;
-  /** Called when the last open panel is about to close. Return false to
-   * keep it open (e.g. the user cancelled). */
-  onEmpty?: () => boolean;
-}) {
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [widths, setWidths] = useState<Record<PanelId, number>>(defaultWidths);
   const [hidden, setHidden] = useState<Set<PanelId>>(() => new Set(DEFAULT_HIDDEN));
   // Saving starts only once the stored layout has been applied, so the
@@ -243,8 +235,6 @@ export function WorkspaceProvider({
     const next = new Set(hidden);
     if (open) next.delete(id);
     else next.add(id);
-    // Closing the last panel leaves the project — unless onEmpty says no.
-    if (!open && isAllHidden(next) && onEmpty && !onEmpty()) return;
     setHidden(next);
   };
 
@@ -429,12 +419,15 @@ function useShiftWheelScroll(ref: React.RefObject<HTMLDivElement | null>) {
 export function PanelRail({
   icon: Icon,
   iconClass,
+  badge,
   label,
   onOpen,
   railId,
 }: {
-  icon: LucideIcon;
-  iconClass: string;
+  icon?: LucideIcon;
+  iconClass?: string;
+  /** Replaces the icon badge (e.g. the current language's icon). */
+  badge?: ReactNode;
   label: string;
   onOpen: () => void;
   railId: string;
@@ -448,14 +441,16 @@ export function PanelRail({
       title={`Open ${label}`}
       className="mr-1.5 flex h-full w-10 shrink-0 flex-col items-center gap-3 rounded-xl border border-border bg-panel pt-2.5 text-foreground shadow-panel outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span
-        className={cn(
-          "flex size-6 shrink-0 items-center justify-center rounded-md",
-          iconClass,
-        )}
-      >
-        <Icon className="size-3.5" />
-      </span>
+      {badge ?? (
+        <span
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-md",
+            iconClass,
+          )}
+        >
+          {Icon && <Icon className="size-3.5" />}
+        </span>
+      )}
       <span className="text-xs font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
         {label}
       </span>

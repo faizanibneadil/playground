@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronRight, FileCode2, Sparkles } from "lucide-react";
+import { FileCode2, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { monacoLanguageForPath } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import type { CodeEditorHandle } from "./CodeEditor";
+import { FileTabs } from "./FileTabs";
 import { PanelClose } from "./PanelClose";
 import { PanelMaximize } from "./PanelMaximize";
 
@@ -46,25 +47,13 @@ export function EditorPanel() {
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
       <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border bg-panel pr-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1 px-3 font-mono text-[11px] text-muted-foreground">
-          {activePath ? (
-            activePath.split("/").map((part, i, all) => (
-              <span
-                key={all.slice(0, i + 1).join("/")}
-                className="flex min-w-0 items-center gap-1"
-              >
-                {i > 0 && <ChevronRight className="size-3 shrink-0 opacity-60" />}
-                <span
-                  className={cn("truncate", i === all.length - 1 && "text-foreground")}
-                >
-                  {part}
-                </span>
-              </span>
-            ))
-          ) : (
-            <span>No file open</span>
-          )}
-        </div>
+        {state.openTabs.length > 0 ? (
+          <FileTabs />
+        ) : (
+          <span className="min-w-0 flex-1 px-3 text-[11px] text-muted-foreground">
+            No file open
+          </span>
+        )}
         <button
           type="button"
           className={cn(TOOL, "w-7 justify-center px-0")}

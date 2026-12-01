@@ -1,27 +1,41 @@
 "use client";
 
-import { LayoutGrid } from "lucide-react";
+import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { LANGUAGE_BLURBS } from "@/components/landing/content";
 import { usePlayground } from "@/context/playground-context";
 import { LANGUAGES, type LanguageDef } from "@/lib/languages";
 import { cn } from "@/lib/utils";
+import { PanelRail } from "./workspace";
 
-/* Open/closed state shared by the top-bar button and the strip itself. */
-
-interface LanguagePanelValue {
-  open: boolean;
-  setOpen: (open: boolean) => void;
+/** The current language's icon in the header-badge style. */
+function LanguageBadge() {
+  const { lang } = usePlayground();
+  return (
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-background">
+      <LanguageIcon
+        icon={lang.icon}
+        monogram={lang.monogram}
+        color={lang.color}
+        className="size-3.5 text-[8px]"
+      />
+    </span>
+  );
 }
 
-const LanguagePanelContext = createContext<LanguagePanelValue | null>(null);
-
-export function LanguagePanelProvider({ children }: { children: ReactNode }) {
+/**
+ * Language switcher at the start of the workspace. Like the Shortcuts strip:
+ * starts closed as a rail, opens on click, has no border or background when
+ * open and isn't resizable. Picking a language switches to it and closes the
+ * strip; X or Escape close it too.
+ */
+export function LanguagesPanel() {
+  const { state, lang } = usePlayground();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  // Escape closes the list.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -31,56 +45,16 @@ export function LanguagePanelProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  return (
-    <LanguagePanelContext value={{ open, setOpen }}>{children}</LanguagePanelContext>
-  );
-}
-
-export function useLanguagePanel() {
-  const ctx = useContext(LanguagePanelContext);
-  if (!ctx)
-    throw new Error("useLanguagePanel must be used within a LanguagePanelProvider");
-  return ctx;
-}
-
-/** The first top-bar button: the current language's icon; toggles the list. */
-export function LanguageButton() {
-  const { lang } = usePlayground();
-  const { open, setOpen } = useLanguagePanel();
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-controls="languages-panel"
-      title={`Language: ${lang.name}`}
-      aria-label={`Language: ${lang.name}. Change language`}
-      onClick={() => setOpen(!open)}
-      // Just the icon with a soft shadow — no card around it.
-      className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-lg text-foreground outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring",
-        open && "scale-110",
-      )}
-    >
-      <LanguageIcon
-        icon={lang.icon}
-        monogram={lang.monogram}
-        color={lang.color}
-        className="size-6 text-[11px] drop-shadow-[0_1px_2px_rgb(0_0_0/0.25)]"
+  if (!open) {
+    return (
+      <PanelRail
+        railId="languages"
+        badge={<LanguageBadge />}
+        label={lang.name}
+        onOpen={() => setOpen(true)}
       />
-    </button>
-  );
-}
-
-/**
- * Language list shown at the start of the workspace while open. Like the
- * shortcuts strip it isn't a panel: no border, no background, not resizable
- * and not in the panel toggles. Choosing a language closes it.
- */
-export function LanguagesPanel() {
-  const { state, lang } = usePlayground();
-  const { open, setOpen } = useLanguagePanel();
-  const router = useRouter();
-  if (!open) return null;
+    );
+  }
 
   function choose(target: LanguageDef) {
     setOpen(false);
@@ -106,11 +80,19 @@ export function LanguagesPanel() {
       data-languages-panel
       className="flex h-full w-[23rem] shrink-0 flex-col pr-2"
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-1">
-        <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
-          <LayoutGrid className="size-3.5" />
-        </span>
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-1 pl-1">
+        <LanguageBadge />
         <span className="text-xs font-semibold text-foreground">Languages</span>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          title="Close Languages"
+          aria-label="Close Languages panel"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3.5" />
+        </button>
       </div>
       <ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-3 gap-2 overflow-y-auto pt-1 pb-4">
         {LANGUAGES.map((l) => {

@@ -1,16 +1,7 @@
 "use client";
 
-import {
-  CheckCircle2,
-  FilePlus,
-  Loader2,
-  RotateCcw,
-  Save,
-  Share2,
-  X,
-} from "lucide-react";
+import { CheckCircle2, FilePlus, Loader2, RotateCcw, Save, Share2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,11 +14,9 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { usePlayground } from "@/context/playground-context";
-import { iconForPath } from "@/lib/languages";
-import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { LanguageButton } from "./LanguagesPanel";
 import { ThemeToggle } from "./ThemeToggle";
+import { BrandBox, TopNav } from "./TopNav";
 
 /** An icon button inside a rounded toolbar group. */
 const CELL =
@@ -58,71 +47,6 @@ function TopBarButton({
     >
       {children}
     </button>
-  );
-}
-
-function FileTabs() {
-  const { state, actions } = usePlayground();
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-
-  // Keep the active tab in view.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the active file changes.
-  useEffect(() => {
-    scrollRef.current
-      ?.querySelector<HTMLElement>("[data-active='true']")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [state.activePath]);
-
-  return (
-    <div
-      ref={scrollRef}
-      role="tablist"
-      aria-label="Open files"
-      className="flex h-9 min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
-    >
-      {state.openTabs.map((path) => {
-        const isActive = path === state.activePath;
-        const icon = iconForPath(path);
-        return (
-          <div
-            key={path}
-            data-active={isActive}
-            className={cn(
-              "group relative flex h-8 shrink-0 items-center rounded-lg border text-xs transition-colors",
-              isActive
-                ? "border-border bg-panel text-foreground shadow-xs"
-                : "border-transparent text-muted-foreground hover:bg-accent/70 hover:text-foreground",
-            )}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              title={path}
-              onClick={() => actions.openFile(path)}
-              onAuxClick={(e) => {
-                if (e.button === 1) actions.closeTab(path);
-              }}
-              className="flex h-full items-center gap-2 pr-1 pl-3 outline-none"
-            >
-              <LanguageIcon {...icon} className="size-3.5 text-[8px]" />
-              <span className="max-w-40 truncate">{basename(path)}</span>
-            </button>
-            <button
-              type="button"
-              aria-label={`Close ${basename(path)}`}
-              onClick={() => actions.closeTab(path)}
-              className={cn(
-                "mr-1 flex size-5 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:opacity-100",
-                isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-              )}
-            >
-              <X className="size-3" />
-            </button>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -206,17 +130,27 @@ function NoticeToast() {
 }
 
 export function TopBar() {
-  const { state, actions, isReadOnly } = usePlayground();
+  const { state, lang, actions, isReadOnly } = usePlayground();
   useActionErrorAlert();
   const isSaving = state.pendingAction === "save";
   const isSharing = state.pendingAction === "share";
 
+  /** Leaving for Home drops unsaved edits — ask first if there are any. */
+  function confirmLeave() {
+    const edited =
+      state.theory.replace(/<[^>]*>/g, "").trim() !== "" ||
+      state.files.length !== lang.starter.length ||
+      state.files.some(
+        (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
+      );
+    return !edited || window.confirm("Leave this project? Unsaved changes will be lost.");
+  }
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
-      <LanguageButton />
-      <span className="mx-1 hidden h-6 w-px shrink-0 bg-border sm:block" aria-hidden />
-
-      <FileTabs />
+      <BrandBox />
+      <TopNav beforeLeave={confirmLeave} />
+      <span className="flex-1" />
 
       <div className={GROUP}>
         {isReadOnly && (
