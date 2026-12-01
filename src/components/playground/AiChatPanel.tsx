@@ -17,6 +17,7 @@ import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
+import { PanelMaximize } from "./PanelMaximize";
 
 interface ChatMessage {
   id: number;
@@ -102,12 +103,13 @@ export function AiChatPanel() {
           Not connected
         </span>
         <span className="flex-1" />
+        <PanelMaximize id="ai" />
         <PanelClose id="ai" />
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-auto">
         {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col justify-end gap-4 p-4">
+          <div className="mx-auto flex min-h-full w-full max-w-[37em] flex-col justify-end gap-4 p-4">
             <div>
               <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-primary shadow-xs">
                 <Bot className="size-5" />
@@ -133,7 +135,7 @@ export function AiChatPanel() {
             </div>
           </div>
         ) : (
-          <ul className="flex flex-col gap-3 p-3">
+          <ul className="mx-auto flex w-full max-w-[37em] flex-col gap-3 p-3">
             {messages.map((m) => (
               <li
                 key={m.id}
@@ -179,7 +181,8 @@ export function AiChatPanel() {
       </div>
 
       <form
-        className="m-2 shrink-0 rounded-xl border border-border bg-editor shadow-xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30"
+        // Same centred column as the messages (and the Theory notes).
+        className="mx-auto my-2 w-[calc(100%-1rem)] max-w-[calc(37em-1rem)] shrink-0 rounded-xl border border-border bg-editor shadow-xs focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/30"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);

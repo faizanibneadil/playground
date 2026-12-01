@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -32,17 +33,21 @@ export interface PanelSpec {
   minWidth: number;
   /** Upper bound for resizing (and for filling spare width). */
   maxWidth?: number;
+  /** Never wider than the screen (also the size "maximize" uses). */
+  maxScreen?: boolean;
   /** Stretches to fill free space (the editor). */
   fill?: boolean;
 }
 
 export const PANELS: PanelSpec[] = [
   { id: "files", label: "Files", defaultWidth: 220, minWidth: 170 },
+  // Editor, AI Chat and Theory: from a small phone (320px) up to the screen.
   {
     id: "editor",
     label: "Editor",
     defaultWidth: 400,
     minWidth: 320,
+    maxScreen: true,
     fill: true,
   },
   // Between a small phone (320px) and a Full HD TV screen (1920px) wide.
@@ -52,9 +57,10 @@ export const PANELS: PanelSpec[] = [
     defaultWidth: 430,
     minWidth: 320,
     maxWidth: 1920,
+    maxScreen: true,
   },
-  { id: "ai", label: "AI Chat", defaultWidth: 320, minWidth: 260 },
-  { id: "theory", label: "Theory", defaultWidth: 400, minWidth: 260 },
+  { id: "ai", label: "AI Chat", defaultWidth: 320, minWidth: 320, maxScreen: true },
+  { id: "theory", label: "Theory", defaultWidth: 400, minWidth: 320, maxScreen: true },
 ];
 
 const STORAGE_KEY = "playground:workspace:v3";
@@ -97,6 +103,10 @@ interface WorkspaceContextValue {
   open: (id: PanelId) => void;
   close: (id: PanelId) => void;
   toggle: (id: PanelId) => void;
+  /** True while the panel is as wide as the screen. */
+  isMaximized: (id: PanelId) => boolean;
+  /** Screen-wide panel (scrolled into view), or back to its previous width. */
+  toggleMaximize: (id: PanelId) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -107,8 +117,45 @@ export function useWorkspace() {
   return ctx;
 }
 
-const clampWidth = (spec: PanelSpec, w: number) =>
-  Math.min(spec.maxWidth ?? Number.POSITIVE_INFINITY, Math.max(spec.minWidth, w));
+/** Horizontal padding of the workspace (px-2 on each side). */
+const WORKSPACE_GUTTER = 16;
+
+/** Width a panel can take on screen: the window minus the workspace gutter. */
+function useScreenWidth() {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("resize", onChange);
+      return () => window.removeEventListener("resize", onChange);
+    },
+    () => window.innerWidth - WORKSPACE_GUTTER,
+    () => Number.POSITIVE_INFINITY,
+  );
+}
+
+const maxWidthOf = (spec: PanelSpec, screen: number) =>
+  Math.min(
+    spec.maxWidth ?? Number.POSITIVE_INFINITY,
+    spec.maxScreen ? screen : Number.POSITIVE_INFINITY,
+  );
+
+const clampWidth = (spec: PanelSpec, w: number, screen: number) =>
+  Math.min(maxWidthOf(spec, screen), Math.max(spec.minWidth, w));
+
+const specOf = (id: PanelId) => PANELS.find((p) => p.id === id) as PanelSpec;
+
+/** Brings a panel's left edge to the left of the visible workspace. */
+function scrollPanelIntoView(id: PanelId) {
+  requestAnimationFrame(() => {
+    const panel = document.querySelector<HTMLElement>(`[data-panel="${id}"]`);
+    const scroller = panel?.closest<HTMLElement>("[data-workspace-scroller]");
+    if (!panel || !scroller) return;
+    const offset =
+      panel.getBoundingClientRect().left -
+      scroller.getBoundingClientRect().left -
+      WORKSPACE_GUTTER / 2;
+    scroller.scrollBy({ left: offset, behavior: "smooth" });
+  });
+}
 
 const defaultWidths = () =>
   Object.fromEntries(PANELS.map((p) => [p.id, p.defaultWidth])) as Record<
@@ -130,6 +177,9 @@ export function WorkspaceProvider({
   // Saving starts only once the stored layout has been applied, so the
   // defaults never overwrite it.
   const [restored, setRestored] = useState(false);
+  const screen = useScreenWidth();
+  // Width before maximizing, to restore on the second click.
+  const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
 
   // Restore after mount (localStorage doesn't exist during prerendering).
   useEffect(() => {
@@ -160,11 +210,32 @@ export function WorkspaceProvider({
     open: (id) => setOpen(id, true),
     close: (id) => setOpen(id, false),
     toggle: (id) => setOpen(id, hidden.has(id)),
+    isMaximized: (id) => {
+      const spec = specOf(id);
+      const target = clampWidth(spec, screen, screen);
+      return Math.abs(clampWidth(spec, widths[id], screen) - target) <= 1;
+    },
+    toggleMaximize: (id) => {
+      const spec = specOf(id);
+      const current = clampWidth(spec, widths[id], screen);
+      const target = clampWidth(spec, screen, screen);
+      if (Math.abs(current - target) <= 1) {
+        const previous = beforeMaximize.current[id] ?? spec.defaultWidth;
+        setWidths((w) => ({
+          ...w,
+          [id]: previous === target ? spec.defaultWidth : previous,
+        }));
+        return;
+      }
+      beforeMaximize.current[id] = current;
+      setWidths((w) => ({ ...w, [id]: target }));
+      scrollPanelIntoView(id);
+    },
   };
 
   return (
     <WorkspaceContext value={value}>
-      <WorkspaceLayoutContext value={{ widths, setWidths, hidden }}>
+      <WorkspaceLayoutContext value={{ widths, setWidths, hidden, screen }}>
         {children}
       </WorkspaceLayoutContext>
     </WorkspaceContext>
@@ -175,6 +246,7 @@ const WorkspaceLayoutContext = createContext<{
   widths: Record<PanelId, number>;
   setWidths: React.Dispatch<React.SetStateAction<Record<PanelId, number>>>;
   hidden: Set<PanelId>;
+  screen: number;
 } | null>(null);
 
 function ResizeHandle({
@@ -244,6 +316,7 @@ function PanelSlot({
   spec,
   fill,
   width,
+  maxWidth,
   children,
   onResize,
   onReset,
@@ -251,6 +324,7 @@ function PanelSlot({
   spec: PanelSpec;
   fill: boolean;
   width: number;
+  maxWidth: number;
   children: ReactNode;
   onResize: (width: number) => void;
   onReset: () => void;
@@ -261,7 +335,11 @@ function PanelSlot({
       <div
         ref={ref}
         data-panel={spec.id}
-        style={{ width, minWidth: width, maxWidth: spec.maxWidth }}
+        style={{
+          width,
+          minWidth: width,
+          maxWidth: Number.isFinite(maxWidth) ? maxWidth : undefined,
+        }}
         className={cn(
           "h-full shrink-0 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
           fill && "grow",
@@ -316,7 +394,7 @@ export function Workspace({
   useShiftWheelScroll(scrollerRef);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
-  const { widths, setWidths, hidden } = layout;
+  const { widths, setWidths, hidden, screen } = layout;
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
   const filler = visible.find((p) => p.fill) ?? visible.at(-1);
@@ -334,11 +412,12 @@ export function Workspace({
             key={spec.id}
             spec={spec}
             fill={spec === filler}
-            width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth)}
+            width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)}
+            maxWidth={maxWidthOf(spec, screen)}
             onResize={(w) =>
               setWidths((prev) => ({
                 ...prev,
-                [spec.id]: clampWidth(spec, Math.round(w)),
+                [spec.id]: clampWidth(spec, Math.round(w), screen),
               }))
             }
             onReset={() =>

@@ -22,6 +22,7 @@ import { basename } from "@/lib/project-files";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
+import { PanelMaximize } from "./PanelMaximize";
 
 const AUTO_RUN_DEBOUNCE_MS = 500;
 const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]);
@@ -660,6 +661,7 @@ export function OutputPanel() {
             >
               <RotateCw className={cn("size-3.5", building && "animate-spin")} />
             </button>
+            <PanelMaximize id="output" />
             <PanelClose id="output" />
           </SectionHeader>
 
@@ -774,6 +776,7 @@ export function OutputPanel() {
                 Run
               </button>
             )}
+            <PanelMaximize id="output" />
             <PanelClose id="output" />
           </div>
           <div className="relative min-h-0 flex-1 bg-editor">

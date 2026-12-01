@@ -4,6 +4,7 @@ import { BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePlayground } from "@/context/playground-context";
 import { PanelClose } from "./PanelClose";
+import { PanelMaximize } from "./PanelMaximize";
 
 // Tiptap only loads once the Theory panel is open.
 const TheoryPanel = dynamic(
@@ -34,6 +35,7 @@ export function TheoryCard() {
           </span>
         )}
         <span className="flex-1" />
+        <PanelMaximize id="theory" />
         <PanelClose id="theory" />
       </div>
       <div className="min-h-0 flex-1">

@@ -8,6 +8,7 @@ import { monacoLanguageForPath } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { PanelClose } from "./PanelClose";
+import { PanelMaximize } from "./PanelMaximize";
 
 // Monaco is the heaviest dependency here — loaded lazily,
 // client-side only.
@@ -78,6 +79,7 @@ export function EditorPanel() {
         >
           <Sparkles className="size-3.5" />
         </button>
+        <PanelMaximize id="editor" />
         <PanelClose id="editor" />
       </div>
 
