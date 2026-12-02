@@ -60,7 +60,11 @@ export function loadReactVendor(): Promise<Vendor> {
     // Named, so stack frames inside React read "react.production.js:1:2345"
     // instead of the bundle's whole URL-encoded source.
     return {
-      allUrl: toDataUrl("text/javascript", `${code}\n//# sourceURL=react.production.js`),
+      allUrl: toDataUrl(
+        "text/javascript",
+        `${code}\n//# sourceURL=react.production.js`,
+        "react.production.js",
+      ),
       names,
     };
   })().catch((err) => {
@@ -78,14 +82,19 @@ export default (m.default ?? m);
 export const { ${names.join(", ")} } = m;
 //# sourceURL=${spec}
 `;
-  return toDataUrl("text/javascript", code);
+  return toDataUrl("text/javascript", code, spec);
 }
 
 function transpile(path: string, source: string, jsx: boolean): string {
   const transforms: ("typescript" | "jsx")[] = [];
   if (/\.tsx?$/i.test(path)) transforms.push("typescript");
   if (jsx || /\.(jsx|tsx)$/i.test(path)) transforms.push("jsx");
-  if (transforms.length === 0) return source;
+  if (transforms.length === 0) {
+    // Plain JS still goes through the parser: a syntax error is reported
+    // here with its file and line, not later as an anonymous module error.
+    transform(source, { transforms: [], disableESTransforms: true });
+    return source;
+  }
   return transform(source, {
     transforms,
     jsxRuntime: "automatic",
@@ -98,7 +107,12 @@ function transpile(path: string, source: string, jsx: boolean): string {
 export function buildModuleGraph(
   files: ProjectFile[],
   entry: string,
-  options: { jsx: boolean; vendor?: Vendor },
+  options: {
+    jsx: boolean;
+    vendor?: Vendor;
+    /** Collects the npm packages the graph imports: URL → package name. */
+    packages?: Map<string, string>;
+  },
 ): string {
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const urls = new Map<string, string>();
@@ -108,6 +122,11 @@ export function buildModuleGraph(
     const base = resolveRelative(from, spec);
     for (const suffix of RESOLVE_SUFFIXES) {
       if (byPath.has(base + suffix)) return base + suffix;
+    }
+    // TypeScript's ESM convention: "./utils.js" means utils.ts in the source.
+    const stem = base.replace(/\.(m?js|jsx)$/i, "");
+    if (stem !== base) {
+      for (const ext of [".ts", ".tsx"]) if (byPath.has(stem + ext)) return stem + ext;
     }
     return null;
   };
@@ -137,19 +156,30 @@ export default ${JSON.stringify(source)};`;
       try {
         transpiled = transpile(path, source, options.jsx);
       } catch (err) {
-        throw new ModuleGraphError(`${path}: ${(err as Error).message}`);
+        // sucrase: "Unexpected token (2:11)" → "SyntaxError: Unexpected token (main.js:2:11)"
+        const message = (err as Error).message.replace(/^Error transforming [^:]*: /, "");
+        const at = /\s*\((\d+):(\d+)\)$/.exec(message);
+        throw new ModuleGraphError(
+          at
+            ? `SyntaxError: ${message.slice(0, at.index)} (${path}:${at[1]}:${at[2]})`
+            : `${path}: ${message}`,
+        );
       }
       const rewrite = (spec: string): string => {
         if (spec.startsWith("data:") || /^https?:\/\//.test(spec)) return spec;
         if (spec.startsWith(".") || spec.startsWith("/")) {
           const target = resolveFile(path, spec);
           if (!target)
-            throw new ModuleGraphError(`${path}: cannot find module "${spec}"`);
+            throw new ModuleGraphError(
+              `Error: Cannot find module "${spec}" imported from ${path}. Check the file name and folder.`,
+            );
           return moduleUrl(target);
         }
         if (options.vendor && spec in options.vendor.names)
           return vendorShim(options.vendor, spec);
-        return `https://esm.sh/${spec}`;
+        const url = `https://esm.sh/${spec}`;
+        options.packages?.set(url, spec);
+        return url;
       };
       code = transpiled
         .replace(
@@ -168,7 +198,7 @@ export default ${JSON.stringify(source)};`;
     }
 
     visiting.delete(path);
-    const url = toDataUrl("text/javascript", code);
+    const url = toDataUrl("text/javascript", code, path);
     urls.set(path, url);
     return url;
   };

@@ -6,12 +6,13 @@
  * freezing the page on an infinite loop.
  */
 import type { ProjectFile } from "@/lib/languages";
+import { CLEAN_TEXT_SOURCE } from "./console-bridge";
 import { buildModuleGraph, ModuleGraphError } from "./modules";
 import type { RunHandlers, RunResult } from "./types";
 
 const TIME_LIMIT_MS = 15000;
 
-const WORKER_BOOT = (entryUrl: string) => `
+const WORKER_BOOT = (entryUrl: string, packages: [string, string][]) => `
 // The program may replace these; the runner keeps the real ones.
 const _setTimeout = setTimeout;
 const _clearTimeout = clearTimeout;
@@ -19,9 +20,16 @@ const _setInterval = setInterval;
 const _clearInterval = clearInterval;
 const _fetch = typeof fetch === "function" ? fetch.bind(self) : null;
 
+${CLEAN_TEXT_SOURCE}
+// An error as the student should see it: their files and lines only — no
+// frames from this runner (a blob: URL) and no data: URLs.
+const errorText = (e) => {
+  const text = e.stack || (e.name + ": " + e.message);
+  return __cleanText(text.split("\\n").filter((l) => !/^\\s*at .*blob:/.test(l)).join("\\n"));
+};
 const fmt = (a) => {
   if (typeof a === "string") return a;
-  if (a instanceof Error) return a.stack || (a.name + ": " + a.message);
+  if (a instanceof Error) return errorText(a);
   try { return JSON.stringify(a, (k, v) => typeof v === "bigint" ? v + "n" : v, 2) ?? String(a); }
   catch { return String(a); }
 };
@@ -115,13 +123,37 @@ for (const m of ["json", "text", "blob", "arrayBuffer", "formData", "bytes"]) {
   if (original) Response.prototype[m] = function (...a) { return track(original.apply(this, a)); };
 }
 
+// npm packages (via esm.sh) this program imports: [url, name].
+const PACKAGES = ${JSON.stringify(packages)};
+/** A module that failed to download is usually an npm package that
+ * doesn't exist (or no network) — say which, instead of the browser's
+ * "Failed to fetch dynamically imported module". */
+const explainImportFailure = async (e) => {
+  if (!/dynamically imported module|Importing a module script failed/i.test(String(e && e.message))) return null;
+  const problems = [];
+  for (const [url, name] of PACKAGES) {
+    try {
+      const res = await _fetch(url);
+      if (res.status === 404) problems.push('Package "' + name + '" was not found on npm. Check the spelling of its name.');
+      else if (!res.ok) problems.push('Package "' + name + '" could not be loaded (HTTP ' + res.status + ').');
+    } catch {
+      problems.push('Package "' + name + '" could not be downloaded. Are you online?');
+    }
+  }
+  return problems.length ? "Error: " + problems.join("\\n") : null;
+};
+
 try {
   await import(${JSON.stringify(entryUrl)});
   mainDone = true;
   if (!idle()) postMessage({ type: "waiting" });
   check();
 } catch (e) {
-  crash(e);
+  const explained = await explainImportFailure(e);
+  if (explained) {
+    send("stderr", [explained]);
+    done(false);
+  } else crash(e);
 }
 `;
 
@@ -141,8 +173,9 @@ export function runScript(
   stopScript();
   const started = performance.now();
   let entryUrl: string;
+  const packages = new Map<string, string>();
   try {
-    entryUrl = buildModuleGraph(files, entry, { jsx: false });
+    entryUrl = buildModuleGraph(files, entry, { jsx: false, packages });
   } catch (err) {
     handlers.onLine({
       stream: "stderr",
@@ -151,7 +184,9 @@ export function runScript(
     return Promise.resolve({ status: "error", timeMs: 0 });
   }
 
-  const blob = new Blob([WORKER_BOOT(entryUrl)], { type: "text/javascript" });
+  const blob = new Blob([WORKER_BOOT(entryUrl, [...packages])], {
+    type: "text/javascript",
+  });
   const url = URL.createObjectURL(blob);
   const worker = new Worker(url, { type: "module" });
 

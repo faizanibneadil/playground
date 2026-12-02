@@ -11,7 +11,10 @@ function __cleanText(text) {
   return text
     // An encoded data: URL never contains a raw ":" or whitespace after its
     // comma, so the URL ends right before ":line:col" or the next space.
-    .replace(/data:[^,\\s]*,[^:\\s]*/g, "<inline module>")
+    .replace(/data:[^,\\s]*?;name=([^;,\\s]+)[^,\\s]*,[^:\\s'"]*/g, function (_m, name) {
+      try { return decodeURIComponent(name); } catch (e) { return name; }
+    })
+    .replace(/data:[^,\\s]*,[^:\\s'"]*/g, "<inline module>")
     .replace(/blob:[a-z-]+:\\/\\/[^/\\s]+\\/[0-9a-f-]{8,}/gi, "<program>");
 }
 `;
