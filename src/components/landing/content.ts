@@ -8,6 +8,11 @@ export const SITE_NAME = "Code Playground";
 
 export const TAGLINE = "Write, run and share code — right in your browser";
 
+/** Search-result snippet: the main keywords first, ~155 characters (Google
+ * cuts longer descriptions). The landing page shows the full DESCRIPTION. */
+export const META_DESCRIPTION =
+  "Free online compiler and code playground for HTML, CSS, JavaScript, TypeScript, React, Python and SQL. Runs in your browser: no sign-up, no install.";
+
 export const DESCRIPTION =
   "A free online code playground and compiler for HTML, CSS, JavaScript, TypeScript, React, Python and SQL. Live preview, real runtimes that run 100% in your browser, multi-file projects, a VS Code editor, lesson notes and shareable links — no sign-up, no install.";
 

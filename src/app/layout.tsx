@@ -25,7 +25,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 
 import "@/styles/globals.css";
-import { DESCRIPTION, KEYWORDS, SITE_NAME } from "@/components/landing/content";
+import { KEYWORDS, META_DESCRIPTION, SITE_NAME } from "@/components/landing/content";
 import { ThemeProvider } from "@/context/theme-context";
 import { SITE_URL } from "@/lib/site";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-init-script";
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     default: `${SITE_NAME} — Online Code Editor & Compiler`,
     template: `%s · ${SITE_NAME}`,
   },
-  description: DESCRIPTION,
+  description: META_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: KEYWORDS,
   category: "technology",
@@ -46,13 +46,13 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     locale: "en_US",
     title: `${SITE_NAME} — Online Code Editor & Compiler`,
-    description: DESCRIPTION,
+    description: META_DESCRIPTION,
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
     title: `${SITE_NAME} — Online Code Editor & Compiler`,
-    description: DESCRIPTION,
+    description: META_DESCRIPTION,
   },
 };
 

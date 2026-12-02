@@ -8,6 +8,8 @@
 export interface LanguageSeo {
   /** The page's H1, e.g. "Python Online Compiler". */
   h1: string;
+  /** Meta description for search results (at most ~155 characters). */
+  description: string;
   intro: string;
   faq: { q: string; a: string }[];
 }
@@ -18,6 +20,8 @@ const RUNS_LOCALLY =
 export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   html: {
     h1: "HTML, CSS & JavaScript Online Editor",
+    description:
+      "Free online HTML, CSS and JavaScript editor with a live preview. Build multi-page sites in your browser — no sign-up, no install.",
     intro:
       "Build web pages online with HTML, CSS and JavaScript and see a live preview as you type. Projects can have several pages, stylesheets and scripts, and console output appears right below the preview.",
     faq: [
@@ -34,6 +38,8 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   },
   javascript: {
     h1: "JavaScript Online Compiler",
+    description:
+      "Free online JavaScript compiler. Run modern JS with ES modules and npm packages right in your browser — no sign-up, no install.",
     intro:
       "Write and run JavaScript online. Modern ES modules work across several files, any npm package can be imported by name, and console output, timers and errors show up in the Output panel like in Node.js.",
     faq: [
@@ -50,6 +56,8 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   },
   typescript: {
     h1: "TypeScript Online Compiler",
+    description:
+      "Free online TypeScript compiler with type checking and IntelliSense. Write and run TS in your browser — no sign-up, no install.",
     intro:
       "Write TypeScript online with type checking and IntelliSense as you type, then run it instantly. Interfaces, generics, enums and imports between files all work, and runtime errors point to your .ts file and line.",
     faq: [
@@ -66,6 +74,8 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   },
   react: {
     h1: "React Online Playground",
+    description:
+      "Free online React playground. Write JSX or TSX components with hooks and npm packages and see them render live in your browser.",
     intro:
       "Build React components online with JSX or TSX and hooks, and watch the app render live as you type. Import CSS, JSON and npm packages, split your app into several files and debug with the built-in console.",
     faq: [
@@ -82,6 +92,8 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   },
   python: {
     h1: "Python Online Compiler",
+    description:
+      "Free online Python compiler. Run Python 3 in your browser with input(), numpy and pandas — no sign-up, no install.",
     intro:
       "Run Python 3 online, right in your browser. It is real CPython compiled to WebAssembly, with the standard library, interactive input(), several files per project and popular packages such as numpy and pandas installed when you import them.",
     faq: [
@@ -98,6 +110,8 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   },
   sql: {
     h1: "SQL Online Compiler (SQLite)",
+    description:
+      "Free online SQL compiler with SQLite. Create tables and run queries in your browser and see results as tables — no sign-up.",
     intro:
       "Practise SQL online with a full SQLite database in your browser. Create tables, insert rows and run queries — every result set is shown as a clean table. Each run starts with an empty database.",
     faq: [
