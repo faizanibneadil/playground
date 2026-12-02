@@ -3,7 +3,7 @@
 import { Keyboard, Mouse, X } from "lucide-react";
 import { useState } from "react";
 import { SHORTCUT_GROUPS, shortcutKeys, usePlatform } from "@/lib/shortcuts";
-import { PanelRail } from "./workspace";
+import { PanelRail, revealInWorkspace } from "./workspace";
 
 /**
  * Always-last strip of the workspace listing the keyboard shortcuts for the
@@ -20,7 +20,10 @@ export function ShortcutsPanel() {
         icon={Keyboard}
         iconClass="bg-primary/12 text-primary"
         label="Shortcuts"
-        onOpen={() => setOpen(true)}
+        onOpen={() => {
+          setOpen(true);
+          revealInWorkspace("[data-shortcuts-panel]");
+        }}
       />
     );
   }

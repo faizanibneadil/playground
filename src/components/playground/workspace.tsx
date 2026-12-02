@@ -204,6 +204,28 @@ function scrollPanelIntoView(id: PanelId, behavior: ScrollBehavior = "smooth") {
   });
 }
 
+/** Scrolls the workspace just enough to show all of an element that was
+ * just opened (it may grow past the right edge); one wider than the view
+ * is shown from its left edge. */
+export function revealInWorkspace(selector: string) {
+  // Two frames: React renders the opened panel, then layout settles.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(selector);
+      const scroller = el?.closest<HTMLElement>("[data-workspace-scroller]");
+      if (!el || !scroller) return;
+      const box = el.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      const pad = WORKSPACE_GUTTER / 2;
+      const overRight = box.right + pad - view.right;
+      const overLeft = box.left - pad - view.left;
+      if (overLeft < 0) scroller.scrollBy({ left: overLeft, behavior: "smooth" });
+      else if (overRight > 0)
+        scroller.scrollBy({ left: Math.min(overRight, overLeft), behavior: "smooth" });
+    }),
+  );
+}
+
 const defaultWidths = () =>
   Object.fromEntries(PANELS.map((p) => [p.id, p.defaultWidth])) as Record<
     PanelId,
@@ -279,14 +301,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const value: WorkspaceContextValue = {
     isOpen: (id) => !hidden.has(id),
-    open: (id) => setOpen(id, true),
+    open: (id) => {
+      if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
+      setOpen(id, true);
+    },
     close: (id) => {
       // A full-screen panel (locked or not) goes back to its earlier width
       // when closed, so it doesn't reopen screen-wide.
       if (maximized(id)) restoreWidth(id);
       setOpen(id, false);
     },
-    toggle: (id) => setOpen(id, hidden.has(id)),
+    toggle: (id) => {
+      if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
+      setOpen(id, hidden.has(id));
+    },
     isMaximized: maximized,
     toggleMaximize: (id) => {
       const spec = specOf(id);
