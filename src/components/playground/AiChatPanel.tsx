@@ -52,6 +52,10 @@ async function sendToAssistant(
   return "The AI assistant isn't connected yet. Once the Workers AI backend is set up, it will answer here — reviewing the files you attach, explaining code and finding bugs.";
 }
 
+/** The assistant backend (Workers AI) isn't live yet: the panel says so and
+ * takes no messages, rather than answering with placeholder replies. */
+const AI_AVAILABLE = false;
+
 export function AiChatPanel() {
   const { state } = usePlayground();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -73,7 +77,7 @@ export function AiChatPanel() {
 
   async function send(text: string) {
     const message = text.trim();
-    if (!message || sending) return;
+    if (!AI_AVAILABLE || !message || sending) return;
     setInput("");
     setMessages((m) => [
       ...m,
@@ -98,10 +102,12 @@ export function AiChatPanel() {
           <Bot className="size-3.5" />
         </span>
         <span className="text-xs font-semibold text-foreground">AI Chat</span>
-        <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
-          <Plug className="size-2.5" />
-          Not connected
-        </span>
+        {!AI_AVAILABLE && (
+          <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+            <Plug className="size-2.5" />
+            Coming soon
+          </span>
+        )}
         <span className="flex-1" />
         <PanelMaximize id="ai" />
         <PanelClose id="ai" />
@@ -114,10 +120,13 @@ export function AiChatPanel() {
               <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-primary shadow-xs">
                 <Bot className="size-5" />
               </span>
-              <h2 className="text-sm font-semibold text-foreground">How can I help?</h2>
+              <h2 className="text-sm font-semibold text-foreground">
+                {AI_AVAILABLE ? "How can I help?" : "AI Chat is coming soon"}
+              </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Ask about your code. Attach files to get a review, an explanation or a bug
-                hunt.
+                {AI_AVAILABLE
+                  ? "Ask about your code. Attach files to get a review, an explanation or a bug hunt."
+                  : "Soon you'll be able to ask about your code here and get a review, an explanation or a bug hunt. It isn't connected yet, so messages can't be sent."}
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -126,7 +135,8 @@ export function AiChatPanel() {
                   key={label}
                   type="button"
                   onClick={() => void send(prompt)}
-                  className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  disabled={!AI_AVAILABLE}
+                  className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                 >
                   <Icon className="size-3.5 text-muted-foreground" />
                   {label}
@@ -241,14 +251,15 @@ export function AiChatPanel() {
               }
             }}
             rows={3}
-            placeholder="Ask about your code…"
+            disabled={!AI_AVAILABLE}
+            placeholder={AI_AVAILABLE ? "Ask about your code…" : "AI Chat is coming soon"}
             aria-label="Message the AI assistant"
             className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
           />
           <button
             type="submit"
             aria-label="Send"
-            disabled={!input.trim() || sending}
+            disabled={!AI_AVAILABLE || !input.trim() || sending}
             className="m-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             <ArrowUp className="size-4" />

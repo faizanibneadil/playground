@@ -108,7 +108,7 @@ export const FEATURES: Feature[] = [
   },
   {
     title: "A workspace that fits you",
-    body: "Every panel is a card you can resize, close and bring back — Files, Editor, Preview, AI Chat and Theory.",
+    body: "Every panel is a card you can resize, close and bring back — Files, Editor, Preview, Theory and (coming soon) AI Chat.",
     points: [
       "Widen a panel and the workspace scrolls instead of squeezing",
       "Shift + mouse wheel scrolls sideways between panels",
