@@ -38,11 +38,15 @@ export const CONSOLE_BRIDGE = `
     return text.slice(0, ${MAX_MESSAGE_CHARS}) + "… [" + (text.length - ${MAX_MESSAGE_CHARS}) + " more characters]";
   }
 
-  // Messages go to the page in batches, not one postMessage per call.
+  // Messages go to the page in batches, not one postMessage per call. One
+  // logged after a quiet spell goes at once, so output printed just before
+  // an endless loop still arrives.
   var queue = [];
   var scheduled = false;
+  var lastFlush = -Infinity;
   function flush() {
     scheduled = false;
+    lastFlush = Date.now();
     if (!queue.length) return;
     try {
       window.parent.postMessage({ __playgroundConsole: true, entries: queue }, "*");
@@ -53,7 +57,7 @@ export const CONSOLE_BRIDGE = `
   }
   function post(level, text) {
     queue.push({ level: level, message: clip(__cleanText(String(text))) });
-    if (queue.length >= 200) flush();
+    if (queue.length >= 200 || Date.now() - lastFlush > 16) flush();
     else if (!scheduled) {
       scheduled = true;
       setTimeout(flush, 16);
@@ -62,6 +66,34 @@ export const CONSOLE_BRIDGE = `
 
   // console.* print like Node / DevTools (see inspect.ts).
   __installConsole(post);
+
+  // Loop protection (see loop-protect.ts): a loop that keeps the page busy
+  // for over 2.5 s is stopped, with an error naming its line. The clock is
+  // read only every 256 iterations, so guarded loops stay fast.
+  var loops = {};
+  window.__playgroundLoop = function (where) {
+    var s = loops[where] || (loops[where] = { n: 0, start: 0, last: -Infinity });
+    if (++s.n & 255) return false;
+    var now = performance.now();
+    // A gap means the loop was left and entered again (or iterations are slow).
+    if (now - s.last > 100) s.start = now;
+    s.last = now;
+    if (now - s.start < 2500) return false;
+    delete loops[where];
+    var text = "Stopped a loop at " + where + " that kept running for over 2.5 seconds. Is it an endless loop? Check its condition.";
+    post("error", text);
+    showError(text);
+    return true;
+  };
+
+  // Heartbeat: the playground pings, the page answers. A page stuck in an
+  // endless loop can't answer, and the playground stops it.
+  window.addEventListener("message", function (event) {
+    var d = event.data;
+    if (event.source === window.parent && d && d.__playgroundPing) {
+      window.parent.postMessage({ __playgroundPong: d.__playgroundPing }, "*");
+    }
+  });
 
   // A readable box over the page for uncaught errors, so a crash doesn't
   // just leave a blank preview.

@@ -34,6 +34,8 @@ interface ConsoleBridgeMessage {
   /** A relative link was clicked in the preview (see LINK_BRIDGE). */
   __playgroundNavigate?: boolean;
   href?: unknown;
+  /** Answer to a heartbeat ping (see CONSOLE_BRIDGE). */
+  __playgroundPong?: unknown;
   /** The page changed its storage (see STORAGE_BRIDGE). */
   __playgroundStorage?: boolean;
   storage?: PreviewStorage;
@@ -563,6 +565,34 @@ export function OutputPanel() {
   });
   const [building, setBuilding] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  /** True once the page stopped answering pings — it was removed. */
+  const [hung, setHung] = useState(false);
+  const heartbeat = useRef({ answered: true, missed: 0 });
+
+  // Ping the page every second; three unanswered pings in a row (while this
+  // tab is visible) mean it's stuck, e.g. in while(true){}. Removing the
+  // iframe stops the loop.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new document restarts the heartbeat.
+  useEffect(() => {
+    setHung(false);
+    if (!isPreview || !srcDoc.html) return;
+    heartbeat.current = { answered: true, missed: 0 };
+    let seq = 0;
+    const timer = setInterval(() => {
+      const hb = heartbeat.current;
+      if (document.visibilityState !== "visible") return;
+      hb.missed = hb.answered ? 0 : hb.missed + 1;
+      if (hb.missed >= 3) {
+        clearInterval(timer);
+        setHung(true);
+        return;
+      }
+      hb.answered = false;
+      iframeRef.current?.contentWindow?.postMessage({ __playgroundPing: ++seq }, "*");
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [srcDoc.key]);
+
   /** The preview's storage, kept across rebuilds (see STORAGE_BRIDGE). */
   const previewStorage = useRef<PreviewStorage | null>(null);
   // Files as of the last load/reset — auto-run only reacts to real edits.
@@ -668,6 +698,10 @@ export function OutputPanel() {
     (event: MessageEvent<ConsoleBridgeMessage>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
+      if (data?.__playgroundPong) {
+        heartbeat.current.answered = true;
+        return;
+      }
       if (data?.__playgroundStorage && data.storage) {
         const storage = {
           local: stringRecord(data.storage.local),
@@ -880,14 +914,40 @@ export function OutputPanel() {
             className={cn("relative min-h-0 bg-white", !previewOpen && "hidden")}
             style={{ flex: consoleOpen ? `${previewRatio} 1 0` : "1 1 0" }}
           >
-            <iframe
-              key={srcDoc.key}
-              ref={iframeRef}
-              title="Live preview"
-              className="absolute inset-0 size-full border-0 bg-white"
-              sandbox="allow-scripts allow-modals allow-forms allow-popups"
-              srcDoc={srcDoc.html}
-            />
+            {hung ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
+                <CircleAlert className="size-6 text-warning" />
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    The page stopped responding
+                  </p>
+                  <p className="mt-1 max-w-72 text-xs text-muted-foreground">
+                    A script is probably stuck in an endless loop (for example while
+                    (true) without a break), so the preview was stopped.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void actions.refresh()}
+                  className={cn(
+                    TOOL,
+                    "bg-primary px-3 text-primary-foreground shadow-sm hover:bg-primary/90",
+                  )}
+                >
+                  <RotateCw className="size-3.5" />
+                  Reload preview
+                </button>
+              </div>
+            ) : (
+              <iframe
+                key={srcDoc.key}
+                ref={iframeRef}
+                title="Live preview"
+                className="absolute inset-0 size-full border-0 bg-white"
+                sandbox="allow-scripts allow-modals allow-forms allow-popups"
+                srcDoc={srcDoc.html}
+              />
+            )}
           </div>
           {previewOpen && consoleOpen && (
             <SplitHandle

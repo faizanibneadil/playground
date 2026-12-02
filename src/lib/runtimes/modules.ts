@@ -17,6 +17,7 @@ import { transform } from "sucrase";
 import type { ProjectFile } from "@/lib/languages";
 import { resolveRelative } from "@/lib/project-files";
 import { toDataUrl } from "./data-url";
+import { protectLoops } from "./loop-protect";
 
 const RESOLVE_SUFFIXES = [
   "",
@@ -112,6 +113,8 @@ export function buildModuleGraph(
     vendor?: Vendor;
     /** Collects the npm packages the graph imports: URL → package name. */
     packages?: Map<string, string>;
+    /** Guard every loop (previews; see loop-protect.ts). */
+    loopProtect?: boolean;
   },
 ): string {
   const byPath = new Map(files.map((f) => [f.path, f.content]));
@@ -155,6 +158,7 @@ export default ${JSON.stringify(source)};`;
       let transpiled: string;
       try {
         transpiled = transpile(path, source, options.jsx);
+        if (options.loopProtect) transpiled = protectLoops(transpiled, path);
       } catch (err) {
         // sucrase: "Unexpected token (2:11)" → "SyntaxError: Unexpected token (main.js:2:11)"
         const message = (err as Error).message.replace(/^Error transforming [^:]*: /, "");

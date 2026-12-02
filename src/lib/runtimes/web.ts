@@ -18,10 +18,13 @@ import {
   STORAGE_BRIDGE,
 } from "./console-bridge";
 import { toDataUrl } from "./data-url";
+import { protectLoops } from "./loop-protect";
 import { buildModuleGraph, loadReactVendor, ModuleGraphError } from "./modules";
 
 const LINK_HREF = /(<link\b[^>]*?\bhref\s*=\s*)(["'])([^"']+)\2/gi;
 const SCRIPT_TAG = /<script\b([^>]*?)\bsrc\s*=\s*(["'])([^"']+)\2([^>]*)>/gi;
+/** <script> without a src attribute, and its code. */
+const INLINE_SCRIPT = /<script\b((?:(?!\bsrc\s*=)[^>])*)>([\s\S]*?)<\/script>/gi;
 const HEAD_OPEN = /<head\b[^>]*>/i;
 const HTML_OPEN = /<html\b[^>]*>/i;
 const DOCTYPE = /^\s*<!doctype[^>]*>/i;
@@ -126,14 +129,26 @@ export async function buildPreviewDocument(
         const isModule =
           /type\s*=\s*["']?module/i.test(attrs) || /\.(jsx|tsx?|mjs)$/i.test(path);
         if (isModule) {
-          const url = buildModuleGraph(files, path, { jsx: options.react, vendor });
+          const url = buildModuleGraph(files, path, {
+            jsx: options.react,
+            vendor,
+            loopProtect: true,
+          });
           const cleaned = `${before}${after}`.replace(/\btype\s*=\s*(["'])[^"']*\1/i, "");
           return `<script type="module"${cleaned} src=${quote}${url}${quote}>`;
         }
-        const js = `${byPath.get(path)}\n//# sourceURL=${path}`;
+        const js = `${protectLoops(byPath.get(path) ?? "", path)}\n//# sourceURL=${path}`;
         return `<script${before}src=${quote}${toDataUrl("text/javascript", js)}${quote}${after}>`;
       },
     );
+
+    // Inline <script> blocks get loop protection too (line numbers count
+    // from the start of the block).
+    doc = doc.replace(INLINE_SCRIPT, (match, attrs: string, code: string) => {
+      const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs)?.[1]?.toLowerCase();
+      if (type && type !== "module" && !/javascript|ecmascript/.test(type)) return match;
+      return `<script${attrs}>${protectLoops(code, htmlPath ?? "index.html")}</script>`;
+    });
 
     // Projects saved before multi-file support never had to reference their
     // style.css / script.js — the root index.html still gets them injected.
@@ -143,7 +158,7 @@ export async function buildPreviewDocument(
         doc = insertBeforeLast(doc, "</head>", tag) ?? insertHead(doc, tag);
       }
       if (byPath.has("script.js") && !referenced.has("script.js")) {
-        const js = `${byPath.get("script.js")}\n//# sourceURL=script.js`;
+        const js = `${protectLoops(byPath.get("script.js") ?? "", "script.js")}\n//# sourceURL=script.js`;
         const tag = `<script src="${toDataUrl("text/javascript", js)}"></script>\n`;
         doc = insertBeforeLast(doc, "</body>", tag) ?? `${doc}\n${tag}`;
       }
