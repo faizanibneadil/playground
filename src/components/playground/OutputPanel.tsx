@@ -332,6 +332,7 @@ function ResultTable({ table }: { table: SqlResultSet }) {
 function ProgramOutput({
   items,
   dropped,
+  status,
   runKeys,
   hint,
   running,
@@ -340,6 +341,8 @@ function ProgramOutput({
 }: {
   items: OutputItem[];
   dropped: number;
+  /** Shown instead of "Running…" (e.g. "Loading Python runtime…"). */
+  status: string | null;
   /** "Ctrl + Enter", or "⌘ + Enter" on macOS. */
   runKeys: string;
   /** What to know about this runtime (its time limit, …). */
@@ -407,7 +410,7 @@ function ProgramOutput({
         )}
         {running && !onInput && (
           <p className="mt-1 flex items-center gap-2 font-sans text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" /> Running…
+            <Loader2 className="size-3.5 animate-spin" /> {status ?? "Running…"}
           </p>
         )}
       </div>
@@ -766,6 +769,8 @@ export function OutputPanel() {
   const [output, setOutput] = useState<OutputState>(EMPTY_OUTPUT);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
+  /** Passing status shown in place of "Running…" (e.g. runtime download). */
+  const [runStatus, setRunStatus] = useState<string | null>(null);
   /** Answers the program's pending input() call, while one is waiting. */
   const [inputSubmit, setInputSubmit] = useState<((value: string) => void) | null>(null);
 
@@ -800,6 +805,7 @@ export function OutputPanel() {
     const runId = ++runSeq.current;
     const isCurrent = () => runId === runSeq.current;
     clearOutput();
+    setRunStatus(null);
     setInputSubmit(null);
     setResult(null);
     setRunning(true);
@@ -815,6 +821,9 @@ export function OutputPanel() {
         },
         onChunk: (stream, text) => {
           if (isCurrent()) enqueue({ kind: "chunk", stream, text });
+        },
+        onStatus: (text) => {
+          if (isCurrent()) setRunStatus(text);
         },
         onInputRequest: (submit) => {
           if (!isCurrent()) return submit(null);
@@ -838,6 +847,7 @@ export function OutputPanel() {
       setResult({ status: "error", timeMs: 0 });
     } finally {
       if (isCurrent()) {
+        setRunStatus(null);
         setRunning(false);
         setInputSubmit(null);
       }
@@ -1072,6 +1082,7 @@ export function OutputPanel() {
               <ProgramOutput
                 items={output.items}
                 dropped={output.dropped}
+                status={runStatus}
                 runKeys={runKeys}
                 hint={RUNTIME_HINTS[lang.runtime] ?? null}
                 running={running}

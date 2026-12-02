@@ -22,6 +22,9 @@ export interface RunHandlers {
   onTable?: (table: SqlResultSet) => void;
   /** Raw output that isn't split into lines (e.g. an input() prompt). */
   onChunk?: (stream: OutputStream, text: string) => void;
+  /** A passing status shown while running instead of as output (e.g.
+   * "Loading Python runtime…"); null clears it. */
+  onStatus?: (text: string | null) => void;
   /** The program is waiting for a line; call submit with it (null = EOF). */
   onInputRequest?: (submit: (value: string | null) => void) => void;
 }

@@ -62,6 +62,8 @@ export async function runPython(
   return new Promise<RunResult>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let settled = false;
+    let waited = 0;
+    let waitStart: number | null = null;
     const finish = (status: RunResult["status"]) => {
       if (settled) return;
       settled = true;
@@ -70,7 +72,13 @@ export async function runPython(
       if (stopCurrent === stop) stopCurrent = null;
       w.onmessage = null;
       w.onerror = null;
-      resolve({ status, timeMs: Math.round(performance.now() - started) });
+      handlers.onStatus?.(null);
+      // Time spent waiting for the user to answer input() isn't run time.
+      const waiting = waitStart === null ? 0 : performance.now() - waitStart;
+      resolve({
+        status,
+        timeMs: Math.max(0, Math.round(performance.now() - started - waited - waiting)),
+      });
     };
     const stop = () => finish("stopped");
     stopCurrent = stop;
@@ -89,8 +97,16 @@ export async function runPython(
     armTimer();
     w.onmessage = (e: MessageEvent) => {
       const msg = e.data;
-      if (msg?.type === "line") handlers.onLine({ stream: msg.stream, text: msg.text });
-      else if (msg?.type === "chunk") {
+      if (msg?.type === "line") {
+        // The one-off download note is a status, not program output.
+        if (
+          msg.stream === "system" &&
+          /^Loading Python runtime/.test(msg.text) &&
+          handlers.onStatus
+        )
+          handlers.onStatus(msg.text);
+        else handlers.onLine({ stream: msg.stream, text: msg.text });
+      } else if (msg?.type === "chunk") {
         if (handlers.onChunk) handlers.onChunk(msg.stream, msg.text);
         else handlers.onLine({ stream: msg.stream, text: msg.text });
       } else if (msg?.type === "input") {
@@ -104,9 +120,12 @@ export async function runPython(
         // Waiting for the user doesn't count against the time limit.
         if (timer) clearTimeout(timer);
         pendingInputKey = msg.key;
+        waitStart = performance.now();
         const submit = (value: string | null) => {
           if (pendingInputKey !== msg.key) return;
           pendingInputKey = null;
+          if (waitStart !== null) waited += performance.now() - waitStart;
+          waitStart = null;
           armTimer();
           void sendStdin(msg.key, value);
         };
@@ -115,6 +134,7 @@ export async function runPython(
       } else if (msg?.type === "ready") {
         // Don't count the one-off runtime download against the program.
         started = performance.now();
+        handlers.onStatus?.(null);
         if (timer) clearTimeout(timer);
         armTimer();
       } else if (msg?.type === "done") finish(msg.ok ? "success" : "error");
