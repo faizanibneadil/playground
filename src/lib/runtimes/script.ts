@@ -1,6 +1,7 @@
 /**
  * Runs a JavaScript / TypeScript project in a module Web Worker — like
- * running `node main.js`: console output goes to the Output tab, there is no
+ * running `node main.js`: console output goes to the Output tab, the run
+ * lasts until pending timers, intervals and requests are done, there is no
  * DOM, and the worker can be terminated (Stop, or the time limit) without
  * freezing the page on an infinite loop.
  */
@@ -11,6 +12,13 @@ import type { RunHandlers, RunResult } from "./types";
 const TIME_LIMIT_MS = 15000;
 
 const WORKER_BOOT = (entryUrl: string) => `
+// The program may replace these; the runner keeps the real ones.
+const _setTimeout = setTimeout;
+const _clearTimeout = clearTimeout;
+const _setInterval = setInterval;
+const _clearInterval = clearInterval;
+const _fetch = typeof fetch === "function" ? fetch.bind(self) : null;
+
 const fmt = (a) => {
   if (typeof a === "string") return a;
   if (a instanceof Error) return a.stack || (a.name + ": " + a.message);
@@ -18,11 +26,9 @@ const fmt = (a) => {
   catch { return String(a); }
 };
 // Lines are sent in batches: one postMessage per console.log would flood the
-// page with tens of thousands of messages. A batch goes out when it is big,
-// when the last one went out over 16 ms ago (so a long synchronous loop still
-// streams), or once the event loop is free again.
-// A line printed after a quiet spell goes out at once — so "start" shows
-// even if a long synchronous loop follows — and bursts are batched.
+// page with tens of thousands of messages. A line printed after a quiet spell
+// (16 ms) goes out at once — so "start" shows even if a long synchronous loop
+// follows — while bursts wait until the batch is big or the event loop is free.
 let batch = [];
 let lastFlush = -Infinity;
 let flushScheduled = false;
@@ -36,23 +42,86 @@ const flush = () => {
 const send = (stream, args) => {
   batch.push({ stream, text: Array.from(args).map(fmt).join(" ") });
   if (batch.length >= 500 || performance.now() - lastFlush > 16) flush();
-  else if (!flushScheduled) { flushScheduled = true; setTimeout(flush, 0); }
+  else if (!flushScheduled) { flushScheduled = true; _setTimeout(flush, 0); }
 };
 console.log = console.info = console.debug = (...a) => send("stdout", a);
 console.warn = console.error = (...a) => send("stderr", a);
 self.addEventListener("unhandledrejection", (e) => send("stderr", ["Uncaught (in promise) " + fmt(e.reason)]));
+
 // Only the program itself is timed, not how long the page takes to show it.
 const started = performance.now();
+let finished = false;
 const done = (ok) => {
+  if (finished) return;
+  finished = true;
   flush();
   postMessage({ type: "done", ok, timeMs: Math.round(performance.now() - started) });
 };
+
+// Like Node, the program runs until nothing is left to wait for: timers,
+// intervals and network requests keep it alive after the top-level code.
+const timers = new Set();
+const intervals = new Set();
+let inflight = 0;
+let mainDone = false;
+const idle = () => timers.size === 0 && intervals.size === 0 && inflight === 0;
+const check = () => {
+  if (!mainDone || finished || !idle()) return;
+  // Let pending promise callbacks run first; finish if nothing new started.
+  _setTimeout(() => { if (idle()) done(true); }, 0);
+};
+const crash = (err) => {
+  send("stderr", [err]);
+  done(false);
+};
+const callback = (fn, args) => {
+  try {
+    if (typeof fn === "function") fn(...args);
+  } catch (err) {
+    crash(err);
+  }
+};
+self.setTimeout = (fn, ms, ...args) => {
+  const id = _setTimeout(() => {
+    timers.delete(id);
+    callback(fn, args);
+    check();
+  }, ms);
+  timers.add(id);
+  return id;
+};
+self.clearTimeout = (id) => {
+  _clearTimeout(id);
+  if (timers.delete(id)) check();
+};
+self.setInterval = (fn, ms, ...args) => {
+  const id = _setInterval(() => callback(fn, args), ms);
+  intervals.add(id);
+  return id;
+};
+self.clearInterval = (id) => {
+  _clearInterval(id);
+  if (intervals.delete(id)) check();
+};
+const track = (promise) => {
+  inflight++;
+  const settle = () => { inflight--; check(); };
+  promise.then(settle, settle);
+  return promise;
+};
+if (_fetch) self.fetch = (...a) => track(_fetch(...a));
+for (const m of ["json", "text", "blob", "arrayBuffer", "formData", "bytes"]) {
+  const original = Response.prototype[m];
+  if (original) Response.prototype[m] = function (...a) { return track(original.apply(this, a)); };
+}
+
 try {
   await import(${JSON.stringify(entryUrl)});
-  done(true);
+  mainDone = true;
+  if (!idle()) postMessage({ type: "waiting" });
+  check();
 } catch (e) {
-  send("stderr", [e]);
-  done(false);
+  crash(e);
 }
 `;
 
@@ -88,6 +157,8 @@ export function runScript(
 
   return new Promise<RunResult>((resolve) => {
     let settled = false;
+    /** The top-level code finished; timers or requests keep it running. */
+    let waiting = false;
     const finish = (status: RunResult["status"], timeMs?: number) => {
       if (settled) return;
       settled = true;
@@ -102,13 +173,16 @@ export function runScript(
     const timer = setTimeout(() => {
       handlers.onLine({
         stream: "system",
-        text: `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded.`,
+        text: waiting
+          ? `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded while timers or requests were still pending (a setInterval runs until clearInterval stops it).`
+          : `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded.`,
       });
       finish("stopped");
     }, TIME_LIMIT_MS);
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg?.type === "lines") for (const line of msg.lines) handlers.onLine(line);
+      else if (msg?.type === "waiting") waiting = true;
       else if (msg?.type === "done") finish(msg.ok ? "success" : "error", msg.timeMs);
     };
     worker.onerror = (e) => {
