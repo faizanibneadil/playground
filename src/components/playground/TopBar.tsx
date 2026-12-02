@@ -54,15 +54,25 @@ function TopBarButton({
 function ResetButton() {
   const { state, actions } = usePlayground();
   const [open, setOpen] = useState(false);
+  // Only an error from a Reset tried in this dialog is shown — not one left
+  // over from an earlier action (e.g. a failed save).
+  const [attempted, setAttempted] = useState(false);
   const isResetting = state.pendingAction === "reset";
 
   async function handleReset() {
+    setAttempted(true);
     const ok = await actions.reset();
     if (ok) setOpen(false);
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setAttempted(false);
+        setOpen(next);
+      }}
+    >
       <AlertDialogTrigger className={CELL} title="Reset" aria-label="Reset playground">
         <RotateCcw className="size-4" />
       </AlertDialogTrigger>
@@ -77,7 +87,7 @@ function ResetButton() {
             . This can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {state.actionError && (
+        {attempted && state.actionError && (
           <p className="text-xs text-destructive">{state.actionError}</p>
         )}
         <AlertDialogFooter>
