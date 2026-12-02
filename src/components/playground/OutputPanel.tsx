@@ -213,7 +213,14 @@ function InputPrompt({ onSubmit }: { onSubmit: (value: string) => void }) {
   );
 }
 
+/** Rows rendered per result table; a bigger result shows a note instead of
+ * building tens of thousands of DOM rows (which froze the tab). */
+const MAX_TABLE_ROWS = 1000;
+
 function ResultTable({ table }: { table: SqlResultSet }) {
+  const total = table.values.length;
+  const rows =
+    total > MAX_TABLE_ROWS ? table.values.slice(0, MAX_TABLE_ROWS) : table.values;
   return (
     <div className="my-2 overflow-auto rounded-lg border border-border">
       <table className="w-full border-collapse font-mono text-[12px]">
@@ -231,7 +238,7 @@ function ResultTable({ table }: { table: SqlResultSet }) {
           </tr>
         </thead>
         <tbody>
-          {table.values.map((row, r) => (
+          {rows.map((row, r) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity.
             <tr key={r} className="even:bg-muted/40">
               {row.map((v, c) => (
@@ -254,7 +261,9 @@ function ResultTable({ table }: { table: SqlResultSet }) {
         </tbody>
       </table>
       <p className="border-t border-border px-2.5 py-1 text-[11px] text-muted-foreground">
-        {table.values.length} row{table.values.length === 1 ? "" : "s"}
+        {total > MAX_TABLE_ROWS
+          ? `Showing the first ${MAX_TABLE_ROWS.toLocaleString()} of ${total.toLocaleString()} rows`
+          : `${total} row${total === 1 ? "" : "s"}`}
       </p>
     </div>
   );
