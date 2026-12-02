@@ -1,5 +1,5 @@
 /** "stdin" is the text the user typed, echoed like a terminal does. */
-export type OutputStream = "stdout" | "stderr" | "info" | "system" | "stdin";
+export type OutputStream = "stdout" | "stderr" | "info" | "system" | "stdin" | "warn";
 
 export interface OutputLine {
   stream: OutputStream;

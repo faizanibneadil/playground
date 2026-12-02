@@ -1,5 +1,6 @@
 "use client";
 
+import { loader, type Monaco } from "@monaco-editor/react";
 import {
   ChevronRight,
   CircleAlert,
@@ -16,6 +17,7 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
+import type { editor } from "monaco-editor";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
 import { basename, dirname, resolveRelative } from "@/lib/project-files";
@@ -248,7 +250,30 @@ const STREAM_STYLES: Record<OutputLine["stream"], string> = {
   info: "text-success",
   system: "text-muted-foreground italic",
   stdin: "text-primary",
+  warn: "text-warning",
 };
+
+/** TypeScript's type errors, as the editor's markers show them, formatted
+ * like tsc ("main.ts:3:7 - error TS2322: …"). Empty when Monaco isn't
+ * loaded or the project has none. */
+function typeErrors(): string[] {
+  const monaco = loader.__getMonacoInstance() as Monaco | null;
+  if (!monaco) return [];
+  const markers: editor.IMarker[] = monaco.editor.getModelMarkers({
+    owner: "typescript",
+  });
+  return markers
+    .filter((m) => m.severity === monaco.MarkerSeverity.Error)
+    .sort(
+      (a, b) =>
+        a.resource.path.localeCompare(b.resource.path) ||
+        a.startLineNumber - b.startLineNumber,
+    )
+    .map((m) => {
+      const code = typeof m.code === "object" ? m.code?.value : m.code;
+      return `${m.resource.path.replace(/^\//, "")}:${m.startLineNumber}:${m.startColumn} - error${code ? ` TS${code}` : ""}: ${m.message}`;
+    });
+}
 
 /** The inline field shown where the program is waiting for input(). */
 function InputPrompt({ onSubmit }: { onSubmit: (value: string) => void }) {
@@ -809,6 +834,19 @@ export function OutputPanel() {
     setInputSubmit(null);
     setResult(null);
     setRunning(true);
+    // TypeScript runs even with type errors (like tsc's output) — but says so.
+    if (lang.slug === "typescript") {
+      const errors = typeErrors();
+      if (errors.length) {
+        enqueue({
+          kind: "line",
+          line: {
+            stream: "warn",
+            text: `⚠ ${errors.length} type error${errors.length === 1 ? "" : "s"} (the code runs anyway):\n${errors.join("\n")}`,
+          },
+        });
+      }
+    }
     try {
       const { runProgram } = await import("@/lib/runtimes");
       const res = await runProgram(lang, state.files, {
