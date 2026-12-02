@@ -19,22 +19,23 @@ const fmt = (a) => {
 };
 // Lines are sent in batches: one postMessage per console.log would flood the
 // page with tens of thousands of messages. A batch goes out when it is big,
-// when it is old (so a long synchronous loop still streams), or once the
-// event loop is free again.
+// when the last one went out over 16 ms ago (so a long synchronous loop still
+// streams), or once the event loop is free again.
+// A line printed after a quiet spell goes out at once — so "start" shows
+// even if a long synchronous loop follows — and bursts are batched.
 let batch = [];
-let batchStarted = 0;
+let lastFlush = -Infinity;
 let flushScheduled = false;
 const flush = () => {
   flushScheduled = false;
+  lastFlush = performance.now();
   if (batch.length === 0) return;
   postMessage({ type: "lines", lines: batch });
   batch = [];
 };
 const send = (stream, args) => {
-  const now = performance.now();
-  if (batch.length === 0) batchStarted = now;
   batch.push({ stream, text: Array.from(args).map(fmt).join(" ") });
-  if (batch.length >= 500 || now - batchStarted > 50) flush();
+  if (batch.length >= 500 || performance.now() - lastFlush > 16) flush();
   else if (!flushScheduled) { flushScheduled = true; setTimeout(flush, 0); }
 };
 console.log = console.info = console.debug = (...a) => send("stdout", a);
