@@ -166,6 +166,9 @@ export function useWorkspace() {
 
 /** Horizontal padding of the workspace (px-2 on each side). */
 const WORKSPACE_GUTTER = 16;
+/** Below this window width (phones) every panel is one screen wide and the
+ * workspace snaps from panel to panel as you swipe. */
+const COMPACT_BELOW = 640;
 
 /** Width a panel can take on screen: the window minus the workspace gutter. */
 function useScreenWidth() {
@@ -429,12 +432,15 @@ function PanelSlot({
   fill,
   width,
   maxWidth,
+  compact,
   children,
   onResize,
   onReset,
 }: {
   spec: PanelSpec;
   fill: boolean;
+  /** Phone layout: one screen wide, snapped, not resizable. */
+  compact: boolean;
   width: number;
   maxWidth: number;
   children: ReactNode;
@@ -454,12 +460,17 @@ function PanelSlot({
         }}
         className={cn(
           "h-full shrink-0 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
-          fill && "grow",
+          fill && !compact && "grow",
+          compact && "snap-start",
         )}
       >
         {children}
       </div>
-      <ResizeHandle spec={spec} panelRef={ref} onResize={onResize} onReset={onReset} />
+      {compact ? (
+        <div className="w-1.5 shrink-0" aria-hidden />
+      ) : (
+        <ResizeHandle spec={spec} panelRef={ref} onResize={onResize} onReset={onReset} />
+      )}
     </>
   );
 }
@@ -564,6 +575,7 @@ export function Workspace({
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
   const filler = visible.find((p) => p.fill) ?? visible.at(-1);
+  const compact = screen + WORKSPACE_GUTTER < COMPACT_BELOW;
 
   return (
     <div
@@ -574,6 +586,7 @@ export function Workspace({
         "min-h-0 flex-1 overflow-y-hidden px-2 pb-2",
         // Locked: the full-screen panel stays put; it still scrolls inside.
         locked ? "overflow-x-hidden" : "overflow-x-auto",
+        compact && "snap-x snap-mandatory",
       )}
     >
       <div className="flex h-full min-w-full w-max">
@@ -593,8 +606,13 @@ export function Workspace({
               key={spec.id}
               spec={spec}
               fill={spec === filler}
-              width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)}
-              maxWidth={maxWidthOf(spec, screen)}
+              compact={compact}
+              width={
+                compact
+                  ? screen
+                  : clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)
+              }
+              maxWidth={compact ? screen : maxWidthOf(spec, screen)}
               onResize={(w) =>
                 setWidths((prev) => ({
                   ...prev,
