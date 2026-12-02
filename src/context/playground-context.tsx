@@ -108,7 +108,7 @@ function starterState(
     files,
     folders: [],
     openTabs: files.map((f) => f.path),
-    activePath: lang.entry,
+    activePath: lang.openFirst ?? lang.entry,
   };
 }
 

@@ -28,6 +28,9 @@ export interface LanguageDef {
   runtime: RuntimeKind;
   /** File that "Run" starts from. */
   entry: string;
+  /** File shown first in the editor, when it isn't the entry (React's
+   * starter tells you to edit src/App.jsx, not the bootstrapping main.jsx). */
+  openFirst?: string;
   starter: ProjectFile[];
 }
 
@@ -171,6 +174,7 @@ users.forEach((u) => console.log(describe(u)));
     color: "#61DAFB",
     runtime: "react",
     entry: "src/main.jsx",
+    openFirst: "src/App.jsx",
     starter: [
       {
         path: "src/main.jsx",
