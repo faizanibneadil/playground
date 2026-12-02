@@ -30,6 +30,7 @@ import {
   buildTree,
   dirname,
   joinPath,
+  normalizePath,
   type TreeNode,
 } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
@@ -126,6 +127,17 @@ function NameInput({
   );
 }
 
+/** Where a name typed into a folder's "new file/folder" field goes. Typing
+ * the folder's own path again ("src/Card.tsx" inside src) means that path,
+ * not src/src/Card.tsx; a leading "/" starts from the project root. */
+function pathForNewItem(parent: string, name: string): string {
+  const typed = name.trim();
+  if (typed.startsWith("/")) return normalizePath(typed);
+  const path = normalizePath(typed);
+  if (parent && path.startsWith(`${parent}/`)) return path;
+  return joinPath(parent, typed);
+}
+
 export function FileExplorer() {
   const { state, actions } = usePlayground();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -182,7 +194,7 @@ export function FileExplorer() {
         }
         onCancel={() => setDraft(null)}
         onSubmit={(name) => {
-          const path = joinPath(parent, name);
+          const path = pathForNewItem(parent, name);
           const err = isFolder ? actions.createFolder(path) : actions.createFile(path);
           if (!err) setDraft(null);
           return err;
