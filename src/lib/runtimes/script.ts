@@ -7,6 +7,7 @@
  */
 import type { ProjectFile } from "@/lib/languages";
 import { CLEAN_TEXT_SOURCE } from "./console-bridge";
+import { INSPECT_SOURCE } from "./inspect";
 import { buildModuleGraph, ModuleGraphError } from "./modules";
 import type { RunHandlers, RunResult } from "./types";
 
@@ -21,18 +22,7 @@ const _clearInterval = clearInterval;
 const _fetch = typeof fetch === "function" ? fetch.bind(self) : null;
 
 ${CLEAN_TEXT_SOURCE}
-// An error as the student should see it: their files and lines only — no
-// frames from this runner (a blob: URL) and no data: URLs.
-const errorText = (e) => {
-  const text = e.stack || (e.name + ": " + e.message);
-  return __cleanText(text.split("\\n").filter((l) => !/^\\s*at .*blob:/.test(l)).join("\\n"));
-};
-const fmt = (a) => {
-  if (typeof a === "string") return a;
-  if (a instanceof Error) return errorText(a);
-  try { return JSON.stringify(a, (k, v) => typeof v === "bigint" ? v + "n" : v, 2) ?? String(a); }
-  catch { return String(a); }
-};
+${INSPECT_SOURCE}
 // Lines are sent in batches: one postMessage per console.log would flood the
 // page with tens of thousands of messages. A line printed after a quiet spell
 // (16 ms) goes out at once — so "start" shows even if a long synchronous loop
@@ -47,14 +37,22 @@ const flush = () => {
   postMessage({ type: "lines", lines: batch });
   batch = [];
 };
-const send = (stream, args) => {
-  batch.push({ stream, text: Array.from(args).map(fmt).join(" ") });
+const emit = (stream, text) => {
+  batch.push({ stream, text });
   if (batch.length >= 500 || performance.now() - lastFlush > 16) flush();
   else if (!flushScheduled) { flushScheduled = true; _setTimeout(flush, 0); }
 };
-console.log = console.info = console.debug = (...a) => send("stdout", a);
-console.warn = console.error = (...a) => send("stderr", a);
-self.addEventListener("unhandledrejection", (e) => send("stderr", ["Uncaught (in promise) " + fmt(e.reason)]));
+// console.log & co. print like Node (see inspect.ts): warnings and errors
+// go to stderr, everything else to stdout.
+__installConsole((level, text) => emit(level === "warn" || level === "error" ? "stderr" : "stdout", text));
+const send = (stream, args) => emit(stream, __formatArgs(args));
+// Like the browser, the program goes on — but the run ends as an error.
+let uncaught = false;
+self.addEventListener("unhandledrejection", (e) => {
+  e.preventDefault();
+  uncaught = true;
+  emit("stderr", "Uncaught (in promise) " + __inspect(e.reason));
+});
 
 // Only the program itself is timed, not how long the page takes to show it.
 const started = performance.now();
@@ -75,8 +73,9 @@ let mainDone = false;
 const idle = () => timers.size === 0 && intervals.size === 0 && inflight === 0;
 const check = () => {
   if (!mainDone || finished || !idle()) return;
-  // Let pending promise callbacks run first; finish if nothing new started.
-  _setTimeout(() => { if (idle()) done(true); }, 0);
+  // Let pending promise callbacks (and rejection reports, which arrive in a
+  // task of their own) run first; finish if nothing new started.
+  _setTimeout(() => _setTimeout(() => { if (idle()) done(!uncaught); }, 0), 0);
 };
 const crash = (err) => {
   send("stderr", [err]);

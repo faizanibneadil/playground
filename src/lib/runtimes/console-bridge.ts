@@ -19,6 +19,8 @@ function __cleanText(text) {
 }
 `;
 
+import { INSPECT_SOURCE } from "./inspect";
+
 /** Longest single console message sent to the page (the panel shortens
  * anything over 5,000 characters further, with "Show more"). */
 export const MAX_MESSAGE_CHARS = 100_000;
@@ -29,19 +31,7 @@ export const MAX_MESSAGE_CHARS = 100_000;
 export const CONSOLE_BRIDGE = `
 (function () {
   ${CLEAN_TEXT_SOURCE}
-  function serialize(arg) {
-    if (typeof arg === "string") return arg;
-    if (arg instanceof Error) return arg.stack || (arg.name + ": " + arg.message);
-    try {
-      return JSON.stringify(arg, null, 2);
-    } catch (e) {
-      try {
-        return String(arg);
-      } catch (e2) {
-        return "[unserializable value]";
-      }
-    }
-  }
+  ${INSPECT_SOURCE}
 
   function clip(text) {
     if (text.length <= ${MAX_MESSAGE_CHARS}) return text;
@@ -61,11 +51,8 @@ export const CONSOLE_BRIDGE = `
     }
     queue = [];
   }
-  function post(level, args) {
-    queue.push({
-      level: level,
-      message: clip(__cleanText(Array.prototype.map.call(args, serialize).join(" "))),
-    });
+  function post(level, text) {
+    queue.push({ level: level, message: clip(__cleanText(String(text))) });
     if (queue.length >= 200) flush();
     else if (!scheduled) {
       scheduled = true;
@@ -73,13 +60,8 @@ export const CONSOLE_BRIDGE = `
     }
   }
 
-  ["log", "info", "warn", "error", "debug"].forEach(function (level) {
-    var original = console[level] ? console[level].bind(console) : function () {};
-    console[level] = function () {
-      post(level === "debug" ? "log" : level, arguments);
-      original.apply(console, arguments);
-    };
-  });
+  // console.* print like Node / DevTools (see inspect.ts).
+  __installConsole(post);
 
   // A readable box over the page for uncaught errors, so a crash doesn't
   // just leave a blank preview.
@@ -118,13 +100,13 @@ export const CONSOLE_BRIDGE = `
   }
 
   window.addEventListener("error", function (event) {
-    var value = event.error ? event.error : event.message;
-    post("error", [value]);
-    showError(clip(__cleanText(serialize(value))));
+    var text = __inspect(event.error ? event.error : event.message);
+    post("error", text);
+    showError(clip(__cleanText(text)));
   });
   window.addEventListener("unhandledrejection", function (event) {
-    var text = "Uncaught (in promise) " + serialize(event.reason);
-    post("error", [text]);
+    var text = "Uncaught (in promise) " + __inspect(event.reason);
+    post("error", text);
     showError(clip(__cleanText(text)));
   });
 })();
