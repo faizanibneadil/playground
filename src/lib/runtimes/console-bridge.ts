@@ -126,3 +126,43 @@ export const CONSOLE_BRIDGE = `
   });
 })();
 `;
+
+/** Injected into every preview document after the console bridge: links
+ * must not navigate the sandboxed frame itself (a relative URL would load
+ * this site's own pages). Instead:
+ *  - "#id" scrolls to that element on the page
+ *  - a relative link asks the playground to show that project file
+ *  - an absolute (http/https/mailto…) link opens in a new tab */
+export const LINK_BRIDGE = `
+(function () {
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    var el = event.target;
+    var link = el && el.closest ? el.closest("a[href]") : null;
+    if (!link) return;
+    var href = link.getAttribute("href") || "";
+    if (!href || /^javascript:/i.test(href)) return;
+    if (href.charAt(0) === "#") {
+      event.preventDefault();
+      var id = decodeURIComponent(href.slice(1));
+      var target = id ? (document.getElementById(id) || document.getElementsByName(id)[0]) : null;
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (!id || id === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.indexOf("//") === 0) {
+      if (link.target !== "_blank") {
+        event.preventDefault();
+        window.open(link.href, "_blank", "noopener");
+      }
+      return;
+    }
+    event.preventDefault();
+    try {
+      window.parent.postMessage({ __playgroundNavigate: true, href: href }, "*");
+    } catch (e) {
+      /* ignore */
+    }
+  }, true);
+})();
+`;

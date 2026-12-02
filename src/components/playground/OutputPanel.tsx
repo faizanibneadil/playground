@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
-import { basename } from "@/lib/project-files";
+import { basename, dirname, resolveRelative } from "@/lib/project-files";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
@@ -30,6 +30,9 @@ const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]
 interface ConsoleBridgeMessage {
   __playgroundConsole?: boolean;
   entries?: { level?: unknown; message?: unknown }[];
+  /** A relative link was clicked in the preview (see LINK_BRIDGE). */
+  __playgroundNavigate?: boolean;
+  href?: unknown;
 }
 
 /** Console entries longer than this are shortened, with a "Show more" button. */
@@ -604,10 +607,37 @@ export function OutputPanel() {
     return () => clearTimeout(timer);
   }, [state.files, autoRun]);
 
+  /** Shows the project page a preview link points to (relative to the page
+   * shown now), like a browser following the link. */
+  function followLink(href: string) {
+    const path = href.replace(/[?#].*$/, "");
+    const from =
+      previewPage && /\.html?$/i.test(previewPage) ? previewPage : "index.html";
+    const base = path ? resolveRelative(`${dirname(from)}/x`, path) : from;
+    const target = [base, `${base}/index.html`, `${base}.html`].find((p) =>
+      pages.includes(p),
+    );
+    if (target) {
+      setPage(target);
+      // Same page again: rebuild it, as a browser would reload it.
+      if (target === previewPage) void actions.refresh();
+      return;
+    }
+    actions.addLog({
+      level: "warn",
+      message: `The preview can't open "${href}": no page "${base}" in this project. Add the file, or link to an existing page.`,
+      timestamp: Date.now(),
+    });
+  }
+
   const handleConsoleMessage = useEffectEvent(
     (event: MessageEvent<ConsoleBridgeMessage>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
+      if (data?.__playgroundNavigate && typeof data.href === "string") {
+        followLink(data.href);
+        return;
+      }
       if (!data?.__playgroundConsole || !Array.isArray(data.entries)) return;
       const now = Date.now();
       const entries = data.entries

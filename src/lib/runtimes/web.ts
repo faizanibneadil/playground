@@ -11,7 +11,7 @@
  */
 import type { ProjectFile } from "@/lib/languages";
 import { dirname, resolveRelative } from "@/lib/project-files";
-import { CONSOLE_BRIDGE } from "./console-bridge";
+import { CONSOLE_BRIDGE, LINK_BRIDGE } from "./console-bridge";
 import { toDataUrl } from "./data-url";
 import { buildModuleGraph, loadReactVendor, ModuleGraphError } from "./modules";
 
@@ -142,7 +142,7 @@ export async function buildPreviewDocument(
       }
     }
 
-    return insertHead(doc, `\n<script>${CONSOLE_BRIDGE}</script>\n`);
+    return insertHead(doc, `\n<script>${CONSOLE_BRIDGE}${LINK_BRIDGE}</script>\n`);
   } catch (err) {
     if (err instanceof ModuleGraphError) return errorDocument(err.message);
     throw err;
