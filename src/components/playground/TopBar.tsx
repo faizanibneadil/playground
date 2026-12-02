@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { usePlayground } from "@/context/playground-context";
+import { draftsAvailable } from "@/lib/drafts";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { BrandBox, TopNav } from "./TopNav";
@@ -143,7 +144,14 @@ export function TopBar() {
       state.files.some(
         (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
       );
-    return !edited || window.confirm("Leave this project? Unsaved changes will be lost.");
+    // Edits stay as a local draft (lib/drafts) — only warn without one.
+    return (
+      !edited ||
+      draftsAvailable() ||
+      window.confirm(
+        "Leave this project? This browser can't keep a draft, so unsaved changes will be lost.",
+      )
+    );
   }
 
   return (

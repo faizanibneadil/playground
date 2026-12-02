@@ -21,6 +21,14 @@ import {
   type UrlRecord,
   updatePlaygroundUrl,
 } from "@/lib/api/playground-url";
+import {
+  clearDraft,
+  type Draft,
+  draftKey,
+  readDraft,
+  workSnapshot,
+  writeDraft,
+} from "@/lib/drafts";
 import { getLanguage, type LanguageDef, type ProjectFile } from "@/lib/languages";
 import { dirname, isInside, normalizePath } from "@/lib/project-files";
 import { DEFAULT_PROJECT_NAME, sanitizeProjectNameInput } from "@/lib/slugify";
@@ -81,6 +89,7 @@ type Action =
   | { type: "DELETE"; path: string }
   | { type: "SET_THEORY"; content: string }
   | { type: "RESET_LOCAL" }
+  | { type: "RESTORE_DRAFT"; draft: Draft }
   | { type: "RUN"; user?: boolean }
   | { type: "ADD_LOGS"; entries: Omit<ConsoleLogEntry, "id">[] }
   | { type: "CLEAR_LOGS" }
@@ -198,6 +207,20 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
     }
     case "SET_THEORY":
       return { ...state, theory: action.content };
+    case "RESTORE_DRAFT": {
+      const { draft } = action;
+      const activePath = draft.activePath ?? draft.openTabs[0] ?? draft.files[0].path;
+      return {
+        ...state,
+        projectName: draft.projectName || state.projectName,
+        files: draft.files,
+        folders: draft.folders,
+        theory: draft.theory,
+        openTabs: draft.openTabs.length ? draft.openTabs : [activePath],
+        activePath,
+        runVersion: state.runVersion + 1,
+      };
+    }
     case "RESET_LOCAL":
       return {
         ...state,
@@ -379,6 +402,80 @@ export function PlaygroundProvider({
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  // ---- local drafts (see lib/drafts) ---------------------------------
+  /** Snapshot of the work as last loaded or saved; a draft is only kept
+   * while the work differs from it. Null until drafts are set up. */
+  const baseline = useRef<string | null>(null);
+  /** False when the browser refused the last draft — then leaving warns. */
+  const draftStored = useRef(true);
+
+  /** Restores the draft for this project (if any) and starts keeping one. */
+  function startDrafts(playgroundId: string | null, loaded: string) {
+    baseline.current = loaded;
+    if (isReadOnly) return;
+    const draft = readDraft(draftKey(stateRef.current.language, playgroundId));
+    if (draft && workSnapshot(draft) !== loaded) {
+      dispatch({ type: "RESTORE_DRAFT", draft });
+      dispatch({ type: "SET_NOTICE", message: "Restored your unsaved changes" });
+    }
+  }
+
+  function storeDraft() {
+    const s = stateRef.current;
+    if (baseline.current === null || isReadOnly) return;
+    const key = draftKey(s.language, s.playgroundId);
+    if (workSnapshot(s) === baseline.current) {
+      clearDraft(key);
+      draftStored.current = true;
+      return;
+    }
+    draftStored.current = writeDraft(key, {
+      projectName: s.projectName,
+      files: s.files,
+      folders: s.folders,
+      theory: s.theory,
+      openTabs: s.openTabs,
+      activePath: s.activePath,
+      savedAt: Date.now(),
+    });
+    // The first Run gives a new project an id: its draft moves with it.
+    if (s.playgroundId) clearDraft(draftKey(s.language, null));
+  }
+
+  // Keep the draft current while the student works (debounced).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the work itself is the trigger.
+  useEffect(() => {
+    const timer = setTimeout(storeDraft, 400);
+    return () => clearTimeout(timer);
+  }, [
+    state.files,
+    state.folders,
+    state.theory,
+    state.projectName,
+    state.openTabs,
+    state.activePath,
+    state.playgroundId,
+  ]);
+
+  // Write it right away when the page is being left (or this project is
+  // swapped for another language's), and only warn when the browser
+  // couldn't store it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: storeDraft only reads refs; listeners are added once.
+  useEffect(() => {
+    const onHide = () => storeDraft();
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      storeDraft();
+      if (!draftStored.current) e.preventDefault();
+    };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      storeDraft();
+    };
+  }, []);
+
   function setRecordQueryParams(id: string, shortURL: string) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("playgroundId", id);
@@ -405,6 +502,7 @@ export function PlaygroundProvider({
     const shortParam = searchParams.get("shortURL");
 
     if (!idParam && !shortParam) {
+      startDrafts(null, workSnapshot(stateRef.current));
       dispatch({ type: "RUN" });
       return;
     }
@@ -421,6 +519,7 @@ export function PlaygroundProvider({
         }
         const payload = payloadFromRecord(record);
         dispatch({ type: "HYDRATE", payload: { ...payload, record } });
+        startDrafts(record.id, workSnapshot(payload));
         // Keep the URL's /<language>/ segment in sync with the record.
         const params = new URLSearchParams(searchParams.toString());
         params.set("playgroundId", record.id);
@@ -431,6 +530,7 @@ export function PlaygroundProvider({
       .catch((err) => {
         dispatch({ type: "SET_ACTION_ERROR", message: errorMessage(err) });
         clearRecordQueryParams();
+        startDrafts(null, workSnapshot(stateRef.current));
         dispatch({ type: "RUN" });
       })
       .finally(() => dispatch({ type: "SET_PENDING_ACTION", action: null }));
@@ -474,6 +574,9 @@ export function PlaygroundProvider({
         shortURL,
       );
       applyRecordMeta(record);
+      // Saved: the record now holds this work, so the draft can go.
+      baseline.current = workSnapshot(current);
+      clearDraft(draftKey(current.language, playgroundId));
       dispatch({ type: "SET_NOTICE", message: "Saved" });
       return true;
     } catch (err) {
@@ -521,6 +624,15 @@ export function PlaygroundProvider({
         await deletePlaygroundUrl(playgroundId);
       }
       clearRecordQueryParams();
+      const { language } = stateRef.current;
+      clearDraft(draftKey(language, null));
+      if (playgroundId) clearDraft(draftKey(language, playgroundId));
+      baseline.current = workSnapshot({
+        projectName: DEFAULT_PROJECT_NAME,
+        files: getLanguage(language).starter,
+        folders: [],
+        theory: "",
+      });
       dispatch({ type: "RESET_LOCAL" });
       return true;
     } catch (err) {

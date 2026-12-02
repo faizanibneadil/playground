@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { LANGUAGE_BLURBS } from "@/components/landing/content";
 import { usePlayground } from "@/context/playground-context";
+import { draftsAvailable } from "@/lib/drafts";
 import { LANGUAGES, type LanguageDef } from "@/lib/languages";
 import { cn } from "@/lib/utils";
 import { PANELS, PanelRail, useWorkspace } from "./workspace";
@@ -80,10 +81,13 @@ export function LanguagesPanel() {
     const modified = state.files.some(
       (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,
     );
+    // The work stays as a local draft (lib/drafts), so switching only needs
+    // a confirmation when this browser can't keep drafts.
     if (
       (modified || state.playgroundId) &&
+      !draftsAvailable() &&
       !window.confirm(
-        `Switch to ${target.name}? This opens a new ${target.name} project.`,
+        `Switch to ${target.name}? This browser can't keep a draft, so unsaved changes here will be lost.`,
       )
     ) {
       return;

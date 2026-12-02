@@ -39,6 +39,17 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     onChangeRef.current = onChange;
     const activeRef = useRef(activePath);
     activeRef.current = activePath;
+    const filesRef = useRef(files);
+    filesRef.current = files;
+    /** Recent values the editor itself reported per file, to tell a change
+     * typed here (state may lag a keystroke behind) from one made elsewhere. */
+    const emitted = useRef(new Map<string, string[]>());
+    const remember = (path: string, value: string) => {
+      const list = emitted.current.get(path) ?? [];
+      list.push(value);
+      if (list.length > 20) list.shift();
+      emitted.current.set(path, list);
+    };
 
     const { size: fontSize, zoom } = useFontZoom({
       storageKey: "playground:editor-font-size",
@@ -89,8 +100,17 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         const model = monaco.editor.getModel(uri);
         if (!model) {
           monaco.editor.createModel(file.content, monacoLanguageForPath(file.path), uri);
-        } else if (model.getValue() !== file.content && file.path !== activeRef.current) {
-          model.setValue(file.content);
+        } else if (model.getValue() !== file.content) {
+          if (file.path !== activeRef.current) model.setValue(file.content);
+          else if (!emitted.current.get(file.path)?.includes(file.content)) {
+            // Changed elsewhere (draft restored, project loaded, reset) while
+            // open: replace the text as one undoable edit.
+            model.pushEditOperations(
+              [],
+              [{ range: model.getFullModelRange(), text: file.content }],
+              () => null,
+            );
+          }
         }
       }
       for (const model of monaco.editor.getModels()) {
@@ -113,7 +133,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             Loading editor…
           </div>
         }
-        onChange={(v) => onChangeRef.current(activeRef.current, v ?? "")}
+        onChange={(v) => {
+          remember(activeRef.current, v ?? "");
+          onChangeRef.current(activeRef.current, v ?? "");
+        }}
         options={{
           fontFamily: EDITOR_FONT_FAMILY,
           fontSize,
@@ -191,6 +214,14 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         onMount={(editorInstance, monaco) => {
           editorRef.current = editorInstance;
           monacoRef.current = monaco;
+
+          // Models were created from the files of an earlier render; the
+          // project may have changed since (a restored draft, a loaded
+          // project) before Monaco finished loading.
+          for (const file of filesRef.current) {
+            const model = monaco.editor.getModel(monaco.Uri.parse(uriFor(file.path)));
+            if (model && model.getValue() !== file.content) model.setValue(file.content);
+          }
 
           // Shift+Alt+F on every OS (Monaco binds Ctrl+Shift+I on Linux) —
           // still Monaco's own built-in formatter.
