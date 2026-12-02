@@ -57,7 +57,12 @@ export function loadReactVendor(): Promise<Vendor> {
       }),
       fetch("/runtimes/react/react-exports.json").then((r) => r.json()),
     ]);
-    return { allUrl: toDataUrl("text/javascript", code), names };
+    // Named, so stack frames inside React read "react.production.js:1:2345"
+    // instead of the bundle's whole URL-encoded source.
+    return {
+      allUrl: toDataUrl("text/javascript", `${code}\n//# sourceURL=react.production.js`),
+      names,
+    };
   })().catch((err) => {
     vendorPromise = null;
     throw err;
@@ -71,6 +76,7 @@ function vendorShim(vendor: Vendor, spec: string): string {
 const m = modules[${JSON.stringify(spec)}];
 export default (m.default ?? m);
 export const { ${names.join(", ")} } = m;
+//# sourceURL=${spec}
 `;
   return toDataUrl("text/javascript", code);
 }

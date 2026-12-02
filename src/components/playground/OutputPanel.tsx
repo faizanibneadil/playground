@@ -29,9 +29,11 @@ const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]
 
 interface ConsoleBridgeMessage {
   __playgroundConsole?: boolean;
-  level?: string;
-  message?: unknown;
+  entries?: { level?: unknown; message?: unknown }[];
 }
+
+/** Console entries longer than this are shortened, with a "Show more" button. */
+const LONG_ENTRY_CHARS = 5000;
 
 const TAB =
   "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
@@ -56,7 +58,27 @@ const LEVEL_ICON: Record<string, LucideIcon> = {
   error: CircleX,
 };
 
-function ConsoleView({ logs }: { logs: ConsoleLogEntry[] }) {
+/** A console message; very long ones start collapsed. */
+function ConsoleMessage({ message }: { message: string }) {
+  const [expanded, setExpanded] = useState(false);
+  if (message.length <= LONG_ENTRY_CHARS || expanded) {
+    return <span className="min-w-0 whitespace-pre-wrap break-words">{message}</span>;
+  }
+  return (
+    <span className="min-w-0 whitespace-pre-wrap break-words">
+      {message.slice(0, LONG_ENTRY_CHARS)}…{" "}
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className="rounded px-1 font-sans text-[11px] font-medium text-primary underline-offset-2 hover:underline"
+      >
+        Show more ({(message.length - LONG_ENTRY_CHARS).toLocaleString()} characters)
+      </button>
+    </span>
+  );
+}
+
+function ConsoleView({ logs, dropped }: { logs: ConsoleLogEntry[]; dropped: number }) {
   const ref = useRef<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the newest entry on every new log.
   useEffect(() => {
@@ -68,6 +90,12 @@ function ConsoleView({ logs }: { logs: ConsoleLogEntry[] }) {
       {logs.length === 0 && (
         <p className="px-3 py-2 font-sans text-xs text-muted-foreground">
           console.log() output and errors from your page show up here.
+        </p>
+      )}
+      {dropped > 0 && (
+        <p className="px-3 py-1 font-sans text-[11px] text-muted-foreground italic">
+          {dropped.toLocaleString()} older message{dropped === 1 ? "" : "s"} hidden —
+          showing the last {logs.length.toLocaleString()}.
         </p>
       )}
       {logs.map((entry) => {
@@ -86,9 +114,7 @@ function ConsoleView({ logs }: { logs: ConsoleLogEntry[] }) {
                 entry.level === "log" && "text-muted-foreground",
               )}
             />
-            <span className="min-w-0 whitespace-pre-wrap break-words">
-              {entry.message}
-            </span>
+            <ConsoleMessage message={entry.message} />
           </div>
         );
       })}
@@ -582,13 +608,16 @@ export function OutputPanel() {
     (event: MessageEvent<ConsoleBridgeMessage>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
-      if (!data?.__playgroundConsole) return;
-      if (typeof data.level !== "string" || !LOG_LEVELS.has(data.level)) return;
-      actions.addLog({
-        level: data.level as ConsoleLogEntry["level"],
-        message: typeof data.message === "string" ? data.message : String(data.message),
-        timestamp: Date.now(),
-      });
+      if (!data?.__playgroundConsole || !Array.isArray(data.entries)) return;
+      const now = Date.now();
+      const entries = data.entries
+        .filter((e) => typeof e?.level === "string" && LOG_LEVELS.has(e.level))
+        .map((e) => ({
+          level: e.level as ConsoleLogEntry["level"],
+          message: typeof e.message === "string" ? e.message : String(e.message),
+          timestamp: now,
+        }));
+      if (entries.length) actions.addLogs(entries);
     },
   );
 
@@ -818,7 +847,7 @@ export function OutputPanel() {
               style={{ flex: previewOpen ? `${1 - previewRatio} 1 0` : "1 1 0" }}
             >
               <div className="absolute inset-0">
-                <ConsoleView logs={state.logs} />
+                <ConsoleView logs={state.logs} dropped={state.logsDropped} />
               </div>
             </div>
           )}

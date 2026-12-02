@@ -53,6 +53,8 @@ interface PlaygroundState {
   activePath: string | null;
   theory: string;
   logs: ConsoleLogEntry[];
+  /** Older console entries dropped to keep at most MAX_LOGS. */
+  logsDropped: number;
   /** Bumped on every run request (mount, load, reset, Run, auto-run) — the
    * live preview rebuilds on it. */
   runVersion: number;
@@ -80,7 +82,7 @@ type Action =
   | { type: "SET_THEORY"; content: string }
   | { type: "RESET_LOCAL" }
   | { type: "RUN"; user?: boolean }
-  | { type: "ADD_LOG"; entry: Omit<ConsoleLogEntry, "id"> }
+  | { type: "ADD_LOGS"; entries: Omit<ConsoleLogEntry, "id">[] }
   | { type: "CLEAR_LOGS" }
   | { type: "HYDRATE"; payload: HydratePayload }
   | { type: "SET_RECORD_META"; record: UrlRecord }
@@ -107,6 +109,7 @@ function initialState(language: string): PlaygroundState {
     projectName: DEFAULT_PROJECT_NAME,
     theory: "",
     logs: [],
+    logsDropped: 0,
     runVersion: 0,
     userRunVersion: 0,
     playgroundId: null,
@@ -122,6 +125,9 @@ function initialState(language: string): PlaygroundState {
 function renamePath(path: string, from: string, to: string) {
   return isInside(path, from) ? to + path.slice(from.length) : path;
 }
+
+/** Console entries kept for the preview's Console section. */
+const MAX_LOGS = 1000;
 
 function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundState {
   switch (action.type) {
@@ -212,19 +218,23 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         runVersion: state.runVersion + 1,
         userRunVersion: action.user ? state.userRunVersion + 1 : state.userRunVersion,
       };
-    case "ADD_LOG":
+    case "ADD_LOGS": {
+      const logs = [
+        ...state.logs,
+        ...action.entries.map((entry) => ({
+          ...entry,
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        })),
+      ];
+      const overflow = Math.max(0, logs.length - MAX_LOGS);
       return {
         ...state,
-        logs: [
-          ...state.logs,
-          {
-            ...action.entry,
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          },
-        ].slice(-500),
+        logs: overflow ? logs.slice(overflow) : logs,
+        logsDropped: state.logsDropped + overflow,
       };
+    }
     case "CLEAR_LOGS":
-      return { ...state, logs: [] };
+      return { ...state, logs: [], logsDropped: 0 };
     case "HYDRATE": {
       const { payload } = action;
       const lang = getLanguage(payload.language);
@@ -325,6 +335,7 @@ export interface PlaygroundActions {
   deletePath: (path: string) => void;
   setTheory: (content: string) => void;
   addLog: (entry: Omit<ConsoleLogEntry, "id">) => void;
+  addLogs: (entries: Omit<ConsoleLogEntry, "id">[]) => void;
   clearLogs: () => void;
   refresh: () => Promise<void>;
   save: () => Promise<boolean>;
@@ -561,7 +572,8 @@ export function PlaygroundProvider({
     },
     deletePath: (path) => dispatch({ type: "DELETE", path }),
     setTheory: (content) => dispatch({ type: "SET_THEORY", content }),
-    addLog: (entry) => dispatch({ type: "ADD_LOG", entry }),
+    addLog: (entry) => dispatch({ type: "ADD_LOGS", entries: [entry] }),
+    addLogs: (entries) => dispatch({ type: "ADD_LOGS", entries }),
     clearLogs: () => dispatch({ type: "CLEAR_LOGS" }),
     refresh,
     save,
