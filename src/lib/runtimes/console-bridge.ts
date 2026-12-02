@@ -151,3 +151,90 @@ export const LINK_BRIDGE = `
   }, true);
 })();
 `;
+
+export interface PreviewStorage {
+  local: Record<string, string>;
+  session: Record<string, string>;
+  cookies: Record<string, string>;
+}
+
+/** The sandboxed preview has no origin of its own, so the browser blocks
+ * localStorage, sessionStorage and document.cookie there (SecurityError).
+ * This injects working stand-ins seeded with `initial`; every change is sent
+ * to the playground, which keeps it across preview reloads (and, for
+ * localStorage, across page reloads). */
+export const STORAGE_BRIDGE = (initial: PreviewStorage) => `
+(function () {
+  var data = ${JSON.stringify(initial).replace(/</g, "\\u003c")};
+  function save() {
+    try {
+      window.parent.postMessage({ __playgroundStorage: true, storage: data }, "*");
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  function makeStorage(store) {
+    var api = {
+      getItem: function (k) {
+        k = String(k);
+        return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+      },
+      setItem: function (k, v) { store[String(k)] = String(v); save(); },
+      removeItem: function (k) { delete store[String(k)]; save(); },
+      clear: function () { for (var k in store) delete store[k]; save(); },
+      key: function (i) { var keys = Object.keys(store); return i < keys.length ? keys[i] : null; },
+    };
+    // localStorage.theme = "dark" and localStorage.theme work too.
+    return new Proxy(api, {
+      get: function (t, p) {
+        if (p === "length") return Object.keys(store).length;
+        if (p in t || typeof p === "symbol") return t[p];
+        return api.getItem(p);
+      },
+      set: function (t, p, v) { api.setItem(p, v); return true; },
+      deleteProperty: function (t, p) { api.removeItem(p); return true; },
+      has: function (t, p) { return p in t || Object.prototype.hasOwnProperty.call(store, p); },
+      ownKeys: function () { return Object.keys(store); },
+      getOwnPropertyDescriptor: function (t, p) {
+        if (!Object.prototype.hasOwnProperty.call(store, p)) return undefined;
+        return { value: store[p], writable: true, enumerable: true, configurable: true };
+      },
+    });
+  }
+  function install(name, value) {
+    try {
+      window[name];
+      return; // Already usable (e.g. a same-origin preview).
+    } catch (e) {
+      /* blocked: replace it */
+    }
+    try {
+      Object.defineProperty(window, name, { value: value, configurable: true });
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  install("localStorage", makeStorage(data.local));
+  install("sessionStorage", makeStorage(data.session));
+  try {
+    document.cookie;
+  } catch (e) {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: function () {
+        return Object.keys(data.cookies).map(function (k) { return k + "=" + data.cookies[k]; }).join("; ");
+      },
+      set: function (text) {
+        var pair = String(text).split(";")[0];
+        var eq = pair.indexOf("=");
+        var name = (eq === -1 ? pair : pair.slice(0, eq)).trim();
+        var value = eq === -1 ? "" : pair.slice(eq + 1).trim();
+        if (!name) return;
+        if (/;\\s*(max-age=0|expires=thu, 01 jan 1970)/i.test(text)) delete data.cookies[name];
+        else data.cookies[name] = value;
+        save();
+      },
+    });
+  }
+})();
+`;

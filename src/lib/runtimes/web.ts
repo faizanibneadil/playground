@@ -11,7 +11,12 @@
  */
 import type { ProjectFile } from "@/lib/languages";
 import { dirname, resolveRelative } from "@/lib/project-files";
-import { CONSOLE_BRIDGE, LINK_BRIDGE } from "./console-bridge";
+import {
+  CONSOLE_BRIDGE,
+  LINK_BRIDGE,
+  type PreviewStorage,
+  STORAGE_BRIDGE,
+} from "./console-bridge";
 import { toDataUrl } from "./data-url";
 import { buildModuleGraph, loadReactVendor, ModuleGraphError } from "./modules";
 
@@ -61,6 +66,8 @@ export interface PreviewOptions {
   react: boolean;
   /** Entry module for React projects without their own index.html. */
   entry?: string;
+  /** localStorage / sessionStorage / cookies the page starts with. */
+  storage?: PreviewStorage;
 }
 
 export async function buildPreviewDocument(
@@ -142,7 +149,13 @@ export async function buildPreviewDocument(
       }
     }
 
-    return insertHead(doc, `\n<script>${CONSOLE_BRIDGE}${LINK_BRIDGE}</script>\n`);
+    const storage = STORAGE_BRIDGE(
+      options.storage ?? { local: {}, session: {}, cookies: {} },
+    );
+    return insertHead(
+      doc,
+      `\n<script>${CONSOLE_BRIDGE}${LINK_BRIDGE}${storage}</script>\n`,
+    );
   } catch (err) {
     if (err instanceof ModuleGraphError) return errorDocument(err.message);
     throw err;

@@ -19,6 +19,7 @@ import {
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
 import { basename, dirname, resolveRelative } from "@/lib/project-files";
+import type { PreviewStorage } from "@/lib/runtimes/console-bridge";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
@@ -33,6 +34,32 @@ interface ConsoleBridgeMessage {
   /** A relative link was clicked in the preview (see LINK_BRIDGE). */
   __playgroundNavigate?: boolean;
   href?: unknown;
+  /** The page changed its storage (see STORAGE_BRIDGE). */
+  __playgroundStorage?: boolean;
+  storage?: PreviewStorage;
+}
+
+const EMPTY_STORAGE: PreviewStorage = { local: {}, session: {}, cookies: {} };
+const storageKey = (language: string) => `playground:preview-storage:v1:${language}`;
+
+/** The preview's localStorage as last saved for this language. */
+function loadPreviewStorage(language: string): PreviewStorage {
+  try {
+    const local = JSON.parse(window.localStorage.getItem(storageKey(language)) ?? "{}");
+    if (local && typeof local === "object" && !Array.isArray(local))
+      return { local, session: {}, cookies: {} };
+  } catch {
+    // Unreadable — start empty.
+  }
+  return { ...EMPTY_STORAGE, local: {} };
+}
+
+/** Keeps only string values (the page can post anything). */
+function stringRecord(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (value && typeof value === "object")
+    for (const [k, v] of Object.entries(value)) if (typeof v === "string") out[k] = v;
+  return out;
 }
 
 /** Console entries longer than this are shortened, with a "Show more" button. */
@@ -536,6 +563,8 @@ export function OutputPanel() {
   });
   const [building, setBuilding] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  /** The preview's storage, kept across rebuilds (see STORAGE_BRIDGE). */
+  const previewStorage = useRef<PreviewStorage | null>(null);
   // Files as of the last load/reset — auto-run only reacts to real edits.
   const lastRunFiles = useRef(state.files);
 
@@ -574,11 +603,16 @@ export function OutputPanel() {
     setBuilding(true);
     try {
       const { buildPreviewDocument } = await import("@/lib/runtimes/web");
+      previewStorage.current ??= loadPreviewStorage(lang.slug);
       const isReact = lang.runtime === "react";
       const html = await buildPreviewDocument(
         state.files,
         previewPage && /\.html?$/i.test(previewPage) ? previewPage : null,
-        { react: isReact, entry: lang.entry },
+        {
+          react: isReact,
+          entry: lang.entry,
+          storage: previewStorage.current,
+        },
       );
       setSrcDoc({ html, key: `${state.runVersion}:${previewPage}` });
     } catch (err) {
@@ -634,6 +668,23 @@ export function OutputPanel() {
     (event: MessageEvent<ConsoleBridgeMessage>) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
+      if (data?.__playgroundStorage && data.storage) {
+        const storage = {
+          local: stringRecord(data.storage.local),
+          session: stringRecord(data.storage.session),
+          cookies: stringRecord(data.storage.cookies),
+        };
+        previewStorage.current = storage;
+        try {
+          window.localStorage.setItem(
+            storageKey(lang.slug),
+            JSON.stringify(storage.local),
+          );
+        } catch {
+          // Full or disabled — it still lasts until the page is reloaded.
+        }
+        return;
+      }
       if (data?.__playgroundNavigate && typeof data.href === "string") {
         followLink(data.href);
         return;
