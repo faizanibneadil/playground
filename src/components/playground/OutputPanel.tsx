@@ -864,6 +864,7 @@ export function OutputPanel() {
     const { stopProgram } = await import("@/lib/runtimes");
     stopProgram();
     runSeq.current++;
+    enqueue({ kind: "line", line: { stream: "system", text: "Stopped." } });
     flushOutput();
     setRunning(false);
     setInputSubmit(null);

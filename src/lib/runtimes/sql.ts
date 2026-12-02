@@ -12,16 +12,25 @@ import type { RunHandlers, RunResult } from "./types";
 
 const TIME_LIMIT_MS = TIME_LIMITS_MS.sql;
 
-interface DoneMessage {
-  type: "done";
-  results: { columns: string[]; values: (string | number | null | Uint8Array)[][] }[];
-  changes: number;
-  timeMs: number;
-}
+type ResultItem =
+  | {
+      kind: "table";
+      columns: string[];
+      values: (string | number | null | Uint8Array)[][];
+    }
+  | { kind: "info"; text: string };
+
 type WorkerMessage =
   | { type: "ready" }
-  | DoneMessage
-  | { type: "error"; message: string; timeMs: number }
+  | { type: "done"; items: ResultItem[]; timeMs: number }
+  | {
+      type: "error";
+      items: ResultItem[];
+      message: string;
+      line: number;
+      statement: string;
+      timeMs: number;
+    }
   | { type: "load-error"; message: string };
 
 let worker: Worker | null = null;
@@ -77,6 +86,12 @@ export function runSql(
     };
     armTimer();
 
+    const show = (items: ResultItem[]) => {
+      for (const item of items) {
+        if (item.kind === "table") handlers.onTable?.(item);
+        else handlers.onLine({ stream: "info", text: item.text });
+      }
+    };
     w.onmessage = (e: MessageEvent<WorkerMessage>) => {
       const msg = e.data;
       if (msg.type === "ready") {
@@ -90,17 +105,16 @@ export function runSql(
         });
         finish({ status: "error", timeMs: 0 });
       } else if (msg.type === "error") {
-        handlers.onLine({ stream: "stderr", text: `Error: ${msg.message}` });
+        show(msg.items);
+        handlers.onLine({
+          stream: "stderr",
+          text: `Error on line ${msg.line}: ${msg.message}${msg.statement ? `\n  in: ${msg.statement}` : ""}`,
+        });
         finish({ status: "error", timeMs: msg.timeMs });
       } else if (msg.type === "done") {
-        for (const r of msg.results) handlers.onTable?.(r);
-        if (msg.results.length === 0) {
-          handlers.onLine({
-            stream: "info",
-            text:
-              msg.changes > 0 ? `Query OK, ${msg.changes} row(s) affected.` : "Query OK.",
-          });
-        }
+        show(msg.items);
+        if (msg.items.length === 0)
+          handlers.onLine({ stream: "info", text: "Query OK." });
         finish({ status: "success", timeMs: msg.timeMs });
       }
     };
