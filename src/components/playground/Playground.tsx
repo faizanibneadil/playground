@@ -25,7 +25,7 @@ export function Playground() {
 
   return (
     <WorkspaceProvider>
-      <div className="flex h-dvh flex-col bg-background">
+      <div className="flex h-full flex-col bg-background">
         <TopBar />
         <Workspace
           panels={{
