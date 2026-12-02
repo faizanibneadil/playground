@@ -13,10 +13,11 @@
  *   Pyodide CDN when imported
  */
 import type { ProjectFile } from "@/lib/languages";
+import { TIME_LIMITS_MS } from "./limits";
 import { ensureStdinBridge, sendStdin } from "./stdin-bridge";
 import type { RunHandlers, RunResult } from "./types";
 
-const TIME_LIMIT_MS = 60000;
+const TIME_LIMIT_MS = TIME_LIMITS_MS.python;
 const PYODIDE_VERSION = "314.0.8";
 
 let worker: Worker | null = null;

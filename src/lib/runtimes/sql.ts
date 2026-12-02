@@ -7,9 +7,10 @@
  * in-memory database; each SELECT's result is rendered as a table.
  */
 import type { ProjectFile } from "@/lib/languages";
+import { TIME_LIMITS_MS } from "./limits";
 import type { RunHandlers, RunResult } from "./types";
 
-const TIME_LIMIT_MS = 15000;
+const TIME_LIMIT_MS = TIME_LIMITS_MS.sql;
 
 interface DoneMessage {
   type: "done";

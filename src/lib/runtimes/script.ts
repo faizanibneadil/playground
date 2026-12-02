@@ -9,11 +9,12 @@ import type { ProjectFile } from "@/lib/languages";
 import { CLEAN_TEXT_SOURCE } from "./console-bridge";
 import { toDataUrl } from "./data-url";
 import { INSPECT_SOURCE } from "./inspect";
+import { TIME_LIMITS_MS } from "./limits";
 import { buildModuleGraph, ModuleGraphError } from "./modules";
 import { ensureStdinBridge, sendStdin } from "./stdin-bridge";
 import type { RunHandlers, RunResult } from "./types";
 
-const TIME_LIMIT_MS = 15000;
+const TIME_LIMIT_MS = TIME_LIMITS_MS.script;
 
 /** Name of the runner module in stack traces (filtered out of them). */
 export const RUNNER_NAME = "__runner__";

@@ -20,7 +20,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
 import { basename, dirname, resolveRelative } from "@/lib/project-files";
 import type { PreviewStorage } from "@/lib/runtimes/console-bridge";
+import { TIME_LIMITS_MS } from "@/lib/runtimes/limits";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
+import { usePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
 import { PanelMaximize } from "./PanelMaximize";
@@ -330,12 +332,18 @@ function ResultTable({ table }: { table: SqlResultSet }) {
 function ProgramOutput({
   items,
   dropped,
+  runKeys,
+  hint,
   running,
   result,
   onInput,
 }: {
   items: OutputItem[];
   dropped: number;
+  /** "Ctrl + Enter", or "⌘ + Enter" on macOS. */
+  runKeys: string;
+  /** What to know about this runtime (its time limit, …). */
+  hint: string | null;
   running: boolean;
   result: RunResult | null;
   /** Set while the program waits for input(). */
@@ -359,10 +367,13 @@ function ProgramOutput({
         className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[12.5px] leading-5"
       >
         {items.length === 0 && !running && (
-          <p className="font-sans text-xs text-muted-foreground">
-            Press <span className="font-medium text-foreground">Run</span> (or Ctrl +
-            Enter) to execute your code. Output shows up here.
-          </p>
+          <div className="space-y-1.5 font-sans text-xs text-muted-foreground">
+            <p>
+              Press <span className="font-medium text-foreground">Run</span> (or {runKeys}
+              ) to execute your code. Output shows up here.
+            </p>
+            {hint && <p className="text-[11px]">{hint}</p>}
+          </div>
         )}
         {dropped > 0 && (
           <p className="mb-1 font-sans text-[11px] text-muted-foreground italic">
@@ -553,8 +564,16 @@ function SectionHeader({
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
+const seconds = (ms: number) => `${ms / 1000} seconds`;
+const RUNTIME_HINTS: Partial<Record<string, string>> = {
+  script: `A run stops after ${seconds(TIME_LIMITS_MS.script)}, or when you press Stop.`,
+  python: `A run stops after ${seconds(TIME_LIMITS_MS.python)} (time spent waiting for input() doesn't count), or when you press Stop.`,
+  sql: `Every run starts with an empty SQLite database. A query stops after ${seconds(TIME_LIMITS_MS.sql)}.`,
+};
+
 export function OutputPanel() {
   const { state, lang, actions } = usePlayground();
+  const runKeys = usePlatform() === "mac" ? "⌘ + Enter" : "Ctrl + Enter";
   const isPreview = lang.runtime === "web" || lang.runtime === "react";
 
   // ---- preview (web / react) --------------------------------------
@@ -895,7 +914,7 @@ export function OutputPanel() {
             <button
               type="button"
               onClick={() => void actions.refresh()}
-              title="Refresh preview (Ctrl+Enter)"
+              title={`Refresh preview (${runKeys})`}
               aria-label="Refresh preview"
               className={cn(
                 TOOL,
@@ -1035,7 +1054,7 @@ export function OutputPanel() {
               <button
                 type="button"
                 onClick={() => void actions.refresh()}
-                title="Run (Ctrl+Enter)"
+                title={`Run (${runKeys})`}
                 className={cn(
                   TOOL,
                   "bg-primary px-3 text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
@@ -1053,6 +1072,8 @@ export function OutputPanel() {
               <ProgramOutput
                 items={output.items}
                 dropped={output.dropped}
+                runKeys={runKeys}
+                hint={RUNTIME_HINTS[lang.runtime] ?? null}
                 running={running}
                 result={result}
                 onInput={inputSubmit}
