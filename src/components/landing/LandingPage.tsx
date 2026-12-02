@@ -268,7 +268,7 @@ function HeroMock() {
               <p className="text-foreground">› render App</p>
               <p className="text-foreground">› count → 3</p>
               <p className="rounded bg-warning/10 px-1 text-warning">
-                ⚠ key prop missing
+                ⚠ count is above 2
               </p>
             </div>
           </div>
@@ -288,7 +288,7 @@ function Languages() {
       id="languages"
       eyebrow="Languages"
       title="Six languages, one playground"
-      intro="Each language opens a ready-to-run starter project with its own runtime. Pick one — you can switch any time from the logo menu in the top bar."
+      intro="Each language opens a ready-to-run starter project with its own runtime. Pick one — you can switch any time from the Languages rail on the left of the workspace."
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {LANGUAGES.map((l) => {

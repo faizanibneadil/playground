@@ -24,6 +24,14 @@ export interface ShortcutGroup {
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
+    title: "Code",
+    items: [
+      { action: "Run / refresh the preview", keys: ["mod", "enter"] },
+      { action: "Format the file", keys: ["shift", "alt", "F"] },
+      { action: "Toggle word wrap", keys: ["alt", "Z"] },
+    ],
+  },
+  {
     title: "Font size",
     items: [
       { action: "Bigger (editor / Theory)", keys: ["mod", "shift", "+"] },
