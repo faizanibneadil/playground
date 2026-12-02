@@ -6,6 +6,7 @@ import { Playground } from "@/components/playground/Playground";
 import { PlaygroundProvider } from "@/context/playground-context";
 import { LANGUAGE_SEO } from "@/lib/language-seo";
 import { getLanguage, LANGUAGES } from "@/lib/languages";
+import { SITE_URL } from "@/lib/site";
 
 // Only the known languages exist — every one is pre-rendered for the static export.
 export const dynamicParams = false;
@@ -41,8 +42,44 @@ export default async function LanguagePage({
 }) {
   const { language } = await params;
   const lang = getLanguage(language);
+  const seo = LANGUAGE_SEO[lang.slug];
+  const url = `${SITE_URL}/${lang.slug}/`;
+  // Structured data built from the same copy the status bar shows.
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: seo.h1,
+        url,
+        description: seo.intro,
+        applicationCategory: "DeveloperApplication",
+        operatingSystem: "Any (runs in the browser)",
+        browserRequirements: "Requires JavaScript and WebAssembly",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+      },
+      {
+        "@type": "FAQPage",
+        url,
+        mainEntity: seo.faq.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    ],
+  };
   return (
     <div className="flex h-dvh flex-col">
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: static build-time JSON, no user input.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className="min-h-0 flex-1">
         <Suspense fallback={null}>
           <PlaygroundProvider key={language} language={lang.slug}>
@@ -51,7 +88,7 @@ export default async function LanguagePage({
         </Suspense>
       </div>
       {/* Server-rendered: the page's H1, intro and FAQ are in the static HTML. */}
-      <LanguageStatusBar seo={LANGUAGE_SEO[lang.slug]} />
+      <LanguageStatusBar seo={seo} />
     </div>
   );
 }
