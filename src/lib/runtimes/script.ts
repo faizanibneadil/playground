@@ -7,13 +7,23 @@
  */
 import type { ProjectFile } from "@/lib/languages";
 import { CLEAN_TEXT_SOURCE } from "./console-bridge";
+import { toDataUrl } from "./data-url";
 import { INSPECT_SOURCE } from "./inspect";
 import { buildModuleGraph, ModuleGraphError } from "./modules";
+import { ensureStdinBridge, sendStdin } from "./stdin-bridge";
 import type { RunHandlers, RunResult } from "./types";
 
 const TIME_LIMIT_MS = 15000;
 
-const WORKER_BOOT = (entryUrl: string, packages: [string, string][]) => `
+/** Name of the runner module in stack traces (filtered out of them). */
+export const RUNNER_NAME = "__runner__";
+
+const WORKER_BOOT = (
+  entryUrl: string,
+  packages: [string, string][],
+  runId: string,
+  interactive: boolean,
+) => `
 // The program may replace these; the runner keeps the real ones.
 const _setTimeout = setTimeout;
 const _clearTimeout = clearTimeout;
@@ -54,15 +64,48 @@ self.addEventListener("unhandledrejection", (e) => {
   emit("stderr", "Uncaught (in promise) " + __inspect(e.reason));
 });
 
-// Only the program itself is timed, not how long the page takes to show it.
+// Only the program itself is timed: not how long the page takes to show it,
+// nor time spent waiting for the user to answer prompt().
 const started = performance.now();
+let waited = 0;
 let finished = false;
 const done = (ok) => {
   if (finished) return;
   finished = true;
   flush();
-  postMessage({ type: "done", ok, timeMs: Math.round(performance.now() - started) });
+  postMessage({ type: "done", ok, timeMs: Math.round(performance.now() - started - waited) });
 };
+
+// prompt() / confirm() ask in the Output panel, like input() in Python: the
+// question is printed, a field appears after it, and the program waits.
+let inputSeq = 0;
+const readLine = (question) => {
+  flush();
+  if (question) postMessage({ type: "chunk", stream: "stdout", text: question });
+  const key = ${JSON.stringify(runId)} + ":" + inputSeq++;
+  postMessage({ type: "input", key, interactive: ${interactive} });
+  if (!${interactive}) return null;
+  const t0 = performance.now();
+  try {
+    for (;;) {
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", self.location.origin + "/__stdin__/?key=" + encodeURIComponent(key), false);
+      xhr.send();
+      if (xhr.status === 202) continue; // held too long — ask again
+      return xhr.status === 200 ? xhr.responseText : null;
+    }
+  } catch {
+    return null;
+  } finally {
+    waited += performance.now() - t0;
+  }
+};
+self.prompt = (message = "", defaultValue) => {
+  const answer = readLine(String(message) + " ");
+  return answer === "" && defaultValue !== undefined ? String(defaultValue) : answer;
+};
+self.confirm = (message = "") => /^\\s*y/i.test(readLine(String(message) + " (y/n) ") || "");
+self.alert = (message = "") => emit("stdout", String(message));
 
 // Like Node, the program runs until nothing is left to wait for: timers,
 // intervals and network requests keep it alive after the top-level code.
@@ -164,13 +207,12 @@ export function stopScript() {
   stopCurrent?.();
 }
 
-export function runScript(
+export async function runScript(
   files: ProjectFile[],
   entry: string,
   handlers: RunHandlers,
 ): Promise<RunResult> {
   stopScript();
-  const started = performance.now();
   let entryUrl: string;
   const packages = new Map<string, string>();
   try {
@@ -180,48 +222,85 @@ export function runScript(
       stream: "stderr",
       text: err instanceof ModuleGraphError ? err.message : String(err),
     });
-    return Promise.resolve({ status: "error", timeMs: 0 });
+    return { status: "error", timeMs: 0 };
   }
 
-  const blob = new Blob([WORKER_BOOT(entryUrl, [...packages])], {
-    type: "text/javascript",
-  });
-  const url = URL.createObjectURL(blob);
-  const worker = new Worker(url, { type: "module" });
+  // prompt() blocks on the stdin service worker, which must control the page
+  // before the worker starts (see stdin-bridge.ts).
+  const interactive = await ensureStdinBridge();
+  const started = performance.now();
+  const runId = Math.random().toString(36).slice(2);
+  const boot = toDataUrl(
+    "text/javascript",
+    WORKER_BOOT(entryUrl, [...packages], runId, interactive),
+    RUNNER_NAME,
+  );
+  const worker = new Worker("/workers/js.mjs", { type: "module" });
 
   return new Promise<RunResult>((resolve) => {
     let settled = false;
     /** The top-level code finished; timers or requests keep it running. */
     let waiting = false;
+    /** The prompt() call waiting for a line, if any. */
+    let pendingInputKey: string | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const finish = (status: RunResult["status"], timeMs?: number) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       worker.terminate();
-      URL.revokeObjectURL(url);
+      // Release the service worker's held request for a prompt() in progress.
+      if (pendingInputKey) void sendStdin(pendingInputKey, null);
       if (stopCurrent === stop) stopCurrent = null;
       resolve({ status, timeMs: timeMs ?? Math.round(performance.now() - started) });
     };
     const stop = () => finish("stopped");
     stopCurrent = stop;
-    const timer = setTimeout(() => {
-      handlers.onLine({
-        stream: "system",
-        text: waiting
-          ? `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded while timers or requests were still pending (a setInterval runs until clearInterval stops it).`
-          : `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded.`,
-      });
-      finish("stopped");
-    }, TIME_LIMIT_MS);
+    const armTimer = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        handlers.onLine({
+          stream: "system",
+          text: waiting
+            ? `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded while timers or requests were still pending (a setInterval runs until clearInterval stops it).`
+            : `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded.`,
+        });
+        finish("stopped");
+      }, TIME_LIMIT_MS);
+    };
+    armTimer();
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
       if (msg?.type === "lines") for (const line of msg.lines) handlers.onLine(line);
-      else if (msg?.type === "waiting") waiting = true;
+      else if (msg?.type === "chunk") {
+        if (handlers.onChunk) handlers.onChunk(msg.stream, msg.text);
+        else handlers.onLine({ stream: msg.stream, text: msg.text });
+      } else if (msg?.type === "input") {
+        if (!msg.interactive) {
+          handlers.onLine({
+            stream: "system",
+            text: "This browser can't pause for prompt() here, so it returns null.",
+          });
+          return;
+        }
+        // Waiting for the user doesn't count against the time limit.
+        if (timer) clearTimeout(timer);
+        pendingInputKey = msg.key;
+        const submit = (value: string | null) => {
+          if (pendingInputKey !== msg.key) return;
+          pendingInputKey = null;
+          armTimer();
+          void sendStdin(msg.key, value);
+        };
+        if (handlers.onInputRequest) handlers.onInputRequest(submit);
+        else submit(null);
+      } else if (msg?.type === "waiting") waiting = true;
       else if (msg?.type === "done") finish(msg.ok ? "success" : "error", msg.timeMs);
     };
     worker.onerror = (e) => {
       handlers.onLine({ stream: "stderr", text: e.message || "Script failed to start." });
       finish("error");
     };
+    worker.postMessage({ boot });
   });
 }

@@ -62,7 +62,7 @@ var __inspect = (function () {
     var clean = typeof __cleanText === "function" ? __cleanText : function (t) { return t; };
     var text = e && e.stack ? String(e.stack) : String(e && e.name) + ": " + String(e && e.message);
     // Drop the runner's own frames (blob: URLs), then shorten data: URLs.
-    text = clean(text.split("\n").filter(function (l) { return !/^\s*at .*blob:/.test(l); }).join("\n"));
+    text = clean(text.split("\n").filter(function (l) { return !/^\s*at .*(blob:|name=__runner__)/.test(l); }).join("\n"));
     var message = e && e.message ? clean(String(e.message)) : "";
     if (message && text.indexOf(message) === -1) text = (e.name || "Error") + ": " + message + "\n" + text;
     return text;
@@ -241,7 +241,7 @@ function __installConsole(emit) {
   c.table = table;
   c.trace = function () {
     var msg = __formatArgs(arguments);
-    var stack = (new Error().stack || "").split("\n").slice(2).filter(function (l) { return !/^\s*at .*blob:/.test(l); }).join("\n");
+    var stack = (new Error().stack || "").split("\n").slice(2).filter(function (l) { return !/^\s*at .*(blob:|name=__runner__)/.test(l); }).join("\n");
     if (typeof __cleanText === "function") stack = __cleanText(stack);
     line("error", "Trace" + (msg ? ": " + msg : "") + (stack ? "\n" + stack : ""));
   };
