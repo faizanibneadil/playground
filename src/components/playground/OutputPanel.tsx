@@ -107,17 +107,47 @@ type OutputItem =
    * input() prompt and the typed answer share a line. */
   | { kind: "chunk"; stream: OutputLine["stream"]; text: string };
 
-/** Appends a chunk, merging it into the previous one from the same stream. */
-function appendChunk(
-  prev: OutputItem[],
-  stream: OutputLine["stream"],
-  text: string,
-): OutputItem[] {
-  const last = prev.at(-1);
-  if (last?.kind === "chunk" && last.stream === stream) {
-    return [...prev.slice(0, -1), { ...last, text: last.text + text }];
+/** At most this many output items are kept; older ones are dropped (and
+ * counted) so a program that prints 100,000 lines can't freeze the page. */
+const MAX_OUTPUT_ITEMS = 5000;
+/** A single line longer than this is cut, with a note saying how much. */
+const MAX_LINE_CHARS = 10000;
+/** Output arriving within this window is rendered in one go. */
+const FLUSH_MS = 30;
+
+function clipText(text: string): string {
+  if (text.length <= MAX_LINE_CHARS) return text;
+  const rest = text.length - MAX_LINE_CHARS;
+  return `${text.slice(0, MAX_LINE_CHARS)}… [${rest.toLocaleString()} more characters]`;
+}
+
+/** Appends items to `list` in place, merging chunks from the same stream. */
+function appendItems(list: OutputItem[], incoming: OutputItem[]) {
+  for (const item of incoming) {
+    const last = list.at(-1);
+    if (item.kind === "chunk" && last?.kind === "chunk" && last.stream === item.stream) {
+      list[list.length - 1] = { ...last, text: last.text + item.text };
+    } else {
+      list.push(item);
+    }
   }
-  return [...prev, { kind: "chunk", stream, text }];
+}
+
+interface OutputState {
+  items: OutputItem[];
+  /** How many of the oldest items were dropped to stay under the cap. */
+  dropped: number;
+}
+
+const EMPTY_OUTPUT: OutputState = { items: [], dropped: 0 };
+
+/** Adds a batch of items, enforcing MAX_OUTPUT_ITEMS. */
+function withItems(prev: OutputState, incoming: OutputItem[]): OutputState {
+  const items = prev.items.slice();
+  appendItems(items, incoming);
+  const overflow = items.length - MAX_OUTPUT_ITEMS;
+  if (overflow <= 0) return { items, dropped: prev.dropped };
+  return { items: items.slice(overflow), dropped: prev.dropped + overflow };
 }
 
 type OutputBlock =
@@ -134,11 +164,19 @@ function toBlocks(items: OutputItem[]): OutputBlock[] {
   for (const item of items) {
     if (item.kind === "table") blocks.push(item);
     else if (item.kind === "line") {
-      blocks.push({ kind: "text", parts: [item.line], terminal: false });
+      // Consecutive lines of one stream share a block: thousands of lines
+      // become a handful of DOM nodes instead of thousands.
+      const last = blocks.at(-1);
+      const part = last?.kind === "text" && !last.terminal ? last.parts.at(-1) : null;
+      if (part && part.stream === item.line.stream) {
+        part.text += `\n${item.line.text}`;
+      } else {
+        blocks.push({ kind: "text", parts: [{ ...item.line }], terminal: false });
+      }
     } else {
       const last = blocks.at(-1);
-      if (last?.kind === "text" && last.terminal) last.parts.push(item);
-      else blocks.push({ kind: "text", parts: [item], terminal: true });
+      if (last?.kind === "text" && last.terminal) last.parts.push({ ...item });
+      else blocks.push({ kind: "text", parts: [{ ...item }], terminal: true });
     }
   }
   return blocks;
@@ -224,11 +262,13 @@ function ResultTable({ table }: { table: SqlResultSet }) {
 
 function ProgramOutput({
   items,
+  dropped,
   running,
   result,
   onInput,
 }: {
   items: OutputItem[];
+  dropped: number;
   running: boolean;
   result: RunResult | null;
   /** Set while the program waits for input(). */
@@ -255,6 +295,12 @@ function ProgramOutput({
           <p className="font-sans text-xs text-muted-foreground">
             Press <span className="font-medium text-foreground">Run</span> (or Ctrl +
             Enter) to execute your code. Output shows up here.
+          </p>
+        )}
+        {dropped > 0 && (
+          <p className="mb-1 font-sans text-[11px] text-muted-foreground italic">
+            {dropped.toLocaleString()} earlier output line{dropped === 1 ? "" : "s"}{" "}
+            hidden — showing the last {MAX_OUTPUT_ITEMS.toLocaleString()}.
           </p>
         )}
         {blocks.map((block, i) =>
@@ -545,38 +591,64 @@ export function OutputPanel() {
   }, []);
 
   // ---- programs ---------------------------------------------------
-  const [items, setItems] = useState<OutputItem[]>([]);
+  const [output, setOutput] = useState<OutputState>(EMPTY_OUTPUT);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
   /** Answers the program's pending input() call, while one is waiting. */
   const [inputSubmit, setInputSubmit] = useState<((value: string) => void) | null>(null);
 
+  // Output is queued and rendered in batches (one React update per FLUSH_MS)
+  // rather than one update per printed line.
+  const queue = useRef<OutputItem[]>([]);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function flushOutput() {
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    const batch = queue.current;
+    if (batch.length === 0) return;
+    queue.current = [];
+    setOutput((prev) => withItems(prev, batch));
+  }
+  function enqueue(item: OutputItem) {
+    queue.current.push(item);
+    flushTimer.current ??= setTimeout(flushOutput, FLUSH_MS);
+  }
+  function clearOutput() {
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+    flushTimer.current = null;
+    queue.current = [];
+    setOutput(EMPTY_OUTPUT);
+  }
+
   const runProgramNow = useEffectEvent(async () => {
     if (isPreview) return;
-    setItems([]);
+    clearOutput();
     setInputSubmit(null);
     setResult(null);
     setRunning(true);
     try {
       const { runProgram } = await import("@/lib/runtimes");
       const res = await runProgram(lang, state.files, {
-        onLine: (line) => setItems((prev) => [...prev, { kind: "line", line }]),
-        onTable: (table) => setItems((prev) => [...prev, { kind: "table", table }]),
-        onChunk: (stream, text) => setItems((prev) => appendChunk(prev, stream, text)),
-        onInputRequest: (submit) =>
+        onLine: (line) =>
+          enqueue({ kind: "line", line: { ...line, text: clipText(line.text) } }),
+        onTable: (table) => enqueue({ kind: "table", table }),
+        onChunk: (stream, text) => enqueue({ kind: "chunk", stream, text }),
+        onInputRequest: (submit) => {
+          // Show everything printed so far (the prompt) before the field.
+          flushOutput();
           setInputSubmit(() => (value: string) => {
             setInputSubmit(null);
             // Echo the answer like a terminal does.
-            setItems((prev) => appendChunk(prev, "stdin", `${value}\n`));
+            enqueue({ kind: "chunk", stream: "stdin", text: `${value}\n` });
             submit(value);
-          }),
+          });
+        },
       });
+      flushOutput();
       setResult(res);
     } catch (err) {
-      setItems((prev) => [
-        ...prev,
-        { kind: "line", line: { stream: "stderr", text: String(err) } },
-      ]);
+      enqueue({ kind: "line", line: { stream: "stderr", text: String(err) } });
+      flushOutput();
       setResult({ status: "error", timeMs: 0 });
     } finally {
       setRunning(false);
@@ -593,6 +665,7 @@ export function OutputPanel() {
   async function stop() {
     const { stopProgram } = await import("@/lib/runtimes");
     stopProgram();
+    flushOutput();
     setRunning(false);
     setInputSubmit(null);
     setResult({ status: "stopped", timeMs: 0 });
@@ -782,7 +855,8 @@ export function OutputPanel() {
           <div className="relative min-h-0 flex-1 bg-editor">
             <div className="absolute inset-0">
               <ProgramOutput
-                items={items}
+                items={output.items}
+                dropped={output.dropped}
                 running={running}
                 result={result}
                 onInput={inputSubmit}

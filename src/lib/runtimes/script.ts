@@ -17,16 +17,41 @@ const fmt = (a) => {
   try { return JSON.stringify(a, (k, v) => typeof v === "bigint" ? v + "n" : v, 2) ?? String(a); }
   catch { return String(a); }
 };
-const send = (stream, args) => postMessage({ type: "line", stream, text: Array.from(args).map(fmt).join(" ") });
+// Lines are sent in batches: one postMessage per console.log would flood the
+// page with tens of thousands of messages. A batch goes out when it is big,
+// when it is old (so a long synchronous loop still streams), or once the
+// event loop is free again.
+let batch = [];
+let batchStarted = 0;
+let flushScheduled = false;
+const flush = () => {
+  flushScheduled = false;
+  if (batch.length === 0) return;
+  postMessage({ type: "lines", lines: batch });
+  batch = [];
+};
+const send = (stream, args) => {
+  const now = performance.now();
+  if (batch.length === 0) batchStarted = now;
+  batch.push({ stream, text: Array.from(args).map(fmt).join(" ") });
+  if (batch.length >= 500 || now - batchStarted > 50) flush();
+  else if (!flushScheduled) { flushScheduled = true; setTimeout(flush, 0); }
+};
 console.log = console.info = console.debug = (...a) => send("stdout", a);
 console.warn = console.error = (...a) => send("stderr", a);
 self.addEventListener("unhandledrejection", (e) => send("stderr", ["Uncaught (in promise) " + fmt(e.reason)]));
+// Only the program itself is timed, not how long the page takes to show it.
+const started = performance.now();
+const done = (ok) => {
+  flush();
+  postMessage({ type: "done", ok, timeMs: Math.round(performance.now() - started) });
+};
 try {
   await import(${JSON.stringify(entryUrl)});
-  postMessage({ type: "done", ok: true });
+  done(true);
 } catch (e) {
   send("stderr", [e]);
-  postMessage({ type: "done", ok: false });
+  done(false);
 }
 `;
 
@@ -61,12 +86,12 @@ export function runScript(
   current = worker;
 
   return new Promise<RunResult>((resolve) => {
-    const finish = (status: RunResult["status"]) => {
+    const finish = (status: RunResult["status"], timeMs?: number) => {
       clearTimeout(timer);
       worker.terminate();
       URL.revokeObjectURL(url);
       if (current === worker) current = null;
-      resolve({ status, timeMs: Math.round(performance.now() - started) });
+      resolve({ status, timeMs: timeMs ?? Math.round(performance.now() - started) });
     };
     const timer = setTimeout(() => {
       handlers.onLine({
@@ -77,8 +102,8 @@ export function runScript(
     }, TIME_LIMIT_MS);
     worker.onmessage = (e: MessageEvent) => {
       const msg = e.data;
-      if (msg?.type === "line") handlers.onLine({ stream: msg.stream, text: msg.text });
-      else if (msg?.type === "done") finish(msg.ok ? "success" : "error");
+      if (msg?.type === "lines") for (const line of msg.lines) handlers.onLine(line);
+      else if (msg?.type === "done") finish(msg.ok ? "success" : "error", msg.timeMs);
     };
     worker.onerror = (e) => {
       handlers.onLine({ stream: "stderr", text: e.message || "Script failed to start." });
