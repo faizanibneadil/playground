@@ -638,6 +638,8 @@ export function OutputPanel() {
   // Output is queued and rendered in batches (one React update per FLUSH_MS)
   // rather than one update per printed line.
   const queue = useRef<OutputItem[]>([]);
+  /** Bumped per run and on Stop; callbacks from older runs are ignored. */
+  const runSeq = useRef(0);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function flushOutput() {
     if (flushTimer.current) clearTimeout(flushTimer.current);
@@ -660,6 +662,9 @@ export function OutputPanel() {
 
   const runProgramNow = useEffectEvent(async () => {
     if (isPreview) return;
+    // Results of an earlier (stopped) run must never land in this one.
+    const runId = ++runSeq.current;
+    const isCurrent = () => runId === runSeq.current;
     clearOutput();
     setInputSubmit(null);
     setResult(null);
@@ -667,11 +672,18 @@ export function OutputPanel() {
     try {
       const { runProgram } = await import("@/lib/runtimes");
       const res = await runProgram(lang, state.files, {
-        onLine: (line) =>
-          enqueue({ kind: "line", line: { ...line, text: clipText(line.text) } }),
-        onTable: (table) => enqueue({ kind: "table", table }),
-        onChunk: (stream, text) => enqueue({ kind: "chunk", stream, text }),
+        onLine: (line) => {
+          if (isCurrent())
+            enqueue({ kind: "line", line: { ...line, text: clipText(line.text) } });
+        },
+        onTable: (table) => {
+          if (isCurrent()) enqueue({ kind: "table", table });
+        },
+        onChunk: (stream, text) => {
+          if (isCurrent()) enqueue({ kind: "chunk", stream, text });
+        },
         onInputRequest: (submit) => {
+          if (!isCurrent()) return submit(null);
           // Show everything printed so far (the prompt) before the field.
           flushOutput();
           setInputSubmit(() => (value: string) => {
@@ -682,15 +694,19 @@ export function OutputPanel() {
           });
         },
       });
+      if (!isCurrent()) return;
       flushOutput();
       setResult(res);
     } catch (err) {
+      if (!isCurrent()) return;
       enqueue({ kind: "line", line: { stream: "stderr", text: String(err) } });
       flushOutput();
       setResult({ status: "error", timeMs: 0 });
     } finally {
-      setRunning(false);
-      setInputSubmit(null);
+      if (isCurrent()) {
+        setRunning(false);
+        setInputSubmit(null);
+      }
     }
   });
 
@@ -703,6 +719,7 @@ export function OutputPanel() {
   async function stop() {
     const { stopProgram } = await import("@/lib/runtimes");
     stopProgram();
+    runSeq.current++;
     flushOutput();
     setRunning(false);
     setInputSubmit(null);

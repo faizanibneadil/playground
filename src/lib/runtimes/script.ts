@@ -55,11 +55,12 @@ try {
 }
 `;
 
-let current: Worker | null = null;
+/** Ends the run in progress as "stopped" (terminates its worker, clears its
+ * time limit), so a stopped run can't time out later and hit the next run. */
+let stopCurrent: (() => void) | null = null;
 
 export function stopScript() {
-  current?.terminate();
-  current = null;
+  stopCurrent?.();
 }
 
 export function runScript(
@@ -83,16 +84,20 @@ export function runScript(
   const blob = new Blob([WORKER_BOOT(entryUrl)], { type: "text/javascript" });
   const url = URL.createObjectURL(blob);
   const worker = new Worker(url, { type: "module" });
-  current = worker;
 
   return new Promise<RunResult>((resolve) => {
+    let settled = false;
     const finish = (status: RunResult["status"], timeMs?: number) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       worker.terminate();
       URL.revokeObjectURL(url);
-      if (current === worker) current = null;
+      if (stopCurrent === stop) stopCurrent = null;
       resolve({ status, timeMs: timeMs ?? Math.round(performance.now() - started) });
     };
+    const stop = () => finish("stopped");
+    stopCurrent = stop;
     const timer = setTimeout(() => {
       handlers.onLine({
         stream: "system",

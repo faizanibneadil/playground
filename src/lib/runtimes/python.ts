@@ -24,6 +24,8 @@ let worker: Worker | null = null;
 let workerInteractive = false;
 /** The input() call currently waiting for a line, if any. */
 let pendingInputKey: string | null = null;
+/** Settles the run in progress as "stopped" and clears its time limit. */
+let stopCurrent: (() => void) | null = null;
 
 function getWorker(interactive: boolean): Worker {
   // A worker started before the service worker took over isn't controlled
@@ -37,6 +39,9 @@ function getWorker(interactive: boolean): Worker {
 }
 
 export function stopPython() {
+  const stop = stopCurrent;
+  stopCurrent = null;
+  stop?.();
   worker?.terminate();
   worker = null;
   if (pendingInputKey) void sendStdin(pendingInputKey, null);
@@ -55,20 +60,29 @@ export async function runPython(
 
   return new Promise<RunResult>((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
     const finish = (status: RunResult["status"]) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
+      timer = null;
+      if (stopCurrent === stop) stopCurrent = null;
       w.onmessage = null;
       w.onerror = null;
       resolve({ status, timeMs: Math.round(performance.now() - started) });
     };
+    const stop = () => finish("stopped");
+    stopCurrent = stop;
     const armTimer = () => {
+      if (timer) clearTimeout(timer);
+      if (settled) return;
       timer = setTimeout(() => {
         handlers.onLine({
           stream: "system",
           text: `Stopped: time limit of ${TIME_LIMIT_MS / 1000}s exceeded.`,
         });
-        stopPython();
         finish("stopped");
+        stopPython();
       }, TIME_LIMIT_MS);
     };
     armTimer();
@@ -109,8 +123,8 @@ export async function runPython(
         stream: "stderr",
         text: e.message || "Python runtime failed to load.",
       });
-      stopPython();
       finish("error");
+      stopPython();
     };
     w.postMessage({
       files,
