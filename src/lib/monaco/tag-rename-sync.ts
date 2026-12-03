@@ -16,13 +16,7 @@ function scanTags(text: string): ScannedTag[] {
     const isClose = m[0][1] === "/";
     const selfClose = m[0].endsWith("/>");
     const nameStart = m.index + (isClose ? 2 : 1);
-    tags.push({
-      name: m[1],
-      isClose,
-      selfClose,
-      nameStart,
-      nameEnd: nameStart + m[1].length,
-    });
+    tags.push({ name: m[1], isClose, selfClose, nameStart, nameEnd: nameStart + m[1].length });
     m = re.exec(text);
   }
   return tags;
@@ -63,7 +57,7 @@ let disposable: { dispose: () => void } | null = null;
 export function registerTagRenameSync(monaco: Monaco, languageId: string) {
   disposable?.dispose();
   disposable = monaco.languages.registerLinkedEditingRangeProvider(languageId, {
-    provideLinkedEditingRanges(model: any, position: any) {
+    provideLinkedEditingRanges(model:any, position:any) {
       const text = model.getValue();
       const offset = model.getOffsetAt(position);
       const tags = scanTags(text);

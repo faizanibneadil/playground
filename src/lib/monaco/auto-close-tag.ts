@@ -2,20 +2,8 @@ import type { Monaco } from "@monaco-editor/react";
 import type { editor, languages } from "monaco-editor";
 
 const VOID_TAGS = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr",
 ]);
 
 let disposable: { dispose: () => void } | null = null;
@@ -33,7 +21,7 @@ export function registerAutoCloseTag(
   disposable?.dispose();
   disposable = monaco.languages.registerOnTypeFormattingEditProvider(languageId, {
     autoFormatTriggerCharacters: [">"],
-    provideOnTypeFormattingEdits(model: any, position: any): languages.TextEdit[] {
+    provideOnTypeFormattingEdits(model:any, position:any): languages.TextEdit[] {
       const lineContent = model.getLineContent(position.lineNumber);
       const before = lineContent.slice(0, position.column - 1);
       if (before.endsWith("/")) return []; // self-closing "/>"
