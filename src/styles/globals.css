@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "./typeset.css";
+@source "../../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -145,23 +145,11 @@
   /* VS Code's default macOS editor font (Menlo). Elsewhere it falls back to
      DejaVu Mono (self-hosted) — the open-source font Menlo is based on. */
   --font-mono: Menlo, Monaco, "DejaVu Mono", "Courier New", monospace;
-  /* Fonts consumed by the shadcn/typeset preset below — not used by the
-     rest of the app chrome. */
+  /* Theory notes fonts — not used by the rest of the app chrome. */
   --font-oxanium: "Oxanium", "Segoe UI", ui-sans-serif, sans-serif;
   --font-instrument-sans: "Instrument Sans", "Segoe UI", ui-sans-serif,
     sans-serif;
   --font-jetbrains-mono: "JetBrains Mono", Menlo, Monaco, monospace;
-}
-
-/* shadcn/typeset preset for the Theory tab's rendered notes. */
-.typeset-docs {
-  --typeset-font-body: var(--font-oxanium);
-  --typeset-font-heading: var(--font-instrument-sans);
-  --typeset-font-mono: var(--font-jetbrains-mono);
-  /* --theory-font-size is set by the Theory panel's font zoom. */
-  --typeset-size: var(--theory-font-size, 16px);
-  --typeset-leading: 1.6;
-  --typeset-flow: 1em;
 }
 
 /* Layered so Tailwind utilities (e.g. border-transparent) can override it. */
@@ -264,174 +252,29 @@ html.theme-transition *::after {
   outline: none !important;
 }
 
-/* Syntax highlighting for Theory-tab code blocks (CodeBlockLowlight).
- * shadcn/typeset styles the <pre>/<code> box itself; these are just the
- * per-token colors, reusing the same accent tokens as the rest of the
- * app rather than introducing new ones, and adapted for both themes. */
- .typeset pre code {
-  tab-size: 2;
-  white-space: pre;
+/* Theory notes (BlockNote). The editor sits on the panel surface and uses
+ * the notes fonts; --theory-font-size comes from the panel's font zoom. */
+.theory-notes .bn-root {
+  --bn-font-family: var(--theory-text-font, var(--font-oxanium));
+  --bn-colors-editor-background: transparent;
 }
-.hljs-comment,
-.hljs-quote {
-  color: var(--color-muted-foreground);
-  font-style: italic;
+.theory-notes .bn-editor {
+  font-family: var(--theory-text-font, var(--font-oxanium));
+  font-size: var(--theory-font-size, 16px);
+  /* Room on the left for the block side menu (drag handle / "+"). */
+  padding-inline: 3.25rem 1.5rem;
 }
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-literal,
-.hljs-section,
-.hljs-link {
-  color: var(--html-accent);
-  font-weight: 600;
+.theory-notes .bn-block-content[data-content-type="heading"] {
+  font-family: var(--theory-heading-font, var(--font-instrument-sans));
 }
-.hljs-string,
-.hljs-attr,
-.hljs-symbol,
-.hljs-bullet,
-.hljs-addition,
-.hljs-meta,
-.hljs-selector-attr,
-.hljs-selector-pseudo {
-  color: var(--css-accent);
+.theory-notes .bn-block-content[data-content-type="codeBlock"],
+.theory-notes .bn-inline-content code {
+  font-family: var(--font-jetbrains-mono);
 }
-.hljs-number,
-.hljs-title,
-.hljs-title.function_,
-.hljs-title.class_,
-.hljs-built_in,
-.hljs-type,
-.hljs-class .hljs-title {
-  color: var(--js-accent);
-  font-weight: 600;
-}
-.hljs-variable,
-.hljs-template-variable,
-.hljs-attribute,
-.hljs-name,
-.hljs-tag,
-.hljs-params {
-  color: var(--color-foreground);
-}
-.hljs-deletion {
-  color: var(--color-destructive);
-}
-.hljs-emphasis {
-  font-style: italic;
-}
-.hljs-strong {
-  font-weight: 700;
-}
-
-/* Tiptap's Placeholder extension needs this to render its empty-state
- * text — this is a functional hook for the extension, not typography, so
- * it stays outside shadcn/typeset (which only styles rendered content). */
- .tiptap p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  color: var(--color-muted-foreground);
-  pointer-events: none;
-}
-
-/* Tiptap's editor root only sizes to its content by default (a document
- * with just one empty paragraph is a single line tall). Forcing it to at
- * least fill its scroll container is what makes the Theory tab look
- * "full height" even when there's little or no text yet — it can still
- * grow taller than this and scroll normally once there's more content. */
-.tiptap.typeset-docs {
+.theory-notes .bn-container {
   flex: 1 1 auto;
-  min-height: 100%;
-  outline: none;
 }
 
-/* Syntax highlighting for Theory-tab code blocks (CodeBlockLowlight).
- * shadcn/typeset styles the <pre>/<code> box itself; these are just the
- * per-token colors, reusing the same three accent tokens as the rest of
- * the app (rather than introducing new ones) and adapted for both
- * themes. Class names follow highlight.js's standard token set, so this
- * covers HTML tags/attributes and CSS selectors as well as JS/TS. */
-.typeset pre code {
-  tab-size: 2;
-  white-space: pre;
-}
-
-/* Comments. */
-.hljs-comment,
-.hljs-quote {
-  color: var(--color-muted-foreground);
-  font-style: italic;
-}
-
-/* Keywords, HTML tag names, CSS element selectors. */
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-name,
-.hljs-doctag,
-.hljs-formula {
-  color: var(--html-accent);
-  font-weight: 600;
-}
-
-/* The angle brackets / punctuation wrapping an HTML tag as a whole. */
-.hljs-tag {
-  color: var(--color-muted-foreground);
-}
-
-/* Strings, attribute values, CSS property names, regexes. */
-.hljs-string,
-.hljs-regexp,
-.hljs-addition,
-.hljs-attribute,
-.hljs-meta .hljs-string {
-  color: var(--css-accent);
-}
-
-/* HTML/JSX attribute names, CSS class (.foo) and id (#foo) selectors,
- * pseudo-classes/elements, and other attribute-like selectors. */
-.hljs-attr,
-.hljs-selector-class,
-.hljs-selector-id,
-.hljs-selector-attr,
-.hljs-selector-pseudo {
-  color: var(--js-accent);
-  font-weight: 600;
-}
-
-/* Numbers, types, built-ins, class/function titles. */
-.hljs-number,
-.hljs-literal,
-.hljs-type,
-.hljs-built_in,
-.hljs-title,
-.hljs-title.function_,
-.hljs-title.class_,
-.hljs-class .hljs-title {
-  color: var(--js-accent);
-}
-
-/* Plain identifiers — variables, template placeholders, function params. */
-.hljs-variable,
-.hljs-template-variable,
-.hljs-params {
-  color: var(--color-foreground);
-}
-
-.hljs-symbol,
-.hljs-bullet,
-.hljs-link,
-.hljs-meta {
-  color: var(--css-accent);
-}
-.hljs-deletion {
-  color: var(--color-destructive);
-}
-.hljs-emphasis {
-  font-style: italic;
-}
-.hljs-strong {
-  font-weight: 700;
-}
 /* Landing page (initial state) — soft brand glow + faint grid behind the hero. */
 .landing-glow {
   background:

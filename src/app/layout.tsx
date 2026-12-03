@@ -12,8 +12,8 @@ import "@fontsource/inter/700.css";
 import "@fontsource/dejavu-mono/400.css";
 import "@fontsource/dejavu-mono/700.css";
 
-// Fonts used by the shadcn/typeset preset (.typeset-docs) — see
-// globals.css. Self-hosted via @fontsource rather than next/font/google
+// Fonts used by the Theory notes (BlockNote) — see
+// TheoryPanel and globals.css. Self-hosted via @fontsource rather than next/font/google
 // for the same reason as Inter above: builds shouldn't depend on being
 // able to reach Google's font CDN.
 import "@fontsource/oxanium/600.css";

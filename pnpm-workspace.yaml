@@ -1,3 +1,9 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# One copy of each ProseMirror package: BlockNote breaks ("localsInner")
+# when its editor view and its plugins resolve different versions.
+overrides:
+  prosemirror-model: 1.25.13
+  prosemirror-view: 1.44.0

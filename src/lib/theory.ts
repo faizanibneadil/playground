@@ -33,7 +33,7 @@ function isBlock(value: unknown): value is TheoryBlock {
 
 /** Parses saved notes; null for empty, legacy or malformed content. */
 export function parseTheory(raw: string): TheoryDoc | null {
-  if (!raw || raw[0] !== "{") return null;
+  if (!raw?.startsWith("{")) return null;
   try {
     const data = JSON.parse(raw) as { format?: unknown; blocks?: unknown };
     if (data.format !== THEORY_FORMAT) return null;

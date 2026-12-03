@@ -6,7 +6,7 @@ import { usePlayground } from "@/context/playground-context";
 import { PanelClose } from "./PanelClose";
 import { PanelMaximize } from "./PanelMaximize";
 
-// Tiptap only loads once the Theory panel is open.
+// BlockNote only loads once the Theory panel is open.
 const TheoryPanel = dynamic(
   () => import("./TheoryPanel").then((mod) => mod.TheoryPanel),
   {
