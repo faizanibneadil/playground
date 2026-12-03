@@ -32,6 +32,7 @@ import {
 import { getLanguage, type LanguageDef, type ProjectFile } from "@/lib/languages";
 import { dirname, isInside, normalizePath } from "@/lib/project-files";
 import { DEFAULT_PROJECT_NAME, sanitizeProjectNameInput } from "@/lib/slugify";
+import { sanitizeTheory } from "@/lib/theory";
 
 export type PendingAction = "create" | "save" | "share" | "reset" | "load" | null;
 
@@ -303,7 +304,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
 function payloadFromRecord(record: UrlRecord): Omit<HydratePayload, "record"> {
   const data = record.urlState?.data;
   const projectName = data?.projectName ?? DEFAULT_PROJECT_NAME;
-  const theory = data?.theory ?? "";
+  const theory = sanitizeTheory(data?.theory);
   if (data?.files && data.files.length > 0) {
     return {
       projectName,

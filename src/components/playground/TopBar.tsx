@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { usePlayground } from "@/context/playground-context";
 import { draftsAvailable } from "@/lib/drafts";
+import { hasTheoryContent } from "@/lib/theory";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { BrandBox, TopNav } from "./TopNav";
@@ -149,7 +150,7 @@ export function TopBar() {
   /** Leaving for Home drops unsaved edits — ask first if there are any. */
   function confirmLeave() {
     const edited =
-      state.theory.replace(/<[^>]*>/g, "").trim() !== "" ||
+      hasTheoryContent(state.theory) ||
       state.files.length !== lang.starter.length ||
       state.files.some(
         (f) => lang.starter.find((s) => s.path === f.path)?.content !== f.content,

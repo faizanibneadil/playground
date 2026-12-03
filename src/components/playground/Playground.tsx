@@ -3,6 +3,7 @@
 import { Globe, SquareTerminal } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { usePlayground } from "@/context/playground-context";
+import { hasTheoryContent } from "@/lib/theory";
 import { AiChatPanel } from "./AiChatPanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
@@ -70,7 +71,7 @@ function Shortcuts() {
 
   // A saved project that comes with lesson notes opens the Theory panel.
   const showTheory = useEffectEvent(() => {
-    if (state.theory.replace(/<[^>]*>/g, "").trim()) open("theory");
+    if (hasTheoryContent(state.theory)) open("theory");
   });
   // Runs when a saved project loads.
   useEffect(() => {

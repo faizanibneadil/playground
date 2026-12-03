@@ -5,6 +5,7 @@
  * (with a playgroundId) has its own draft holding its unsaved changes.
  */
 import type { ProjectFile } from "@/lib/languages";
+import { sanitizeTheory } from "@/lib/theory";
 
 export interface Draft {
   projectName: string;
@@ -38,7 +39,7 @@ export function readDraft(key: string): Draft | null {
       folders: Array.isArray(d.folders)
         ? d.folders.filter((x) => typeof x === "string")
         : [],
-      theory: typeof d.theory === "string" ? d.theory : "",
+      theory: sanitizeTheory(d.theory),
       openTabs: Array.isArray(d.openTabs)
         ? d.openTabs.filter((p) => d.files.some((f) => f.path === p))
         : [],
