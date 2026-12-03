@@ -1,7 +1,7 @@
 /**
  * Theory notes are stored as a JSON string holding a BlockNote document:
  *
- *   { "format": "blocknote", "blocks": [...], "fonts": { ... } }
+ *   { "format": "blocknote", "blocks": [...], "fonts": { "heading", "text" } }
  *
  * Anything else (e.g. HTML written by the old Tiptap editor) is not
  * supported: it is dropped and the notes open empty.
@@ -18,8 +18,24 @@ export interface TheoryBlock {
   children?: TheoryBlock[];
 }
 
+/** Font ids (see lib/theory-fonts) picked for headings and body text. */
+export interface TheoryDocFonts {
+  heading?: string;
+  text?: string;
+}
+
 export interface TheoryDoc {
   blocks: TheoryBlock[];
+  fonts?: TheoryDocFonts;
+}
+
+function parseFonts(value: unknown): TheoryDocFonts | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { heading, text } = value as Record<string, unknown>;
+  const fonts: TheoryDocFonts = {};
+  if (typeof heading === "string") fonts.heading = heading;
+  if (typeof text === "string") fonts.text = text;
+  return fonts.heading || fonts.text ? fonts : undefined;
 }
 
 function isBlock(value: unknown): value is TheoryBlock {
@@ -35,10 +51,14 @@ function isBlock(value: unknown): value is TheoryBlock {
 export function parseTheory(raw: string): TheoryDoc | null {
   if (!raw?.startsWith("{")) return null;
   try {
-    const data = JSON.parse(raw) as { format?: unknown; blocks?: unknown };
+    const data = JSON.parse(raw) as {
+      format?: unknown;
+      blocks?: unknown;
+      fonts?: unknown;
+    };
     if (data.format !== THEORY_FORMAT) return null;
     if (!Array.isArray(data.blocks) || !data.blocks.every(isBlock)) return null;
-    return { blocks: data.blocks };
+    return { blocks: data.blocks, fonts: parseFonts(data.fonts) };
   } catch {
     return null;
   }
@@ -53,7 +73,12 @@ function blockHasContent(block: TheoryBlock): boolean {
 /** Serializes a document; "" when it holds nothing but empty paragraphs. */
 export function serializeTheory(doc: TheoryDoc): string {
   if (!doc.blocks.some(blockHasContent)) return "";
-  return JSON.stringify({ format: THEORY_FORMAT, blocks: doc.blocks });
+  const fonts = parseFonts(doc.fonts);
+  return JSON.stringify({
+    format: THEORY_FORMAT,
+    blocks: doc.blocks,
+    ...(fonts && { fonts }),
+  });
 }
 
 /** Keeps supported notes as they are; anything else becomes "". */

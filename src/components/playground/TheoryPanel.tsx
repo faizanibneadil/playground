@@ -1,6 +1,19 @@
 "use client";
 
 import "@blocknote/shadcn/style.css";
+// Theory fonts (see lib/theory-fonts), self-hosted.
+import "@fontsource/oxanium/400.css";
+import "@fontsource/instrument-sans/700.css";
+import "@fontsource/space-grotesk/400.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
+import "@fontsource/lora/400.css";
+import "@fontsource/lora/400-italic.css";
+import "@fontsource/lora/600.css";
+import "@fontsource/lora/700.css";
+import "@fontsource/merriweather/400.css";
+import "@fontsource/merriweather/400-italic.css";
+import "@fontsource/merriweather/700.css";
 
 import { codeBlockOptions, syntaxHighlighter } from "@blocknote/code-block";
 import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from "@blocknote/core";
@@ -13,8 +26,10 @@ import { usePlayground } from "@/context/playground-context";
 import { useTheme } from "@/context/theme-context";
 import { useFontZoom } from "@/hooks/use-font-zoom";
 import { parseTheory, serializeTheory, type TheoryBlock } from "@/lib/theory";
+import { DEFAULT_THEORY_FONTS, type TheoryFonts, theoryFont } from "@/lib/theory-fonts";
 import { cn } from "@/lib/utils";
 import {
+  FontPicker,
   loadTheoryWidth,
   saveTheoryWidth,
   TheoryToolbar,
@@ -40,6 +55,14 @@ const dictionary = {
 
 type Blocks = (typeof schema.PartialBlock)[] | undefined;
 
+function fontsOf(theory: string): TheoryFonts {
+  const fonts = parseTheory(theory)?.fonts;
+  return {
+    heading: theoryFont(fonts?.heading, "heading").id,
+    text: theoryFont(fonts?.text, "text").id,
+  };
+}
+
 function blocksOf(theory: string): Blocks {
   const blocks = parseTheory(theory)?.blocks;
   return blocks && blocks.length > 0 ? (blocks as Blocks) : undefined;
@@ -60,6 +83,9 @@ export function TheoryPanel() {
     saveTheoryWidth(next);
   }
 
+  // Heading / text fonts travel with the notes (saved and shared).
+  const [fonts, setFonts] = useState<TheoryFonts>(() => fontsOf(state.theory));
+
   const editor = useCreateBlockNote({
     schema,
     dictionary,
@@ -74,17 +100,31 @@ export function TheoryPanel() {
   useEffect(() => {
     if (state.theory === written.current) return;
     written.current = state.theory;
+    setFonts(fontsOf(state.theory));
     editor.replaceBlocks(
       editor.document,
       blocksOf(state.theory) ?? [{ type: "paragraph" }],
     );
   }, [editor, state.theory]);
 
-  function handleChange() {
-    const next = serializeTheory({ blocks: editor.document as TheoryBlock[] });
+  function save(nextFonts: TheoryFonts) {
+    const fontsToSave =
+      nextFonts.heading === DEFAULT_THEORY_FONTS.heading &&
+      nextFonts.text === DEFAULT_THEORY_FONTS.text
+        ? undefined
+        : nextFonts;
+    const next = serializeTheory({
+      blocks: editor.document as TheoryBlock[],
+      fonts: fontsToSave,
+    });
     if (next === written.current) return;
     written.current = next;
     actions.setTheory(next);
+  }
+
+  function changeFonts(next: TheoryFonts) {
+    setFonts(next);
+    save(next);
   }
 
   return (
@@ -95,7 +135,13 @@ export function TheoryPanel() {
       <div
         tabIndex={-1}
         onKeyDownCapture={(e) => handleKeyDown(e.nativeEvent)}
-        style={{ "--theory-font-size": `${fontSize}px` } as CSSProperties}
+        style={
+          {
+            "--theory-font-size": `${fontSize}px`,
+            "--theory-heading-font": theoryFont(fonts.heading, "heading").family,
+            "--theory-text-font": theoryFont(fonts.text, "text").family,
+          } as CSSProperties
+        }
         className="theory-notes flex h-full flex-col overflow-y-auto bg-editor outline-none"
       >
         {/* Bottom padding keeps the last lines clear of the toolbar. */}
@@ -109,12 +155,15 @@ export function TheoryPanel() {
             editor={editor}
             editable={!isReadOnly}
             theme={theme}
-            onChange={handleChange}
+            onChange={() => save(fonts)}
             className="flex flex-1 flex-col"
           />
         </div>
       </div>
-      <TheoryToolbar width={width} onWidthChange={changeWidth} />
+      <TheoryToolbar width={width} onWidthChange={changeWidth}>
+        {/* Fonts are part of the notes, so only editors can change them. */}
+        {!isReadOnly && <FontPicker fonts={fonts} onChange={changeFonts} />}
+      </TheoryToolbar>
     </div>
   );
 }
