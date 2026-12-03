@@ -7,12 +7,19 @@ import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from "@blockn
 import { en } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { usePlayground } from "@/context/playground-context";
 import { useTheme } from "@/context/theme-context";
 import { useFontZoom } from "@/hooks/use-font-zoom";
 import { parseTheory, serializeTheory, type TheoryBlock } from "@/lib/theory";
+import { cn } from "@/lib/utils";
+import {
+  loadTheoryWidth,
+  saveTheoryWidth,
+  TheoryToolbar,
+  type TheoryWidth,
+} from "./TheoryToolbar";
 
 // Module-level so the schema keeps a stable identity across renders.
 const schema = BlockNoteSchema.create({
@@ -47,6 +54,12 @@ export function TheoryPanel() {
     defaultSize: 16,
   });
 
+  const [width, setWidth] = useState<TheoryWidth>(loadTheoryWidth);
+  function changeWidth(next: TheoryWidth) {
+    setWidth(next);
+    saveTheoryWidth(next);
+  }
+
   const editor = useCreateBlockNote({
     schema,
     dictionary,
@@ -75,24 +88,33 @@ export function TheoryPanel() {
   }
 
   return (
-    // Font zoom (Ctrl/Cmd + Shift + "+" / "-", Ctrl/Cmd + 0) works while
-    // focus is anywhere in the notes; tabIndex lets read-only notes take
-    // focus on click too.
-    <div
-      tabIndex={-1}
-      onKeyDownCapture={(e) => handleKeyDown(e.nativeEvent)}
-      style={{ "--theory-font-size": `${fontSize}px` } as CSSProperties}
-      className="theory-notes flex h-full flex-col overflow-y-auto bg-editor outline-none"
-    >
-      <div className="mx-auto flex w-full max-w-[44rem] flex-1 flex-col py-6">
-        <BlockNoteView
-          editor={editor}
-          editable={!isReadOnly}
-          theme={theme}
-          onChange={handleChange}
-          className="flex flex-1 flex-col"
-        />
+    <div className="relative h-full">
+      {/* Font zoom (Ctrl/Cmd + Shift + "+" / "-", Ctrl/Cmd + 0) works while
+          focus is anywhere in the notes; tabIndex lets read-only notes take
+          focus on click too. */}
+      <div
+        tabIndex={-1}
+        onKeyDownCapture={(e) => handleKeyDown(e.nativeEvent)}
+        style={{ "--theory-font-size": `${fontSize}px` } as CSSProperties}
+        className="theory-notes flex h-full flex-col overflow-y-auto bg-editor outline-none"
+      >
+        {/* Bottom padding keeps the last lines clear of the toolbar. */}
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-1 flex-col pt-6 pb-20 transition-[max-width] duration-200",
+            width === "wide" ? "max-w-[72rem]" : "max-w-[44rem]",
+          )}
+        >
+          <BlockNoteView
+            editor={editor}
+            editable={!isReadOnly}
+            theme={theme}
+            onChange={handleChange}
+            className="flex flex-1 flex-col"
+          />
+        </div>
       </div>
+      <TheoryToolbar width={width} onWidthChange={changeWidth} />
     </div>
   );
 }
