@@ -15,8 +15,8 @@ import "@fontsource/merriweather/400.css";
 import "@fontsource/merriweather/400-italic.css";
 import "@fontsource/merriweather/700.css";
 
-import { codeBlockOptions, syntaxHighlighter } from "@blocknote/code-block";
-import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from "@blocknote/core";
+import { syntaxHighlighter } from "@blocknote/code-block";
+import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 import { en } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
@@ -28,6 +28,7 @@ import { useFontZoom } from "@/hooks/use-font-zoom";
 import { parseTheory, serializeTheory, type TheoryBlock } from "@/lib/theory";
 import { DEFAULT_THEORY_FONTS, type TheoryFonts, theoryFont } from "@/lib/theory-fonts";
 import { cn } from "@/lib/utils";
+import { createTheoryCodeBlockSpec } from "./TheoryCodeBlock";
 import {
   FontPicker,
   loadTheoryWidth,
@@ -40,7 +41,7 @@ import {
 const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...defaultBlockSpecs,
-    codeBlock: createCodeBlockSpec(codeBlockOptions),
+    codeBlock: createTheoryCodeBlockSpec(),
   },
 });
 

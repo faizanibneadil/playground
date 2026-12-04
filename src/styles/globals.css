@@ -271,6 +271,19 @@ html.theme-transition *::after {
 .theory-notes .bn-inline-content code {
   font-family: var(--font-jetbrains-mono);
 }
+/* Code blocks are drawn by the shadcn Code Block (TheoryCodeBlock), so
+ * BlockNote's own dark surface is dropped and Shiki follows the app theme. */
+.theory-notes .bn-block-content[data-content-type="codeBlock"] {
+  background-color: transparent;
+  color: inherit;
+  border-radius: 0;
+}
+.theory-notes .theory-code-block .shiki {
+  color: var(--bn-suggestion-token-color, var(--shiki-light));
+}
+.dark .theory-notes .theory-code-block .shiki {
+  color: var(--bn-suggestion-token-color, var(--shiki-dark));
+}
 .theory-notes .bn-container {
   flex: 1 1 auto;
 }
