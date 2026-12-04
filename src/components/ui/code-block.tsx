@@ -143,16 +143,11 @@ function CodeBlockContent({
   wrap = false,
   lineNumbers = false,
   startLine = 1,
-  codeRef,
-  codeClassName,
   ...props
 }: React.ComponentProps<"pre"> & {
   wrap?: boolean
   lineNumbers?: boolean
   startLine?: number
-  /** Ref to the inner <code>, so a rich-text editor can mount content there. */
-  codeRef?: React.Ref<HTMLElement>
-  codeClassName?: string
 }) {
   return (
     <pre
@@ -169,12 +164,8 @@ function CodeBlockContent({
       {...props}
     >
       <code
-        ref={codeRef}
         data-slot="code-block-code"
-        className={cn(
-          "grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0",
-          codeClassName
-        )}
+        className="grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
       >
         {lineNumbers && typeof children === "string"
           ? children

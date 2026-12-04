@@ -1,49 +1,103 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { codeBlockOptions } from "@blocknote/code-block";
 import { createCodeBlockSpec } from "@blocknote/core";
 import { createReactBlockSpec } from "@blocknote/react";
-import { Check, ChevronDown } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  DownloadIcon,
+  FileCodeIcon,
+  WrapTextIcon,
+} from "lucide-react";
+import { type CSSProperties, useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
 } from "@/components/ui/code-block";
+import { useHighlightedCode } from "@/hooks/use-highlighted-code";
 import { cn } from "@/lib/utils";
 
 /**
  * The Theory code block: BlockNote's own code block (editing, keyboard
- * shortcuts, "```" input rule, Shiki highlighting via `syntaxHighlighter`,
- * HTML import / export) drawn with the shadcn/ui Code Block, plus a language
- * dropdown and a copy button in its header.
+ * shortcuts, "```" input rule, HTML import / export) drawn with the shadcn/ui
+ * Code Block and highlighted by its `useHighlightedCode` hook.
+ *
+ * The highlighted lines are drawn by `CodeBlockLine`; the editable text sits
+ * on top of them in the same grid cell with transparent glyphs, so the caret
+ * and the selection belong to the editor while the colors come from Shiki.
  */
 
-const LANGUAGES = Object.entries(codeBlockOptions.supportedLanguages).map(
-  ([id, { name }]) => ({ id, name }),
-);
+/** Languages offered in the picker. Ids match `lib/highlighter.tsx`. */
+const LANGUAGES: { id: string; name: string; ext: string; aliases?: string[] }[] = [
+  { id: "text", name: "Plain text", ext: "txt", aliases: ["txt", "plaintext"] },
+  { id: "bash", name: "Bash", ext: "sh", aliases: ["sh", "shell", "zsh"] },
+  { id: "c", name: "C", ext: "c" },
+  { id: "cpp", name: "C++", ext: "cpp", aliases: ["c++"] },
+  { id: "css", name: "CSS", ext: "css" },
+  { id: "diff", name: "Diff", ext: "diff" },
+  { id: "go", name: "Go", ext: "go", aliases: ["golang"] },
+  { id: "html", name: "HTML", ext: "html" },
+  { id: "java", name: "Java", ext: "java" },
+  { id: "javascript", name: "JavaScript", ext: "js", aliases: ["js"] },
+  { id: "json", name: "JSON", ext: "json" },
+  { id: "jsx", name: "JSX", ext: "jsx" },
+  { id: "markdown", name: "Markdown", ext: "md", aliases: ["md"] },
+  { id: "php", name: "PHP", ext: "php" },
+  { id: "python", name: "Python", ext: "py", aliases: ["py"] },
+  { id: "rust", name: "Rust", ext: "rs", aliases: ["rs"] },
+  { id: "sql", name: "SQL", ext: "sql" },
+  { id: "tsx", name: "TSX", ext: "tsx" },
+  { id: "typescript", name: "TypeScript", ext: "ts", aliases: ["ts"] },
+  { id: "yaml", name: "YAML", ext: "yaml", aliases: ["yml"] },
+];
 
-function languageName(id: string) {
-  return LANGUAGES.find((language) => language.id === id)?.name ?? id;
+function languageOf(id: string) {
+  return LANGUAGES.find((language) => language.id === id);
 }
 
 // BlockNote's stock spec supplies everything but the drawing.
-const base = createCodeBlockSpec(codeBlockOptions);
+const base = createCodeBlockSpec({
+  defaultLanguage: "text",
+  supportedLanguages: Object.fromEntries(
+    LANGUAGES.map(({ id, name, aliases }) => [id, { name, aliases }]),
+  ),
+});
 
-type CodeBlockConfig = typeof base.config;
+// Plus an optional file name shown in the header.
+const config = {
+  ...base.config,
+  propSchema: {
+    ...base.config.propSchema,
+    filename: { default: "" },
+  },
+};
+
+function download(value: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([value], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 const POPUP_CLASS = cn(
-  "max-h-72 min-w-44 overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl outline-none",
+  "max-h-72 min-w-40 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md outline-none",
   "transition-[opacity,transform] duration-150",
   "data-[starting-style]:scale-95 data-[starting-style]:opacity-0",
   "data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
 );
 
 const ITEM_CLASS = cn(
-  "flex cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 font-sans text-sm outline-none select-none",
+  "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 font-sans text-sm outline-none select-none",
   "data-[highlighted]:bg-accent",
 );
 
@@ -57,18 +111,20 @@ function LanguagePicker({
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger
-        aria-label="Code language"
-        title="Change language"
-        className={cn(
-          "-ms-1.5 flex h-6 items-center gap-1 rounded-sm px-1.5 font-sans text-xs font-medium text-foreground outline-none transition-colors",
-          "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-accent",
-        )}
+        render={
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-label="Code language"
+            className="font-sans text-muted-foreground"
+          />
+        }
       >
-        {languageName(value)}
-        <ChevronDown className="size-3.5 text-muted-foreground" />
+        {languageOf(value)?.name ?? value}
+        <ChevronDown data-icon="inline-end" />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner side="bottom" align="start" sideOffset={6} className="z-50">
+        <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-50">
           <Menu.Popup className={POPUP_CLASS}>
             <Menu.RadioGroup
               value={value}
@@ -97,6 +153,46 @@ function LanguagePicker({
   );
 }
 
+/** The file name, edited in place; saved on blur or Enter. */
+function FilenameField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (filename: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+
+  function commit() {
+    const next = draft.trim();
+    if (next !== value) onChange(next);
+  }
+
+  return (
+    <input
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+        if (event.key === "Escape") {
+          setDraft(value);
+          event.currentTarget.blur();
+        }
+      }}
+      placeholder="File name (optional)"
+      aria-label="File name"
+      spellCheck={false}
+      className="min-w-0 flex-1 truncate bg-transparent outline-none placeholder:font-normal placeholder:text-muted-foreground"
+    />
+  );
+}
+
 function textOf(content: unknown): string {
   if (!Array.isArray(content)) return "";
   return content
@@ -107,52 +203,117 @@ function textOf(content: unknown): string {
 }
 
 export const createTheoryCodeBlockSpec = createReactBlockSpec(
-  base.config as CodeBlockConfig,
+  config as typeof base.config,
   {
     meta: base.implementation.meta,
-    parse: base.implementation.parse,
+    parse: (element) => {
+      const props = base.implementation.parse?.(element);
+      if (!props) return props;
+      const filename =
+        element.dataset.filename ??
+        element.querySelector("[data-filename]")?.getAttribute("data-filename");
+      return filename ? { ...props, filename } : props;
+    },
     parseContent: base.implementation.parseContent,
-    render: ({ block, editor, contentRef }) => {
+    render: function Render({ block, editor, contentRef }) {
+      const [wrap, setWrap] = useState(false);
       const language = block.props.language;
+      const filename = (block.props as { filename?: string }).filename ?? "";
+      const code = textOf(block.content);
+      const highlighted = useHighlightedCode(code, language);
+
+      // One row per line of the text, a trailing empty line included.
+      const count = code.split("\n").length;
+      const lines = Array.from({ length: count }, (_, index) => highlighted[index] ?? "");
+
+      const editable = editor.isEditable;
+      const ext = languageOf(language)?.ext ?? "txt";
+      const downloadName = filename.split("/").at(-1) || `snippet.${ext}`;
+
       return (
-        <CodeBlock className="theory-code-block my-1 rounded-lg">
+        <CodeBlock className="theory-code-block my-1">
           <CodeBlockHeader contentEditable={false} className="select-none">
-            {editor.isEditable ? (
-              <LanguagePicker
-                value={language}
-                onChange={(next) =>
-                  editor.updateBlock(block.id, { props: { language: next } })
-                }
-              />
-            ) : (
-              <span className="font-sans text-xs font-medium text-foreground">
-                {languageName(language)}
-              </span>
-            )}
+            <CodeBlockTitle className="flex flex-1 items-center">
+              <FileCodeIcon />
+              {editable ? (
+                <FilenameField
+                  value={filename}
+                  onChange={(next) =>
+                    editor.updateBlock(block.id, { props: { filename: next } as never })
+                  }
+                />
+              ) : (
+                filename || languageOf(language)?.name || language
+              )}
+            </CodeBlockTitle>
             <CodeBlockActions>
-              <CodeBlockCopyButton value={textOf(block.content)} />
+              {editable && (
+                <LanguagePicker
+                  value={language}
+                  onChange={(next) =>
+                    editor.updateBlock(block.id, { props: { language: next } })
+                  }
+                />
+              )}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Wrap lines"
+                title="Wrap lines"
+                aria-pressed={wrap}
+                className="aria-pressed:text-foreground"
+                onClick={() => setWrap(!wrap)}
+              >
+                <WrapTextIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Download"
+                title="Download"
+                onClick={() => download(code, downloadName)}
+              >
+                <DownloadIcon />
+              </Button>
+              <CodeBlockCopyButton value={code} />
             </CodeBlockActions>
           </CodeBlockHeader>
-          {/* The editable text lives in <code>; Shiki tokens are decorations,
-              so the line grid of the display-only block is not used here. */}
-          <CodeBlockContent
-            tabIndex={-1}
-            codeRef={contentRef}
-            codeClassName="block min-w-0 whitespace-pre"
-            className="text-[0.875em]"
-          />
+          <CodeBlockContent wrap={wrap} lineNumbers tabIndex={-1}>
+            {lines.map((line, index) => (
+              <CodeBlockLine
+                // biome-ignore lint/suspicious/noArrayIndexKey: lines have no other identity
+                key={index}
+                aria-hidden
+                contentEditable={false}
+                className="pointer-events-none select-none"
+                // Placed explicitly, so the editable text can share the cells.
+                style={{ gridRow: index + 1, gridColumn: "1 / -1" }}
+              >
+                {line}
+              </CodeBlockLine>
+            ))}
+            {/* The editable text, laid over the highlighted lines. */}
+            <div
+              ref={contentRef}
+              style={{ gridRow: `1 / span ${count}`, gridColumn: 2 } as CSSProperties}
+              className="theory-code-input relative z-10 min-w-0 text-transparent caret-foreground in-data-wrap:wrap-break-word in-data-wrap:whitespace-pre-wrap not-in-data-wrap:whitespace-pre"
+            />
+          </CodeBlockContent>
         </CodeBlock>
       );
     },
-    toExternalHTML: ({ block, contentRef }) => (
-      <pre>
-        <code
-          ref={contentRef}
-          className={`language-${block.props.language}`}
-          data-language={block.props.language}
-        />
-      </pre>
-    ),
+    toExternalHTML: ({ block, contentRef }) => {
+      const filename = (block.props as { filename?: string }).filename;
+      return (
+        <pre data-filename={filename || undefined}>
+          <code
+            ref={contentRef}
+            className={`language-${block.props.language}`}
+            data-language={block.props.language}
+          />
+        </pre>
+      );
+    },
   },
   base.extensions ?? [],
 );

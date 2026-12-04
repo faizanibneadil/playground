@@ -15,7 +15,6 @@ import "@fontsource/merriweather/400.css";
 import "@fontsource/merriweather/400-italic.css";
 import "@fontsource/merriweather/700.css";
 
-import { syntaxHighlighter } from "@blocknote/code-block";
 import { BlockNoteSchema, defaultBlockSpecs } from "@blocknote/core";
 import { en } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -90,7 +89,6 @@ export function TheoryPanel() {
   const editor = useCreateBlockNote({
     schema,
     dictionary,
-    extensions: [syntaxHighlighter],
     initialContent: blocksOf(state.theory),
   });
 

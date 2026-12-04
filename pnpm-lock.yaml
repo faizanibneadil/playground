@@ -15,9 +15,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.3.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
-      '@blocknote/code-block':
-        specifier: 0.57.0
-        version: 0.57.0(@blocknote/core@0.57.0(@types/hast@3.0.5)(highlight.js@11.12.0)(lowlight@3.3.0))
       '@blocknote/core':
         specifier: 0.57.0
         version: 0.57.0(@types/hast@3.0.5)(highlight.js@11.12.0)(lowlight@3.3.0)
@@ -415,11 +412,6 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
-
-  '@blocknote/code-block@0.57.0':
-    resolution: {integrity: sha512-Fh+rlNtknxXo0JmGGq20/Ke/gLJ2NefRX8zUO8Wpprz6iUGEdK/CK7TAHArQZPfue9/LNLEw8YhL7mI18qjb8Q==}
-    peerDependencies:
-      '@blocknote/core': ^0.57.0
 
   '@blocknote/core@0.57.0':
     resolution: {integrity: sha512-zoNZwhhP/eL8T3aSZ4+lKJ/2Xs3aJYrF21AC3BiEgvb8hKX4VDAXq7iOMWTvgIcrDh05fpWfX7ZRqbXVc+3SKg==}
@@ -1240,10 +1232,6 @@ packages:
 
   '@shikijs/engine-oniguruma@4.6.0':
     resolution: {integrity: sha512-aggd6Q7SuJOXNnsUbfG2XesxBJKBMAw/PDTUo9PyRjMaaJJ2dNrI+q0C+25ARXAK9yLHAlwxc9oRT2u68YKZ7w==}
-    engines: {node: '>=20'}
-
-  '@shikijs/langs-precompiled@4.6.0':
-    resolution: {integrity: sha512-LO4zGfclIlPH/4ec89Ys5+PAPtIAvOEadxKpFbiI87ALvOIMdzCRAaMxnQ2b2GieaElVtOVYOiGdBLaU4dvQLA==}
     engines: {node: '>=20'}
 
   '@shikijs/langs@4.6.0':
@@ -4275,16 +4263,6 @@ snapshots:
   '@biomejs/cli-win32-x64@2.5.14':
     optional: true
 
-  '@blocknote/code-block@0.57.0(@blocknote/core@0.57.0(@types/hast@3.0.5)(highlight.js@11.12.0)(lowlight@3.3.0))':
-    dependencies:
-      '@blocknote/core': 0.57.0(@types/hast@3.0.5)(highlight.js@11.12.0)(lowlight@3.3.0)
-      '@shikijs/core': 4.6.0
-      '@shikijs/engine-javascript': 4.6.0
-      '@shikijs/langs-precompiled': 4.6.0
-      '@shikijs/themes': 4.6.0
-    optionalDependencies:
-      '@shikijs/types': 4.6.0
-
   '@blocknote/core@0.57.0(@types/hast@3.0.5)(highlight.js@11.12.0)(lowlight@3.3.0)':
     dependencies:
       '@handlewithcare/prosemirror-inputrules': 0.1.4(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)
@@ -5025,11 +5003,6 @@ snapshots:
     dependencies:
       '@shikijs/types': 4.6.0
       '@shikijs/vscode-textmate': 10.1.0
-
-  '@shikijs/langs-precompiled@4.6.0':
-    dependencies:
-      '@shikijs/types': 4.6.0
-      oniguruma-to-es: 4.3.6
 
   '@shikijs/langs@4.6.0':
     dependencies:

@@ -303,17 +303,17 @@ html.theme-transition *::after {
   font-family: var(--font-jetbrains-mono);
 }
 /* Code blocks are drawn by the shadcn Code Block (TheoryCodeBlock), so
- * BlockNote's own dark surface is dropped and Shiki follows the app theme. */
+ * BlockNote's own dark surface is dropped. */
 .theory-notes .bn-block-content[data-content-type="codeBlock"] {
   background-color: transparent;
   color: inherit;
   border-radius: 0;
 }
-.theory-notes .theory-code-block .shiki {
-  color: var(--bn-suggestion-token-color, var(--shiki-light));
-}
-.dark .theory-notes .theory-code-block .shiki {
-  color: var(--bn-suggestion-token-color, var(--shiki-dark));
+/* BlockNote's shadcn sheet resets icon sizes; give the Code Block back its
+ * own (Tailwind) sizes. */
+.bn-shadcn .theory-code-block svg:not([class*="size-"]) {
+  width: revert-layer;
+  height: revert-layer;
 }
 .theory-notes .bn-container {
   flex: 1 1 auto;
