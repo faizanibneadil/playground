@@ -85,7 +85,7 @@ export const PANELS: PanelSpec[] = [
   },
   {
     id: "ai",
-    label: "AI Chat",
+    label: "Agent",
     icon: Bot,
     iconClass: "bg-primary/12 text-primary",
     defaultWidth: 320,

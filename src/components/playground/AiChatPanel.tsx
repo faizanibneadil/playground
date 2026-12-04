@@ -96,12 +96,12 @@ export function AiChatPanel() {
   }
 
   return (
-    <section className="flex h-full flex-col" aria-label="AI Chat">
+    <section className="flex h-full flex-col" aria-label="Agent">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3">
         <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
           <Bot className="size-3.5" />
         </span>
-        <span className="text-xs font-semibold text-foreground">AI Chat</span>
+        <span className="text-xs font-semibold text-foreground">Agent</span>
         {!AI_AVAILABLE && (
           <span className="ml-1 inline-flex items-center gap-1 rounded-4xl border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
             <Plug className="size-2.5" />
@@ -121,7 +121,7 @@ export function AiChatPanel() {
                 <Bot className="size-5" />
               </span>
               <h2 className="text-sm font-semibold text-foreground">
-                {AI_AVAILABLE ? "How can I help?" : "AI Chat is coming soon"}
+                {AI_AVAILABLE ? "How can I help?" : "Agent is coming soon"}
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {AI_AVAILABLE
@@ -252,7 +252,7 @@ export function AiChatPanel() {
             }}
             rows={3}
             disabled={!AI_AVAILABLE}
-            placeholder={AI_AVAILABLE ? "Ask about your code…" : "AI Chat is coming soon"}
+            placeholder={AI_AVAILABLE ? "Ask about your code…" : "Agent is coming soon"}
             aria-label="Message the AI assistant"
             className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
           />
