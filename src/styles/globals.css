@@ -315,6 +315,14 @@ html.theme-transition *::after {
   width: revert-layer;
   height: revert-layer;
 }
+/* ProseMirror sets white-space: normal on non-editable nodes, which would
+ * drop the indentation of the highlighted code lines. */
+.ProseMirror .theory-code-block [data-slot="code-block-line"] {
+  white-space: pre;
+}
+.ProseMirror .theory-code-block [data-wrap] [data-slot="code-block-line"] {
+  white-space: pre-wrap;
+}
 .theory-notes .bn-container {
   flex: 1 1 auto;
 }

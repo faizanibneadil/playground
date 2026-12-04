@@ -8,6 +8,7 @@ import {
   ChevronDown,
   DownloadIcon,
   FileCodeIcon,
+  Sparkles,
   WrapTextIcon,
 } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
@@ -24,6 +25,7 @@ import {
   CodeBlockTitle,
 } from "@/components/ui/code-block";
 import { useHighlightedCode } from "@/hooks/use-highlighted-code";
+import { canFormatCode, formatCode, loadFormatter } from "@/lib/monaco/format-code";
 import { cn } from "@/lib/utils";
 
 /**
@@ -267,6 +269,7 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
     parseContent: base.implementation.parseContent,
     render: function Render({ block, editor, contentRef }) {
       const [wrap, setWrap] = useState(false);
+      const [formatting, setFormatting] = useState(false);
       const language = block.props.language;
       const filename = (block.props as { filename?: string }).filename ?? "";
       const code = textOf(block.content);
@@ -280,6 +283,34 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
       const lang = languageOf(language);
       const ext = lang?.ext ?? "txt";
       const downloadName = filename.split("/").at(-1) || `snippet.${ext}`;
+      const canFormat = canFormatCode(language);
+
+      // The Format button stays disabled until this language's formatter has
+      // loaded (Monaco loads in the background when an editable block shows).
+      const [readyFor, setReadyFor] = useState<string | null>(null);
+      const formatterReady = readyFor === language;
+      useEffect(() => {
+        if (!editable || !canFormat) return;
+        let cancelled = false;
+        void loadFormatter(language).then((ok) => {
+          if (!cancelled && ok) setReadyFor(language);
+        });
+        return () => {
+          cancelled = true;
+        };
+      }, [editable, canFormat, language]);
+
+      async function format() {
+        setFormatting(true);
+        try {
+          const formatted = await formatCode(code, language);
+          if (formatted !== code) editor.updateBlock(block.id, { content: formatted });
+        } catch {
+          // Leave the code as it is when the formatter fails.
+        } finally {
+          setFormatting(false);
+        }
+      }
 
       return (
         <CodeBlock className="theory-code-block my-1">
@@ -315,6 +346,24 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
                   }
                 />
               )}
+              {editable && (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Format code"
+                  title={
+                    !canFormat
+                      ? "No built-in formatter for this language"
+                      : formatterReady
+                        ? "Format code"
+                        : "Loading formatter…"
+                  }
+                  disabled={!formatterReady || formatting}
+                  onClick={() => void format()}
+                >
+                  <Sparkles />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -345,6 +394,7 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
                 key={index}
                 aria-hidden
                 contentEditable={false}
+                // White space is kept by a rule in globals.css (ProseMirror resets it).
                 className="pointer-events-none select-none"
                 // Placed explicitly, so the editable text can share the cells.
                 style={{ gridRow: index + 1, gridColumn: "1 / -1" }}
