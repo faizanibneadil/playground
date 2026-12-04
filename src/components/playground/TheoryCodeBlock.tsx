@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 
+import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
@@ -35,28 +36,77 @@ import { cn } from "@/lib/utils";
  * and the selection belong to the editor while the colors come from Shiki.
  */
 
-/** Languages offered in the picker. Ids match `lib/highlighter.tsx`. */
-const LANGUAGES: { id: string; name: string; ext: string; aliases?: string[] }[] = [
-  { id: "text", name: "Plain text", ext: "txt", aliases: ["txt", "plaintext"] },
-  { id: "bash", name: "Bash", ext: "sh", aliases: ["sh", "shell", "zsh"] },
-  { id: "c", name: "C", ext: "c" },
-  { id: "cpp", name: "C++", ext: "cpp", aliases: ["c++"] },
-  { id: "css", name: "CSS", ext: "css" },
-  { id: "diff", name: "Diff", ext: "diff" },
-  { id: "go", name: "Go", ext: "go", aliases: ["golang"] },
-  { id: "html", name: "HTML", ext: "html" },
-  { id: "java", name: "Java", ext: "java" },
-  { id: "javascript", name: "JavaScript", ext: "js", aliases: ["js"] },
-  { id: "json", name: "JSON", ext: "json" },
-  { id: "jsx", name: "JSX", ext: "jsx" },
-  { id: "markdown", name: "Markdown", ext: "md", aliases: ["md"] },
-  { id: "php", name: "PHP", ext: "php" },
-  { id: "python", name: "Python", ext: "py", aliases: ["py"] },
-  { id: "rust", name: "Rust", ext: "rs", aliases: ["rs"] },
-  { id: "sql", name: "SQL", ext: "sql" },
-  { id: "tsx", name: "TSX", ext: "tsx" },
-  { id: "typescript", name: "TypeScript", ext: "ts", aliases: ["ts"] },
-  { id: "yaml", name: "YAML", ext: "yaml", aliases: ["yml"] },
+/** The playground's languages, offered in the picker. Ids match
+ * `lib/highlighter.tsx`; `icon` / `monogram` / `color` feed `LanguageIcon`. */
+const LANGUAGES: {
+  id: string;
+  name: string;
+  ext: string;
+  aliases?: string[];
+  icon: string;
+  monogram: string;
+  color: string;
+}[] = [
+  {
+    id: "html",
+    name: "HTML",
+    ext: "html",
+    icon: "Html5",
+    monogram: "<>",
+    color: "#E34F26",
+  },
+  { id: "css", name: "CSS", ext: "css", icon: "Css", monogram: "#", color: "#663399" },
+  {
+    id: "javascript",
+    name: "JavaScript",
+    ext: "js",
+    aliases: ["js"],
+    icon: "Javascript",
+    monogram: "JS",
+    color: "#F7DF1E",
+  },
+  {
+    id: "typescript",
+    name: "TypeScript",
+    ext: "ts",
+    aliases: ["ts"],
+    icon: "Typescript",
+    monogram: "TS",
+    color: "#3178C6",
+  },
+  {
+    id: "jsx",
+    name: "React (JSX)",
+    ext: "jsx",
+    icon: "React",
+    monogram: "Re",
+    color: "#61DAFB",
+  },
+  {
+    id: "tsx",
+    name: "React (TSX)",
+    ext: "tsx",
+    icon: "React",
+    monogram: "Re",
+    color: "#61DAFB",
+  },
+  {
+    id: "python",
+    name: "Python",
+    ext: "py",
+    aliases: ["py"],
+    icon: "Python",
+    monogram: "Py",
+    color: "#3776AB",
+  },
+  {
+    id: "sql",
+    name: "SQL",
+    ext: "sql",
+    icon: "Sqlite",
+    monogram: "SQL",
+    color: "#003B57",
+  },
 ];
 
 function languageOf(id: string) {
@@ -65,7 +115,7 @@ function languageOf(id: string) {
 
 // BlockNote's stock spec supplies everything but the drawing.
 const base = createCodeBlockSpec({
-  defaultLanguage: "text",
+  defaultLanguage: "javascript",
   supportedLanguages: Object.fromEntries(
     LANGUAGES.map(({ id, name, aliases }) => [id, { name, aliases }]),
   ),
@@ -185,7 +235,7 @@ function FilenameField({
           event.currentTarget.blur();
         }
       }}
-      placeholder="File name (optional)"
+      placeholder="File name"
       aria-label="File name"
       spellCheck={false}
       className="min-w-0 flex-1 truncate bg-transparent outline-none placeholder:font-normal placeholder:text-muted-foreground"
@@ -227,14 +277,24 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
       const lines = Array.from({ length: count }, (_, index) => highlighted[index] ?? "");
 
       const editable = editor.isEditable;
-      const ext = languageOf(language)?.ext ?? "txt";
+      const lang = languageOf(language);
+      const ext = lang?.ext ?? "txt";
       const downloadName = filename.split("/").at(-1) || `snippet.${ext}`;
 
       return (
         <CodeBlock className="theory-code-block my-1">
           <CodeBlockHeader contentEditable={false} className="select-none">
             <CodeBlockTitle className="flex flex-1 items-center">
-              <FileCodeIcon />
+              {lang ? (
+                <LanguageIcon
+                  icon={lang.icon}
+                  monogram={lang.monogram}
+                  color={lang.color}
+                  className="size-3.5"
+                />
+              ) : (
+                <FileCodeIcon />
+              )}
               {editable ? (
                 <FilenameField
                   value={filename}
@@ -243,7 +303,7 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
                   }
                 />
               ) : (
-                filename || languageOf(language)?.name || language
+                filename || lang?.name || language
               )}
             </CodeBlockTitle>
             <CodeBlockActions>
