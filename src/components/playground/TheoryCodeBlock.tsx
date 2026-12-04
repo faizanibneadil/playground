@@ -11,7 +11,7 @@ import {
   Sparkles,
   WrapTextIcon,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { Button } from "@/components/ui/button";
@@ -402,12 +402,17 @@ export const createTheoryCodeBlockSpec = createReactBlockSpec(
                 {line}
               </CodeBlockLine>
             ))}
-            {/* The editable text, laid over the highlighted lines. */}
-            <div
-              ref={contentRef}
-              style={{ gridRow: `1 / span ${count}`, gridColumn: 2 } as CSSProperties}
-              className="theory-code-input relative z-10 min-w-0 text-transparent caret-foreground in-data-wrap:wrap-break-word in-data-wrap:whitespace-pre-wrap not-in-data-wrap:whitespace-pre"
-            />
+            {/* The editable text, laid over the highlighted lines. It sits in
+                a line of its own (number hidden) so it lines up exactly. */}
+            <CodeBlockLine
+              style={{ gridRow: `1 / span ${count}`, gridColumn: "1 / -1" }}
+              className="z-10 [counter-increment:none] before:invisible"
+            >
+              <div
+                ref={contentRef}
+                className="theory-code-input min-w-0 text-transparent caret-foreground in-data-wrap:wrap-break-word in-data-wrap:whitespace-pre-wrap not-in-data-wrap:whitespace-pre"
+              />
+            </CodeBlockLine>
           </CodeBlockContent>
         </CodeBlock>
       );
