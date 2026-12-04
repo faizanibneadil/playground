@@ -34,7 +34,7 @@ function SoonItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
       <Icon className="size-3.5" />
       {/* Icon-only on phones; names from the sm breakpoint. */}
       <span className="hidden sm:inline">{label}</span>
-      <span className="hidden rounded-full bg-primary/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-primary uppercase sm:inline">
+      <span className="hidden rounded-4xl bg-primary/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-primary uppercase sm:inline">
         Soon
       </span>
     </span>

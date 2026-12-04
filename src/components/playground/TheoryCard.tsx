@@ -30,7 +30,7 @@ export function TheoryCard() {
         </span>
         <span className="text-xs font-semibold text-foreground">Theory</span>
         {isReadOnly && (
-          <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] text-muted-foreground">
+          <span className="rounded-4xl bg-accent px-2 py-0.5 text-[10px] text-muted-foreground">
             Read only
           </span>
         )}

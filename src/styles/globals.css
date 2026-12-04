@@ -1,108 +1,112 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @source "../../node_modules/@blocknote/shadcn";
 
 @custom-variant dark (&:is(.dark *));
 
 /* ---------------------------------------------------------------------
- * Design tokens
+ * Design tokens — shadcn/ui preset b1Q5GC (nova · neutral · blue · radius 0).
  *
- * The layout is a "canvas + floating panels" system: `--background` is the
- * app canvas, `--panel` the surface of every card (editor, preview,
- * console, theory) and of their toolbars, `--editor` the code surface.
- * Every component reads these tokens — light and dark only redefine them.
+ * The values below come from the preset as-is. The project's own tokens
+ * (`--panel`, `--editor`, the language accents, the brand gradient…) are
+ * derived from those preset tokens, so the whole app follows the theme and
+ * light / dark only redefine the preset values.
  * ------------------------------------------------------------------- */
 :root {
-  --radius: 0.625rem;
+  --radius: 0;
 
-  /* Light theme */
-  --background: oklch(0.955 0.004 270);
-  --foreground: oklch(0.21 0.012 270);
-
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.012 270);
-
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.012 270);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.546 0.245 262.881);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 
-  --primary: oklch(0.646 0.2 41);
-  --primary-foreground: oklch(0.99 0.005 60);
-
-  --secondary: oklch(0.955 0.004 270);
-  --secondary-foreground: oklch(0.25 0.012 270);
-
-  --muted: oklch(0.955 0.004 270);
-  --muted-foreground: oklch(0.52 0.014 270);
-
-  --accent: oklch(0.94 0.005 270);
-  --accent-foreground: oklch(0.21 0.012 270);
-
-  --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: oklch(0.99 0.005 25);
-
-  --border: oklch(0.905 0.006 270);
-  --input: oklch(0.885 0.006 270);
-  --ring: oklch(0.646 0.2 41 / 45%);
-
-  --editor: oklch(1 0 0);
-  --editor-gutter: oklch(1 0 0);
-  --panel: oklch(0.993 0.002 270);
-  --editor-line: oklch(0.975 0.004 270);
-
-  --html-accent: oklch(0.646 0.2 41);
-  --css-accent: oklch(0.56 0.16 250);
-  --js-accent: oklch(0.7 0.16 80);
-
+  /* Status colors: the preset has none, so they are defined here. */
   --success: oklch(0.6 0.15 150);
   --warning: oklch(0.7 0.16 70);
-
-  --panel-shadow: 0 1px 2px oklch(0.2 0.02 270 / 6%), 0 4px 16px -4px oklch(0.2 0.02 270 / 8%);
-  --brand-gradient: linear-gradient(135deg, oklch(0.72 0.19 55), oklch(0.6 0.22 30));
 }
 
 .dark {
-  --background: oklch(0.118 0.004 270);
-  --foreground: oklch(0.93 0.004 270);
-
-  --card: oklch(0.17 0.005 270);
-  --card-foreground: oklch(0.93 0.004 270);
-
-  --popover: oklch(0.19 0.006 270);
-  --popover-foreground: oklch(0.93 0.004 270);
-
-  --primary: oklch(0.72 0.18 48);
-  --primary-foreground: oklch(0.16 0.01 50);
-
-  --secondary: oklch(0.215 0.006 270);
-  --secondary-foreground: oklch(0.93 0.004 270);
-
-  --muted: oklch(0.215 0.006 270);
-  --muted-foreground: oklch(0.64 0.012 270);
-
-  --accent: oklch(0.245 0.007 270);
-  --accent-foreground: oklch(0.95 0.004 270);
-
-  --destructive: oklch(0.65 0.2 25);
-  --destructive-foreground: oklch(0.97 0.01 25);
-
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.72 0.18 48 / 55%);
-
-  --editor: oklch(0.158 0.005 270);
-  --editor-gutter: oklch(0.158 0.005 270);
-  --panel: oklch(0.168 0.005 270);
-  --editor-line: oklch(0.195 0.006 270);
-
-  --html-accent: oklch(0.72 0.18 48);
-  --css-accent: oklch(0.72 0.13 240);
-  --js-accent: oklch(0.86 0.15 95);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.424 0.199 265.638);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.623 0.214 259.815);
+  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 
   --success: oklch(0.74 0.16 150);
   --warning: oklch(0.82 0.15 80);
+}
 
-  --panel-shadow: 0 1px 0 oklch(1 0 0 / 4%) inset, 0 8px 24px -8px oklch(0 0 0 / 60%);
-  --brand-gradient: linear-gradient(135deg, oklch(0.78 0.17 60), oklch(0.64 0.21 35));
+/* Project tokens, derived from the preset (same for light and dark). */
+:root {
+  --destructive-foreground: var(--primary-foreground);
+
+  /* Canvas + panels: panels and the code surface are cards on the canvas. */
+  --panel: var(--card);
+  --editor: var(--card);
+  --editor-gutter: var(--card);
+  --editor-line: var(--muted);
+
+  /* Accents for language / status chrome. */
+  --html-accent: var(--primary);
+  --css-accent: var(--sidebar-primary);
+  --js-accent: var(--warning);
+
+  --panel-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
+  --brand-gradient: linear-gradient(135deg, var(--sidebar-primary), var(--primary));
 }
 
 @theme inline {
@@ -125,6 +129,20 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
   --color-editor: var(--editor);
   --color-editor-gutter: var(--editor-gutter);
   --color-panel: var(--panel);
@@ -135,13 +153,19 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --shadow-panel: var(--panel-shadow);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
-    Roboto, Helvetica, Arial, sans-serif;
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* UI font: IBM Plex Sans (self-hosted, see app/layout.tsx). */
+  --font-sans: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui,
+    -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: var(--font-sans);
   /* VS Code's default macOS editor font (Menlo). Elsewhere it falls back to
      DejaVu Mono (self-hosted) — the open-source font Menlo is based on. */
   --font-mono: Menlo, Monaco, "DejaVu Mono", "Courier New", monospace;
@@ -155,8 +179,13 @@
 /* Layered so Tailwind utilities (e.g. border-transparent) can override it. */
 @layer base {
   * {
-    border-color: var(--color-border);
-    outline-color: var(--color-ring);
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
@@ -180,7 +209,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: color-mix(in oklch, var(--color-muted-foreground) 30%, transparent);
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -254,11 +283,15 @@ html.theme-transition *::after {
 
 /* Theory notes (BlockNote). The editor sits on the panel surface and uses
  * the notes fonts; --theory-font-size comes from the panel's font zoom. */
-.theory-notes .bn-root {
+.theory-notes .bn-root,
+.theory-notes .bn-root.dark {
   --bn-font-family: var(--theory-text-font, var(--font-oxanium));
   --bn-colors-editor-background: transparent;
+  --bn-border-radius: var(--radius);
 }
 .theory-notes .bn-editor {
+  background-color: transparent;
+  border-radius: var(--radius);
   font-family: var(--theory-text-font, var(--font-oxanium));
   font-size: var(--theory-font-size, 16px);
   /* Room on the left for the block side menu (drag handle / "+"). */

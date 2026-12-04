@@ -120,7 +120,7 @@ function Hero() {
       <div aria-hidden className="landing-glow pointer-events-none absolute inset-0" />
       <div aria-hidden className="landing-grid pointer-events-none absolute inset-0" />
       <div className="relative mx-auto flex max-w-6xl flex-col items-center px-4 pt-14 pb-16 text-center sm:px-6 sm:pt-24 sm:pb-24">
-        <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-panel/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur">
+        <p className="mb-6 inline-flex items-center gap-2 rounded-4xl border border-border bg-panel/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs backdrop-blur">
           <ShieldCheck className="size-3.5 text-success" />
           Runs 100% in your browser — no sign-up
         </p>
@@ -162,7 +162,7 @@ function Hero() {
             <li key={l.slug}>
               <Link
                 href={`/${l.slug}/`}
-                className="flex items-center gap-2 rounded-full border border-border bg-panel/80 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs backdrop-blur transition-colors hover:bg-accent"
+                className="flex items-center gap-2 rounded-4xl border border-border bg-panel/80 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs backdrop-blur transition-colors hover:bg-accent"
               >
                 <LanguageIcon icon={l.icon} monogram={l.monogram} color={l.color} />
                 {l.name}
@@ -390,7 +390,7 @@ function HowItWorks() {
             key={s.title}
             className="relative rounded-2xl border border-border bg-panel p-6 shadow-panel"
           >
-            <span className="flex size-9 items-center justify-center rounded-full font-mono text-sm font-bold text-white [background-image:var(--brand-gradient)]">
+            <span className="flex size-9 items-center justify-center rounded-lg font-mono text-sm font-bold text-primary-foreground [background-image:var(--brand-gradient)]">
               {i + 1}
             </span>
             <h3 className="mt-4 text-lg font-semibold text-foreground">{s.title}</h3>

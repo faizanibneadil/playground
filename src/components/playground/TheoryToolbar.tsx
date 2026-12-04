@@ -35,7 +35,7 @@ export function saveTheoryWidth(width: TheoryWidth) {
 }
 
 const BUTTON_CLASS = cn(
-  "flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors",
+  "flex size-8 items-center justify-center rounded-4xl text-muted-foreground transition-colors",
   "hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1",
   "data-[popup-open]:bg-accent data-[popup-open]:text-foreground",
 );
@@ -161,7 +161,7 @@ export function TheoryToolbar({
     <div
       role="toolbar"
       aria-label="Theory page"
-      className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-border bg-popover p-1 shadow-lg"
+      className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-4xl border border-border bg-popover p-1 shadow-lg"
     >
       <ToolbarButton
         label="Default width"

@@ -6,7 +6,7 @@ export function BrandMark({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold text-white shadow-sm",
+        "flex size-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold text-primary-foreground shadow-sm",
         className,
       )}
       style={{ backgroundImage: "var(--brand-gradient)" }}

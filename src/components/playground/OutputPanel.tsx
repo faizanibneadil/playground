@@ -1040,7 +1040,7 @@ export function OutputPanel() {
               state.logs.length > 0 && (
                 <span
                   className={cn(
-                    "rounded-full px-1.5 font-mono text-[10px] tabular-nums",
+                    "rounded-4xl px-1.5 font-mono text-[10px] tabular-nums",
                     errorCount > 0
                       ? "bg-destructive/15 text-destructive"
                       : "bg-accent text-muted-foreground",
@@ -1093,7 +1093,7 @@ export function OutputPanel() {
                 onClick={() => void stop()}
                 className={cn(
                   TOOL,
-                  "bg-destructive px-3 text-white shadow-sm hover:bg-destructive/90",
+                  "bg-destructive px-3 text-destructive-foreground shadow-sm hover:bg-destructive/90",
                 )}
               >
                 <Square className="size-3 fill-current" />

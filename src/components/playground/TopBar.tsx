@@ -132,7 +132,7 @@ function NoticeToast() {
       )}
     >
       {state.notice && (
-        <div className="flex items-center gap-2 rounded-full border border-border bg-popover px-3.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg">
+        <div className="flex items-center gap-2 rounded-4xl border border-border bg-popover px-3.5 py-1.5 text-xs font-medium text-popover-foreground shadow-lg">
           <CheckCircle2 className="size-3.5 text-success" />
           {state.notice}
         </div>

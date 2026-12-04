@@ -103,7 +103,7 @@ export function AiChatPanel() {
         </span>
         <span className="text-xs font-semibold text-foreground">AI Chat</span>
         {!AI_AVAILABLE && (
-          <span className="ml-1 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+          <span className="ml-1 inline-flex items-center gap-1 rounded-4xl border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
             <Plug className="size-2.5" />
             Coming soon
           </span>
