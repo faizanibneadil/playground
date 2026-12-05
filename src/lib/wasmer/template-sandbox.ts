@@ -14,6 +14,8 @@ const SDK_URL = "/runtimes/wasmer/dist/index.js";
 /** Pinned so every visit resolves the same package. */
 const EDGEJS_PACKAGE = "wasmer/edgejs@=0.2.5";
 const DEV_SERVER_PORT = 5173;
+/** Where `files` land in the sandbox, and the start script's working directory. */
+const WORKSPACE = "/workspace";
 /** Installing a framework's dependencies can take a while on a slow network. */
 const START_TIMEOUT_MS = 10 * 60_000;
 
@@ -81,7 +83,7 @@ export class TemplateSandbox {
   async start(events: SandboxEvents): Promise<BrowserServer> {
     events.onPhase("installing");
     const process = await this.#sandbox
-      .command("node", [".playground/start.cjs"], { cwd: "/workspace" })
+      .command("node", [".playground/start.cjs"], { cwd: WORKSPACE })
       .spawn({ stdin: "closed", stdout: "pipe", stderr: "pipe" });
     this.#process = process;
 
@@ -100,10 +102,12 @@ export class TemplateSandbox {
     void pump(process.stderr?.lines(), "stderr");
 
     const exited = process.wait().then((result) => {
-      throw new Error(
-        `The dev server stopped (exit code ${result.exitCode}). See the terminal.`,
-      );
+      const message = `The dev server stopped (exit code ${result.exitCode}). See the terminal.`;
+      // After the preview is up, report the exit as a phase change instead.
+      if (this.#server && !this.#disposed) events.onPhase("error", message);
+      throw new Error(message);
     });
+    exited.catch(() => {});
     const server = await Promise.race([
       this.#sandbox.ports.expose(DEV_SERVER_PORT, { timeoutMs: START_TIMEOUT_MS }),
       exited,
@@ -120,9 +124,14 @@ export class TemplateSandbox {
   /** Writes a file into /workspace; Vite's polling watcher picks it up. */
   async writeFile(path: string, content: string): Promise<void> {
     if (this.#disposed) return;
-    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-    if (dir) await this.#sandbox.fs.mkdir(dir, { recursive: true });
-    await this.#sandbox.fs.writeText(path, content);
+    const file = `${WORKSPACE}/${path}`;
+    const dir = file.slice(0, file.lastIndexOf("/"));
+    if (dir !== WORKSPACE) await this.#sandbox.fs.mkdir(dir, { recursive: true });
+    await this.#sandbox.fs.writeText(file, content);
+    // A write from the host keeps the file's mtime, and Vite's polling
+    // watcher (chokidar) only reports a change when the mtime moves: touch
+    // the file from inside the sandbox.
+    await this.#sandbox.command("touch", ["-m", file]).run({ check: false });
   }
 
   async dispose(): Promise<void> {

@@ -5,8 +5,8 @@
 // (/wasmer-registry/*, /wasmer-cdn/*) — those paths run the Worker first.
 //
 // Deploy: pnpm deploy:code   (builds with the right site URL, then wrangler deploy)
-// Preview: non-production branches are uploaded as versions with a preview
-// URL (https://<branch>-code.<subdomain>.workers.dev) by Workers Builds.
+// Preview: Workers Builds runs `npx wrangler preview` for non-production
+// branches, which creates a Worker Preview per branch (needs `previews`).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "code",
@@ -23,5 +23,8 @@
   // Production lives on the custom domain only; preview URLs stay on so
   // branch builds get one.
   "workers_dev": false,
-  "preview_urls": true
+  "preview_urls": true,
+  // Worker Previews for branch builds; the defaults (top-level assets and
+  // compatibility settings) are all we need.
+  "previews": {}
 }

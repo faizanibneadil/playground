@@ -73,7 +73,8 @@ function run(command, args) {
 }
 
 // ---------------------------------------------------------------------------
-// COMPAT PATCHES — Edge.js differs from Node.js in three ways that matter:
+// COMPAT PATCHES — Edge.js differs from Node.js in three ways that matter
+// (and Solid's Vite plugin needs Vite 8, see patchSolidVitePlugin):
 //   a. `new Function` bodies run in the host realm: no `process`/`require`,
 //      a different `globalThis`, and `import()` resolves like a browser.
 //   b. fs.open() rejects the numeric O_RDONLY flag (0).
@@ -156,8 +157,52 @@ export default compiler;
   fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
 }
 
+/**
+ * @solidjs/vite-plugin 3 needs Vite 8 (withFilter, Oxc, a native compiler).
+ * Replace its entry with a minimal plugin: Vite's esbuild strips TypeScript
+ * and keeps JSX, then Solid's Babel compiler (@solidjs/babel-plugin, added
+ * to the template by scripts/prepare-templates.mjs) compiles the JSX.
+ */
+function patchSolidVitePlugin() {
+  const entry = modulePath("@solidjs", "vite-plugin", "dist", "esm", "index.mjs");
+  if (!fs.existsSync(modulePath("@solidjs", "babel-plugin"))) return;
+  patchFile(
+    entry,
+    () => `${MARK}
+import { createRequire } from "node:module";
+const require = createRequire(${JSON.stringify(path.join(WORKSPACE, "package.json"))});
+const babel = require("@babel/core");
+const solidBabel = require("@solidjs/babel-plugin");
+export default function solid(options = {}) {
+  return {
+    name: "playground:solid",
+    config: () => ({
+      esbuild: { jsx: "preserve" },
+      resolve: { conditions: ["solid", "browser", "development"], dedupe: ["solid-js", "@solidjs/web"] },
+      optimizeDeps: { include: ["solid-js", "@solidjs/web"] },
+    }),
+    async transform(code, id) {
+      const file = id.split("?")[0];
+      if (!/\\.[jt]sx$/.test(file) || file.includes("/node_modules/")) return null;
+      const result = await babel.transformAsync(code, {
+        filename: file,
+        sourceMaps: true,
+        babelrc: false,
+        configFile: false,
+        parserOpts: { plugins: ["jsx", "typescript"] },
+        plugins: [[solidBabel, { moduleName: "@solidjs/web", generate: "dom", ...options.solid }]],
+      });
+      return result && { code: result.code, map: result.map };
+    },
+  };
+}
+`,
+  );
+}
+
 function applyCompatPatches() {
   patchEsbuildWasm();
+  patchSolidVitePlugin();
   patchPreactPreset();
   patchSvelteCompiler();
 }

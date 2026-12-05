@@ -27,13 +27,9 @@ const nextConfig: NextConfig = {
     async headers() {
       return [
         { source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION },
-        {
-          source: "/runtimes/wasmer/:path*",
-          headers: [
-            CROSS_ORIGIN_ISOLATION[1],
-            { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
-          ],
-        },
+        // Wasmer's worker scripts must carry COEP too, or the isolated page
+        // can't start them (ERR_BLOCKED_BY_RESPONSE).
+        { source: "/runtimes/wasmer/:path*", headers: CROSS_ORIGIN_ISOLATION },
       ];
     },
     // The Wasmer registry proxy that worker/index.js serves in production.

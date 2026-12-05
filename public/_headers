@@ -7,8 +7,9 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-# The Wasmer SDK's own files (its workers are spawned from here) must carry
-# the same isolation headers, or the browser refuses to start the workers.
+# Wasmer's workers (browser-worker.js etc.) are started by those pages; a
+# cross-origin isolated page only runs worker scripts that carry COEP as well.
 /runtimes/wasmer/*
+  Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin

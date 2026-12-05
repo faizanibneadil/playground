@@ -9,7 +9,8 @@
 //     non-native build needs node:wasi, which Edge.js doesn't provide.
 //   - esbuild → esbuild-wasm and rollup → @rollup/wasm-node via pnpm
 //     overrides (Edge.js ships pnpm as `npm`).
-//   - plugins pinned to their last Vite 7-compatible majors.
+//   - plugins pinned to their last Vite 7-compatible majors; Solid's plugin
+//     (Vite 8 only) is swapped for a Babel-based one by start.cjs.
 //   - native, dev-only tools (oxlint, TypeScript 7, vue-tsc, svelte-check)
 //     are dropped: they only matter for `build`/lint, not the dev server.
 // Every template also gets .playground/start.cjs (from scripts/sandbox/),
@@ -45,6 +46,15 @@ const PLUGIN_VERSIONS = {
   "@vitejs/plugin-react": "^5.2.0",
   "@sveltejs/vite-plugin-svelte": "^6.2.4",
 };
+/**
+ * @solidjs/vite-plugin 3 is built on Vite 8 (Rolldown/Oxc APIs, a native
+ * compiler). start.cjs swaps it for a small Babel-based plugin, which needs
+ * Solid's Babel compiler (pinned to the solid-js release, as it asks).
+ */
+const SOLID_BABEL_DEPENDENCIES = {
+  "@babel/core": "^7.29.17",
+  "@solidjs/babel-plugin": "2.0.3",
+};
 const DROPPED_DEV_DEPENDENCIES = ["oxlint", "vue-tsc", "svelte-check"];
 const BINARY = /\.(png|jpe?g|gif|webp|ico|avif|woff2?)$/i;
 
@@ -75,6 +85,7 @@ function adaptPackageJson(source) {
   for (const [name, version] of Object.entries(PLUGIN_VERSIONS)) {
     if (dev[name]) dev[name] = version;
   }
+  if (dev["@solidjs/vite-plugin"]) Object.assign(dev, SOLID_BABEL_DEPENDENCIES);
   for (const name of DROPPED_DEV_DEPENDENCIES) delete dev[name];
   // TypeScript 7 is the native (Go) compiler; 6.x is plain JavaScript.
   if (dev.typescript?.startsWith("~7")) delete dev.typescript;
