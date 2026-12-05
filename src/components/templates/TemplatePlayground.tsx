@@ -1,8 +1,17 @@
 "use client";
 
-import { ArrowLeft, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Globe,
+  Loader2,
+  RotateCcw,
+  RotateCw,
+  SquareTerminal,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { CodeEditor } from "@/components/playground/CodeEditor";
 import { ThemeToggle } from "@/components/playground/ThemeToggle";
@@ -13,14 +22,20 @@ import { loadTemplateFiles, type TemplateFiles } from "@/lib/template-files";
 import { getTemplate } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { TemplateFileTree } from "./TemplateFileTree";
+import {
+  type LogLine,
+  type SandboxStatus,
+  useTemplateSandbox,
+} from "./use-template-sandbox";
+
+selfHostMonaco();
 
 const PANEL =
   "flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-panel";
-selfHostMonaco();
-
-const NO_PATHS: ReadonlySet<string> = new Set();
 const PANEL_HEADER =
   "flex h-9 shrink-0 items-center gap-2 border-b border-border px-3 text-xs font-medium text-muted-foreground";
+const ICON_BUTTON =
+  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 /**
  * Wasmer runs its workers on SharedArrayBuffer, which needs a cross-origin
@@ -46,6 +61,37 @@ function useCrossOriginIsolation() {
   return isolated;
 }
 
+const PHASE_LABEL: Record<SandboxStatus["phase"], string> = {
+  idle: "Waiting",
+  downloading: "Downloading runtime",
+  installing: "Installing dependencies",
+  starting: "Starting Vite",
+  ready: "Running",
+  error: "Stopped",
+};
+
+function StatusPill({ status }: { status: SandboxStatus }) {
+  const busy = status.phase !== "ready" && status.phase !== "error";
+  return (
+    <span
+      role="status"
+      className={cn(
+        "inline-flex h-6 items-center gap-1.5 rounded-4xl border px-2 text-[11px] font-medium",
+        status.phase === "ready" && "border-success/30 bg-success/10 text-success",
+        status.phase === "error" &&
+          "border-destructive/30 bg-destructive/10 text-destructive",
+        busy && "border-border bg-background text-muted-foreground",
+      )}
+    >
+      {busy && <Loader2 className="size-3 animate-spin" />}
+      {status.phase === "ready" && <CheckCircle2 className="size-3" />}
+      {status.phase === "error" && <AlertTriangle className="size-3" />}
+      {PHASE_LABEL[status.phase]}
+      {status.phase === "downloading" && status.detail ? ` ${status.detail}` : ""}
+    </span>
+  );
+}
+
 export function TemplatePlayground({ slug }: { slug: string }) {
   const template = getTemplate(slug);
   const isolated = useCrossOriginIsolation();
@@ -53,6 +99,7 @@ export function TemplatePlayground({ slug }: { slug: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
   const [activePath, setActivePath] = useState(template?.openFirst ?? "");
+  const [tab, setTab] = useState<"preview" | "terminal">("terminal");
 
   useEffect(() => {
     const abort = new AbortController();
@@ -67,6 +114,19 @@ export function TemplatePlayground({ slug }: { slug: string }) {
       });
     return () => abort.abort();
   }, [slug]);
+
+  const sandbox = useTemplateSandbox({
+    files: loaded,
+    editable: files,
+    enabled: isolated === true,
+  });
+
+  // Show the app as soon as it's up; the terminal while it isn't.
+  const phase = sandbox.status.phase;
+  useEffect(() => {
+    if (phase === "ready") setTab("preview");
+    else if (phase === "error" || phase === "downloading") setTab("terminal");
+  }, [phase]);
 
   if (!template) return null;
 
@@ -103,26 +163,40 @@ export function TemplatePlayground({ slug }: { slug: string }) {
             {template.language}
           </span>
         </h1>
+        <span className="flex-1" />
+        <StatusPill status={sandbox.status} />
+        <button
+          type="button"
+          title="Restart the sandbox (reinstalls and restarts Vite; keeps your edits)"
+          aria-label="Restart sandbox"
+          onClick={sandbox.restart}
+          disabled={!isolated || !loaded}
+          className={cn(ICON_BUTTON, "w-auto gap-1.5 px-2 text-xs font-medium")}
+        >
+          <RotateCcw className="size-3.5" />
+          Restart
+        </button>
       </div>
 
       <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-2 px-2 pb-2 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1">
         <section aria-label="Files" className={cn(PANEL, "hidden lg:flex")}>
           <div className={PANEL_HEADER}>Files</div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {files.length > 0 && (
-              <TemplateFileTree
-                files={files}
-                activePath={activePath}
-                dirty={NO_PATHS}
-                onOpen={setActivePath}
-              />
-            )}
+            <TemplateFileTree
+              files={files}
+              activePath={activePath}
+              dirty={sandbox.dirty}
+              onOpen={setActivePath}
+            />
           </div>
         </section>
 
         <section aria-label="Editor" className={PANEL}>
           <div className={PANEL_HEADER}>
             <span className="truncate font-mono">{activePath}</span>
+            {sandbox.dirty.has(activePath) && (
+              <span className="text-[11px] text-muted-foreground">· saving…</span>
+            )}
           </div>
           <div className="min-h-0 flex-1 bg-editor">
             {loadError ? (
@@ -142,16 +216,61 @@ export function TemplatePlayground({ slug }: { slug: string }) {
           </div>
         </section>
 
-        <section aria-label="Preview" className={PANEL}>
-          <div className={PANEL_HEADER}>Preview</div>
-          <div className="min-h-0 flex-1">
-            <Centered>
-              {isolated === null
-                ? "Checking the browser…"
-                : isolated
-                  ? "Cross-origin isolated — ready for Wasmer."
-                  : "This page isn't cross-origin isolated, so Wasmer can't start."}
-            </Centered>
+        <section aria-label="Preview and terminal" className={PANEL}>
+          <div className={cn(PANEL_HEADER, "gap-1 px-1.5")} role="tablist">
+            <TabButton
+              active={tab === "preview"}
+              onClick={() => setTab("preview")}
+              icon={<Globe className="size-3.5" />}
+            >
+              Preview
+            </TabButton>
+            <TabButton
+              active={tab === "terminal"}
+              onClick={() => setTab("terminal")}
+              icon={<SquareTerminal className="size-3.5" />}
+            >
+              Terminal
+            </TabButton>
+            <span className="flex-1" />
+            <button
+              type="button"
+              title="Reload the preview"
+              aria-label="Reload the preview"
+              onClick={sandbox.reloadPreview}
+              disabled={phase !== "ready"}
+              className={ICON_BUTTON}
+            >
+              <RotateCw className="size-3.5" />
+            </button>
+          </div>
+          <div className="relative min-h-0 flex-1">
+            {/* The iframe stays mounted while the terminal is shown. */}
+            <div
+              ref={sandbox.previewRef}
+              className={cn(
+                "absolute inset-0 bg-white",
+                tab !== "preview" && "invisible",
+              )}
+            />
+            {tab === "preview" && phase !== "ready" && (
+              <div className="absolute inset-0 bg-panel">
+                <Centered>
+                  {isolated === false ? (
+                    "This page isn't cross-origin isolated, so Wasmer can't run here."
+                  ) : phase === "error" ? (
+                    "The dev server isn't running — see the terminal, or Restart."
+                  ) : (
+                    <>
+                      <Loader2 className="size-4 animate-spin" /> {PHASE_LABEL[phase]}…
+                    </>
+                  )}
+                </Centered>
+              </div>
+            )}
+            {tab === "terminal" && (
+              <Terminal logs={sandbox.logs} notIsolated={isolated === false} />
+            )}
           </div>
         </section>
       </main>
@@ -159,7 +278,68 @@ export function TemplatePlayground({ slug }: { slug: string }) {
   );
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
+function TabButton({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? "bg-accent text-foreground"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function Terminal({ logs, notIsolated }: { logs: LogLine[]; notIsolated: boolean }) {
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const count = logs.length;
+  useEffect(() => {
+    if (count > 0) endRef.current?.scrollIntoView({ block: "end" });
+  }, [count]);
+  return (
+    <div className="absolute inset-0 overflow-auto bg-editor px-3 py-2 font-mono text-[12px] leading-relaxed">
+      {notIsolated && (
+        <p className="text-destructive">
+          This page isn't cross-origin isolated (missing COOP/COEP headers), so Wasmer's
+          SharedArrayBuffer isn't available.
+        </p>
+      )}
+      {logs.map((line) => (
+        <div
+          key={line.id}
+          className={cn(
+            "break-words whitespace-pre-wrap",
+            line.stream === "stderr" && "text-warning",
+            line.stream === "system" && "text-primary",
+          )}
+        >
+          {line.text || " "}
+        </div>
+      ))}
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+function Centered({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full items-center justify-center gap-2 p-4 text-center text-xs text-muted-foreground">
       {children}
