@@ -6,3 +6,9 @@
 /templates/*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+
+# Wasmer's workers (browser-worker.js etc.) are started by those pages; a
+# cross-origin isolated page only runs worker scripts that carry COEP as well.
+/runtimes/wasmer/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

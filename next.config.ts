@@ -25,7 +25,12 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   ...(process.env.NODE_ENV === "development" && {
     async headers() {
-      return [{ source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION }];
+      return [
+        { source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION },
+        // Wasmer's worker scripts must carry COEP too, or the isolated page
+        // can't start them (ERR_BLOCKED_BY_RESPONSE).
+        { source: "/runtimes/wasmer/:path*", headers: CROSS_ORIGIN_ISOLATION },
+      ];
     },
   }),
 };
