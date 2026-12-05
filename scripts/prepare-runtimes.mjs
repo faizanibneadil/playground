@@ -3,8 +3,18 @@
 //   - Pyodide (Python → WASM)
 //   - sql.js (SQLite → WASM)
 //   - a single ESM bundle of react + react-dom/client + react/jsx-runtime
+//   - the Wasmer JavaScript SDK (@wasmer/sdk, browser build) for /templates
+//   - Monaco's AMD build for /templates (cross-origin isolated pages can't
+//     count on a CDN sending Cross-Origin-Resource-Policy headers)
 // Runs automatically before `dev` and `build` (see package.json).
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,6 +88,54 @@ await build({
 });
 rmSync(entry);
 writeFileSync(path.join(out, "react", "react-exports.json"), JSON.stringify(names));
+
+// --- Wasmer SDK --------------------------------------------------------------
+// Served as-is (dist/ + pkg/ keep their relative imports and the worker URL
+// the SDK derives from import.meta.url) and loaded with a native import() by
+// src/lib/wasmer. Its one bare import, the WISP client (only used for
+// optional outbound networking), is bundled next to it and re-pointed.
+// (package.json isn't exported; the browser entry is <root>/dist/index.js.)
+const wasmerDir = path.resolve(
+  path.dirname(require.resolve("@wasmer/sdk/browser")),
+  "..",
+);
+const wasmerOut = path.join(out, "wasmer");
+const skip = (src) => /\.(d\.ts|map)$/.test(src);
+cpSync(path.join(wasmerDir, "dist"), path.join(wasmerOut, "dist"), {
+  recursive: true,
+  filter: (src) => !skip(src),
+});
+cpSync(path.join(wasmerDir, "pkg"), path.join(wasmerOut, "pkg"), {
+  recursive: true,
+  filter: (src) => !skip(src),
+});
+await build({
+  // Resolved from the SDK's own dist/ so esbuild picks the package's ESM build.
+  stdin: {
+    contents: `export * from "@mercuryworkshop/wisp-js/client";`,
+    resolveDir: path.join(wasmerDir, "dist"),
+  },
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  minify: true,
+  outfile: path.join(wasmerOut, "wisp-client.js"),
+  logLevel: "warning",
+});
+const wispNetwork = path.join(wasmerOut, "dist", "wisp-network.js");
+const wispSource = readFileSync(wispNetwork, "utf8");
+const BARE_WISP = `"@mercuryworkshop/wisp-js/client"`;
+if (!wispSource.includes(BARE_WISP)) {
+  throw new Error("@wasmer/sdk: WISP client import not found — update prepare-runtimes");
+}
+writeFileSync(wispNetwork, wispSource.replace(BARE_WISP, `"../wisp-client.js"`));
+
+// --- Monaco (AMD build) -------------------------------------------------------
+const monacoDir = path.join(root, "node_modules", "monaco-editor");
+cpSync(path.join(monacoDir, "min", "vs"), path.join(out, "monaco", "vs"), {
+  recursive: true,
+  filter: (src) => !skip(src),
+});
 
 if (!existsSync(path.join(out, "react", "react-all.js"))) {
   throw new Error("React vendor bundle was not produced");

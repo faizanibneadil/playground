@@ -25,13 +25,19 @@ interface CodeEditorProps {
   activePath: string;
   onChange: (path: string, value: string) => void;
   readOnly?: boolean;
+  /** Report TypeScript type errors. Off for projects whose dependencies'
+   * types the editor can't see (e.g. the /templates Vite starters). */
+  typeCheck?: boolean;
   className?: string;
 }
 
 const uriFor = (path: string) => `file:///${path}`;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
-  function CodeEditor({ files, activePath, onChange, readOnly = false, className }, ref) {
+  function CodeEditor(
+    { files, activePath, onChange, readOnly = false, typeCheck = true, className },
+    ref,
+  ) {
     const { theme } = useTheme();
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<Monaco | null>(null);
@@ -198,6 +204,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           // Bare npm imports (react, lodash, …) have no type definitions here;
           // don't flag "cannot find module" for them.
           ts.typescriptDefaults.setDiagnosticsOptions({
+            noSemanticValidation: !typeCheck,
             diagnosticCodesToIgnore: [2307, 2792, 7016],
           });
           for (const file of files) {

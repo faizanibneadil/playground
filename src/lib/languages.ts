@@ -310,6 +310,7 @@ export function monacoLanguageForPath(path: string): string {
     css: "css",
     js: "javascript",
     mjs: "javascript",
+    cjs: "javascript",
     jsx: "javascript",
     ts: "typescript",
     tsx: "typescript",
@@ -320,6 +321,9 @@ export function monacoLanguageForPath(path: string): string {
     xml: "xml",
     yml: "yaml",
     yaml: "yaml",
+    // Single-file components: markup with <script>/<style> blocks.
+    vue: "html",
+    svelte: "html",
   };
   return map[ext] ?? "plaintext";
 }

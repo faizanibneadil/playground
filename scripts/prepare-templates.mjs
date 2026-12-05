@@ -12,8 +12,8 @@
 //   - plugins pinned to their last Vite 7-compatible majors.
 //   - native, dev-only tools (oxlint, TypeScript 7, vue-tsc, svelte-check)
 //     are dropped: they only matter for `build`/lint, not the dev server.
-// The sandbox's start script lives in .playground/start.cjs (written from
-// src/lib/wasmer/start-script.ts at run time, not here).
+// Every template also gets .playground/start.cjs (from scripts/sandbox/),
+// which installs the dependencies and starts Vite inside the sandbox.
 import {
   mkdirSync,
   readdirSync,
@@ -30,6 +30,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(path.join(root, "package.json"));
 const createViteDir = path.dirname(require.resolve("create-vite/package.json"));
 const out = path.join(root, "public", "runtimes", "templates");
+const startScript = readFileSync(
+  path.join(root, "scripts", "sandbox", "start.cjs"),
+  "utf8",
+);
 
 const VITE_VERSION = "7.3.8";
 const OVERRIDES = {
@@ -93,6 +97,7 @@ for (const dir of templates) {
   const files = readTree(path.join(createViteDir, dir));
   delete files[".oxlintrc.json"];
   files["package.json"] = adaptPackageJson(files["package.json"]);
+  files[".playground/start.cjs"] = startScript;
   writeFileSync(path.join(out, `${slug}.json`), JSON.stringify({ slug, files }));
 }
 console.log(`✓ ${templates.length} Vite templates prepared in public/runtimes/templates`);

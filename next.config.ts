@@ -1,5 +1,17 @@
 import type { NextConfig } from "next";
 
+/**
+ * The template playgrounds (/templates/<slug>/) run Wasmer, whose workers
+ * share memory through SharedArrayBuffer — only available on a
+ * cross-origin-isolated page. In production the static host sets these
+ * headers from public/_headers; `headers()` covers `next dev` (a static
+ * export ignores it).
+ */
+const CROSS_ORIGIN_ISOLATION = [
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+];
+
 const nextConfig: NextConfig = {
   output: "export",
   images: {
@@ -11,6 +23,11 @@ const nextConfig: NextConfig = {
   // avoid manual useMemo/useCallback/React.memo in this codebase and let
   // the compiler do that optimization work instead.
   reactCompiler: true,
+  ...(process.env.NODE_ENV === "development" && {
+    async headers() {
+      return [{ source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION }];
+    },
+  }),
 };
 
 export default nextConfig;

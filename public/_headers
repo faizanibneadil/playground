@@ -1,0 +1,8 @@
+# Cloudflare Workers Static Assets response headers (copied to out/ by the
+# static export). See next.config.ts for the same headers under `next dev`.
+
+# The template playgrounds run Wasmer, which needs SharedArrayBuffer: the
+# page must be cross-origin isolated.
+/templates/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
