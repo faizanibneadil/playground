@@ -1,17 +1,29 @@
 const API_BASE = process.env.NEXT_PUBLIC_URL_SERVICE_URL ?? "https://url.devslix.com/api";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://playground.devslix.com";
 
+import { SITE_URL } from "@/lib/site";
+
+/**
+ * Saved playground payload.
+ *
+ * v1 (HTML/CSS/JS only) stored just projectName/html/css/js/theory.
+ * v2 adds `language`, the full multi-file tree (`files`) and empty
+ * `folders`. html/css/js are still written (from index.html, style.css,
+ * script.js when present) so anything reading v1 records keeps working.
+ */
 export interface PlaygroundStateData {
   projectName: string;
   html: string;
   css: string;
   js: string;
   theory: string;
+  language?: string;
+  files?: { path: string; content: string }[];
+  folders?: string[];
 }
 
 export interface PlaygroundUrlState {
   type: "playground";
-  version: 1;
+  version: 1 | 2;
   data: PlaygroundStateData;
 }
 
@@ -26,18 +38,26 @@ export interface UrlRecord {
 export class PlaygroundApiError extends Error {}
 
 function buildUrlState(data: PlaygroundStateData): PlaygroundUrlState {
-  return { type: "playground", version: 1, data };
+  return { type: "playground", version: 2, data };
+}
+
+/** Site URL of a language's page, e.g. https://playground.devslix.com/python/
+ * ("/" itself is the landing page, so HTML lives at /html/ too). */
+function languageUrl(language: string | undefined): URL {
+  const url = new URL(SITE_URL);
+  url.pathname = `${url.pathname.replace(/\/$/, "")}/${language || "html"}/`;
+  return url;
 }
 
 /** The value Save writes into longURL, and what Share's visibility is
  * checked against. Kept as one helper so the write side and the read
  * side can't drift apart. */
-function shareableLongURL(shortURL: string): string {
-    const url = new URL(SITE_URL);
-    url.searchParams.set("shortURL", shortURL);
-    url.searchParams.set("a", "r");
-    return url.toString();
-  }
+function shareableLongURL(shortURL: string, language?: string): string {
+  const url = languageUrl(language);
+  url.searchParams.set("shortURL", shortURL);
+  url.searchParams.set("a", "r");
+  return url.toString();
+}
 
 /** True once longURL has actually been patched to embed this record's
  * own shortURL — false right after creation (longURL is still the bare
@@ -89,7 +109,10 @@ async function request(path: string, init?: RequestInit): Promise<UrlRecord> {
 export async function createPlaygroundUrl(data: PlaygroundStateData): Promise<UrlRecord> {
   return request("/urls", {
     method: "POST",
-    body: JSON.stringify({ longURL: SITE_URL, urlState: buildUrlState(data) }),
+    body: JSON.stringify({
+      longURL: languageUrl(data.language).toString(),
+      urlState: buildUrlState(data),
+    }),
   });
 }
 
@@ -102,7 +125,10 @@ export async function updatePlaygroundUrl(
 ): Promise<UrlRecord> {
   return request(`/urls/${id}`, {
     method: "PATCH",
-    body: JSON.stringify({ longURL: shareableLongURL(shortURL), urlState: buildUrlState(data) }),
+    body: JSON.stringify({
+      longURL: shareableLongURL(shortURL, data.language),
+      urlState: buildUrlState(data),
+    }),
   });
 }
 
@@ -114,7 +140,9 @@ export async function getPlaygroundUrlById(id: string): Promise<UrlRecord> {
  * shortURL, not the internal id — looks the record up by its unique
  * shortURL field. Payload's list endpoint has a different response
  * shape ({ docs: [...] }), so this doesn't go through request(). */
-export async function findPlaygroundUrlByShortURL(shortURL: string): Promise<UrlRecord | null> {
+export async function findPlaygroundUrlByShortURL(
+  shortURL: string,
+): Promise<UrlRecord | null> {
   const query = `where[shortURL][equals]=${encodeURIComponent(shortURL)}&limit=1`;
   const res = await fetch(`${API_BASE}/urls?${query}`);
   const body = await parseJson(res);

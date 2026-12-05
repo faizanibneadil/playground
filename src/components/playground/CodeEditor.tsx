@@ -4,62 +4,75 @@ import Editor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { useTheme } from "@/context/theme-context";
-import { type EditorLanguage, formatCode } from "@/lib/format-code";
+import { fontZoomStep, useFontZoom } from "@/hooks/use-font-zoom";
+import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
+import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE, lineHeightFor } from "@/lib/monaco/font";
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
 
 export interface CodeEditorHandle {
+  /** Runs Monaco's built-in "Format Document" (same as Shift+Alt+F). */
   format: () => Promise<void>;
-  refresh: () => void;
   focus: () => void;
 }
 
 interface CodeEditorProps {
-  language: EditorLanguage;
-  value: string;
-  onChange: (value: string) => void;
-  lineWrap?: boolean;
+  /** Every project file — each gets its own Monaco model (own undo stack),
+   * which also lets the TypeScript service resolve imports between files. */
+  files: ProjectFile[];
+  activePath: string;
+  onChange: (path: string, value: string) => void;
+  readOnly?: boolean;
   className?: string;
 }
 
+const uriFor = (path: string) => `file:///${path}`;
+
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
-  function CodeEditor({ language, value, onChange, lineWrap = true, className }, ref) {
+  function CodeEditor({ files, activePath, onChange, readOnly = false, className }, ref) {
     const { theme } = useTheme();
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<Monaco | null>(null);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
+    const activeRef = useRef(activePath);
+    activeRef.current = activePath;
+    const filesRef = useRef(files);
+    filesRef.current = files;
+    /** Recent values the editor itself reported per file, to tell a change
+     * typed here (state may lag a keystroke behind) from one made elsewhere. */
+    const emitted = useRef(new Map<string, string[]>());
+    const remember = (path: string, value: string) => {
+      const list = emitted.current.get(path) ?? [];
+      list.push(value);
+      if (list.length > 20) list.shift();
+      emitted.current.set(path, list);
+    };
 
-    // useImperativeHandle needs a genuinely stable callback identity to
-    // know when to rebuild the exposed handle.
+    const { size: fontSize, zoom } = useFontZoom({
+      storageKey: "playground:editor-font-size",
+      defaultSize: EDITOR_FONT_SIZE,
+    });
+    const zoomRef = useRef(zoom);
+    zoomRef.current = zoom;
+
+    const active = files.find((f) => f.path === activePath);
+    const language = monacoLanguageForPath(activePath);
+
     const format = useCallback(async () => {
       const ed = editorRef.current;
-      const model = ed?.getModel();
-      if (!ed || !model) return;
-      try {
-        const formatted = await formatCode(model.getValue(), language);
-        model.pushEditOperations(
-          [],
-          [{ range: model.getFullModelRange(), text: formatted }],
-          () => null,
-        );
-        onChangeRef.current(formatted);
-      } catch {
-        // Invalid syntax can't be formatted — leave the editor content as-is.
-      }
-    }, [language]);
+      if (!ed) return;
+      ed.focus();
+      // Monaco's own formatter for the file's language; the edit goes through
+      // the model, so onChange picks it up and it's one undo step.
+      await ed.getAction("editor.action.formatDocument")?.run();
+    }, []);
 
     useImperativeHandle(
       ref,
-      () => ({
-        format,
-        refresh: () => {
-          requestAnimationFrame(() => editorRef.current?.layout());
-        },
-        focus: () => editorRef.current?.focus(),
-      }),
+      () => ({ format, focus: () => editorRef.current?.focus() }),
       [format],
     );
 
@@ -69,41 +82,79 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     }, [theme]);
 
     useEffect(() => {
-      editorRef.current?.updateOptions({ wordWrap: lineWrap ? "on" : "off" });
-    }, [lineWrap]);
+      editorRef.current?.updateOptions({
+        readOnly,
+        // The auto-close-tag on-type provider only matters for HTML.
+        formatOnType: language === "html",
+      });
+    }, [readOnly, language]);
+
+    // Keep a model per file in sync: create new ones, push external changes
+    // (format, rename, reset, load) into background models, drop deleted ones.
+    useEffect(() => {
+      const monaco = monacoRef.current;
+      if (!monaco) return;
+      const wanted = new Set(files.map((f) => uriFor(f.path)));
+      for (const file of files) {
+        const uri = monaco.Uri.parse(uriFor(file.path));
+        const model = monaco.editor.getModel(uri);
+        if (!model) {
+          monaco.editor.createModel(file.content, monacoLanguageForPath(file.path), uri);
+        } else if (model.getValue() !== file.content) {
+          if (file.path !== activeRef.current) model.setValue(file.content);
+          else if (!emitted.current.get(file.path)?.includes(file.content)) {
+            // Changed elsewhere (draft restored, project loaded, reset) while
+            // open: replace the text as one undoable edit.
+            model.pushEditOperations(
+              [],
+              [{ range: model.getFullModelRange(), text: file.content }],
+              () => null,
+            );
+          }
+        }
+      }
+      for (const model of monaco.editor.getModels()) {
+        if (model.uri.scheme === "file" && !wanted.has(model.uri.toString()))
+          model.dispose();
+      }
+    }, [files]);
 
     return (
       <Editor
         className={cn("h-full w-full", className)}
         height="100%"
         width="100%"
+        path={uriFor(activePath)}
         language={language}
-        value={value}
+        value={active?.content ?? ""}
         theme="app"
         loading={
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
             Loading editor…
           </div>
         }
-        onChange={(v) => onChangeRef.current(v ?? "")}
+        onChange={(v) => {
+          remember(activeRef.current, v ?? "");
+          onChangeRef.current(activeRef.current, v ?? "");
+        }}
         options={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 13,
-          lineHeight: 21,
+          fontFamily: EDITOR_FONT_FAMILY,
+          fontSize,
+          lineHeight: lineHeightFor(fontSize),
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
-          // Follows its container via ResizeObserver: panel drags, tab
-          // show/hide, mobile pane switches and orientation changes all work.
+          // Follows its container via ResizeObserver: panel drags etc.
           automaticLayout: true,
           // Suggest/hover widgets render on <body>, so panel overflow can't clip them.
           fixedOverflowWidgets: true,
           tabSize: 2,
           insertSpaces: true,
-          wordWrap: lineWrap ? "on" : "off",
+          // wordWrap is set once in onMount, not here — these options are
+          // re-applied on re-render and would undo Alt+Z.
+          readOnly,
           bracketPairColorization: { enabled: true },
           renderLineHighlight: "all",
-          // Purely visual polish.
-          padding: { top: 14, bottom: 14 },
+          padding: { top: 10, bottom: 10 },
           smoothScrolling: true,
           cursorBlinking: "smooth",
           cursorSmoothCaretAnimation: "on",
@@ -124,44 +175,92 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           suggestOnTriggerCharacters: true,
           folding: true,
           showFoldingControls: "mouseover",
-          // Turns on Monaco's native "Auto Rename Tag" UI — the syncing
-          // logic comes from the LinkedEditingRangeProvider registered in
-          // onMount (html only; harmless no-op for css/js).
+          // Monaco's native "Auto Rename Tag" UI — the syncing logic comes
+          // from the LinkedEditingRangeProvider registered in onMount.
           linkedEditing: true,
-          // Required for the auto-close-tag on-type provider to fire at
-          // all. Only html needs it; css/js would start auto-reformatting
-          // on ";" / "}".
           formatOnType: language === "html",
         }}
         beforeMount={(monaco) => {
           applyMonacoTheme(monaco, theme);
-          // DOM globals (document, console, ...) for JS suggestions/diagnostics.
-          monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-            target: monaco.languages.typescript.ScriptTarget.ES2020,
+          const ts = monaco.languages.typescript;
+          const compilerOptions = {
+            target: ts.ScriptTarget.ES2020,
+            module: ts.ModuleKind.ESNext,
+            moduleResolution: ts.ModuleResolutionKind.NodeJs,
+            jsx: ts.JsxEmit.ReactJSX,
+            allowJs: true,
             allowNonTsExtensions: true,
+            esModuleInterop: true,
             lib: ["es2020", "dom"],
+          };
+          ts.javascriptDefaults.setCompilerOptions(compilerOptions);
+          ts.typescriptDefaults.setCompilerOptions(compilerOptions);
+          // Bare npm imports (react, lodash, …) have no type definitions here;
+          // don't flag "cannot find module" for them.
+          ts.typescriptDefaults.setDiagnosticsOptions({
+            diagnosticCodesToIgnore: [2307, 2792, 7016],
           });
+          for (const file of files) {
+            const uri = monaco.Uri.parse(uriFor(file.path));
+            if (!monaco.editor.getModel(uri)) {
+              monaco.editor.createModel(
+                file.content,
+                monacoLanguageForPath(file.path),
+                uri,
+              );
+            }
+          }
         }}
         onMount={(editorInstance, monaco) => {
           editorRef.current = editorInstance;
           monacoRef.current = monaco;
 
-          // Re-registering this exact action id shadows Monaco's own
-          // built-in formatter with our Prettier-backed one, on the same
-          // Shift+Alt+F shortcut it already owns.
+          // Models were created from the files of an earlier render; the
+          // project may have changed since (a restored draft, a loaded
+          // project) before Monaco finished loading.
+          for (const file of filesRef.current) {
+            const model = monaco.editor.getModel(monaco.Uri.parse(uriFor(file.path)));
+            if (model && model.getValue() !== file.content) model.setValue(file.content);
+          }
+
+          // Shift+Alt+F on every OS (Monaco binds Ctrl+Shift+I on Linux) —
+          // still Monaco's own built-in formatter.
+          editorInstance.addCommand(
+            monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF,
+            () => void editorInstance.getAction("editor.action.formatDocument")?.run(),
+          );
+
+          // Word wrap starts off (VS Code's default); Alt+Z toggles it below.
+          // Set once here, not in `options`, which re-apply on re-render.
+          editorInstance.updateOptions({ wordWrap: "off" });
+
+          // Font zoom while the editor has focus — see use-font-zoom.ts.
+          editorInstance.onKeyDown((e) => {
+            const step = fontZoomStep(e.browserEvent);
+            if (step === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            zoomRef.current(step);
+          });
+
+          // VS Code's "View: Toggle Word Wrap" (Alt+Z) — the standalone
+          // Monaco build doesn't ship it.
           editorInstance.addAction({
-            id: "editor.action.formatDocument",
-            label: "Format Document",
-            keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF],
-            run: () => {
-              void format();
+            id: "editor.action.toggleWordWrap",
+            label: "View: Toggle Word Wrap",
+            keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyZ],
+            run: (ed) => {
+              const wrapped = ed.getOption(monaco.editor.EditorOption.wordWrap) !== "off";
+              ed.updateOptions({ wordWrap: wrapped ? "off" : "on" });
             },
           });
 
-          if (language === "html") {
-            registerAutoCloseTag(monaco, editorInstance, "html");
-            registerTagRenameSync(monaco, "html");
-          }
+          // The self-hosted fallback font may finish loading after Monaco
+          // measured its glyphs — re-measure so the cursor lines up.
+          void document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
+
+          registerAutoCloseTag(monaco, editorInstance, "html");
+          registerTagRenameSync(monaco, "html");
         }}
       />
     );

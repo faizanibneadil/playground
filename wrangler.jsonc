@@ -1,0 +1,16 @@
+// Cloudflare Worker "code" — serves the static export (out/) as Workers
+// Static Assets on https://code.devslix.com. No server code: every route,
+// including /python/, /sql/ … is a pre-rendered HTML file.
+//
+// Deploy: pnpm deploy:code   (builds with the right site URL, then wrangler deploy)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "code",
+  "compatibility_date": "2025-11-01",
+  "account_id": "a317cace66de2f6a10d8198717c4a6d4",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "code.devslix.com", "custom_domain": true }]
+}

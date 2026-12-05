@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -8,7 +9,6 @@ import {
   useReducer,
   useRef,
 } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import {
   createPlaygroundUrl,
@@ -17,14 +17,23 @@ import {
   getPlaygroundUrlById,
   longUrlMatchesShortUrl,
   PlaygroundApiError,
-  updatePlaygroundUrl,
+  type PlaygroundStateData,
   type UrlRecord,
+  updatePlaygroundUrl,
 } from "@/lib/api/playground-url";
-import { DEFAULT_FILES } from "@/lib/default-code";
+import {
+  clearDraft,
+  type Draft,
+  draftKey,
+  readDraft,
+  workSnapshot,
+  writeDraft,
+} from "@/lib/drafts";
+import { getLanguage, type LanguageDef, type ProjectFile } from "@/lib/languages";
+import { dirname, isInside, normalizePath } from "@/lib/project-files";
 import { DEFAULT_PROJECT_NAME, sanitizeProjectNameInput } from "@/lib/slugify";
+import { sanitizeTheory } from "@/lib/theory";
 
-export type FileKey = "html" | "css" | "js";
-export type MainView = "practical" | "theory";
 export type PendingAction = "create" | "save" | "share" | "reset" | "load" | null;
 
 export interface ConsoleLogEntry {
@@ -34,27 +43,33 @@ export interface ConsoleLogEntry {
   timestamp: number;
 }
 
-interface PlaygroundFiles {
-  html: string;
-  css: string;
-  js: string;
-}
-
 interface HydratePayload {
   projectName: string;
-  files: PlaygroundFiles;
+  language: string;
+  files: ProjectFile[];
+  folders: string[];
   theory: string;
   record: UrlRecord;
 }
 
 interface PlaygroundState {
+  language: string;
   projectName: string;
-  files: PlaygroundFiles;
+  files: ProjectFile[];
+  /** Explicitly created folders (folders containing files are implied). */
+  folders: string[];
+  openTabs: string[];
+  activePath: string | null;
   theory: string;
-  activeFile: FileKey;
-  mainView: MainView;
   logs: ConsoleLogEntry[];
+  /** Older console entries dropped to keep at most MAX_LOGS. */
+  logsDropped: number;
+  /** Bumped on every run request (mount, load, reset, Run, auto-run) — the
+   * live preview rebuilds on it. */
   runVersion: number;
+  /** Bumped only when the user explicitly runs — programs (Python, SQL, …)
+   * execute on this, so opening a page never starts a 13 MB download. */
+  userRunVersion: number;
   playgroundId: string | null;
   shortURL: string | null;
   shareableUrl: string | null;
@@ -66,13 +81,18 @@ interface PlaygroundState {
 
 type Action =
   | { type: "SET_PROJECT_NAME"; name: string }
-  | { type: "SET_FILE"; file: FileKey; content: string }
+  | { type: "SET_FILE"; path: string; content: string }
+  | { type: "OPEN_FILE"; path: string }
+  | { type: "CLOSE_TAB"; path: string }
+  | { type: "CREATE_FILE"; path: string; content: string }
+  | { type: "CREATE_FOLDER"; path: string }
+  | { type: "RENAME"; from: string; to: string }
+  | { type: "DELETE"; path: string }
   | { type: "SET_THEORY"; content: string }
-  | { type: "SET_ACTIVE_FILE"; file: FileKey }
-  | { type: "SET_MAIN_VIEW"; view: MainView }
   | { type: "RESET_LOCAL" }
-  | { type: "RUN" }
-  | { type: "ADD_LOG"; entry: Omit<ConsoleLogEntry, "id"> }
+  | { type: "RESTORE_DRAFT"; draft: Draft }
+  | { type: "RUN"; user?: boolean }
+  | { type: "ADD_LOGS"; entries: Omit<ConsoleLogEntry, "id">[] }
   | { type: "CLEAR_LOGS" }
   | { type: "HYDRATE"; payload: HydratePayload }
   | { type: "SET_RECORD_META"; record: UrlRecord }
@@ -80,22 +100,44 @@ type Action =
   | { type: "SET_ACTION_ERROR"; message: string | null }
   | { type: "SET_NOTICE"; message: string | null };
 
-const initialState: PlaygroundState = {
-  projectName: DEFAULT_PROJECT_NAME,
-  files: { ...DEFAULT_FILES },
-  theory: "",
-  activeFile: "html",
-  mainView: "practical",
-  logs: [],
-  runVersion: 0,
-  playgroundId: null,
-  shortURL: null,
-  shareableUrl: null,
-  canShare: false,
-  pendingAction: null,
-  actionError: null,
-  notice: null,
-};
+function starterState(
+  lang: LanguageDef,
+): Pick<PlaygroundState, "language" | "files" | "folders" | "openTabs" | "activePath"> {
+  const files = lang.starter.map((f) => ({ ...f }));
+  return {
+    language: lang.slug,
+    files,
+    folders: [],
+    openTabs: files.map((f) => f.path),
+    activePath: lang.openFirst ?? lang.entry,
+  };
+}
+
+function initialState(language: string): PlaygroundState {
+  return {
+    ...starterState(getLanguage(language)),
+    projectName: DEFAULT_PROJECT_NAME,
+    theory: "",
+    logs: [],
+    logsDropped: 0,
+    runVersion: 0,
+    userRunVersion: 0,
+    playgroundId: null,
+    shortURL: null,
+    shareableUrl: null,
+    canShare: false,
+    pendingAction: null,
+    actionError: null,
+    notice: null,
+  };
+}
+
+function renamePath(path: string, from: string, to: string) {
+  return isInside(path, from) ? to + path.slice(from.length) : path;
+}
+
+/** Console entries kept for the preview's Console section. */
+const MAX_LOGS = 1000;
 
 function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundState {
   switch (action.type) {
@@ -104,20 +146,88 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
       return { ...state, projectName: clean || DEFAULT_PROJECT_NAME };
     }
     case "SET_FILE":
-      return { ...state, files: { ...state.files, [action.file]: action.content } };
+      return {
+        ...state,
+        files: state.files.map((f) =>
+          f.path === action.path ? { ...f, content: action.content } : f,
+        ),
+      };
+    case "OPEN_FILE":
+      if (!state.files.some((f) => f.path === action.path)) return state;
+      return {
+        ...state,
+        activePath: action.path,
+        openTabs: state.openTabs.includes(action.path)
+          ? state.openTabs
+          : [...state.openTabs, action.path],
+      };
+    case "CLOSE_TAB": {
+      const index = state.openTabs.indexOf(action.path);
+      const openTabs = state.openTabs.filter((p) => p !== action.path);
+      const activePath =
+        state.activePath === action.path
+          ? (openTabs[Math.min(index, openTabs.length - 1)] ?? null)
+          : state.activePath;
+      return { ...state, openTabs, activePath };
+    }
+    case "CREATE_FILE": {
+      if (state.files.some((f) => f.path === action.path)) return state;
+      return {
+        ...state,
+        files: [...state.files, { path: action.path, content: action.content }],
+        folders: state.folders.filter((d) => !isInside(action.path, d)),
+        openTabs: [...state.openTabs, action.path],
+        activePath: action.path,
+      };
+    }
+    case "CREATE_FOLDER":
+      if (state.folders.includes(action.path)) return state;
+      return { ...state, folders: [...state.folders, action.path] };
+    case "RENAME": {
+      const { from, to } = action;
+      return {
+        ...state,
+        files: state.files.map((f) => ({ ...f, path: renamePath(f.path, from, to) })),
+        folders: state.folders.map((d) => renamePath(d, from, to)),
+        openTabs: state.openTabs.map((p) => renamePath(p, from, to)),
+        activePath: state.activePath ? renamePath(state.activePath, from, to) : null,
+      };
+    }
+    case "DELETE": {
+      const files = state.files.filter((f) => !isInside(f.path, action.path));
+      const openTabs = state.openTabs.filter((p) => !isInside(p, action.path));
+      // Keep the parent folder visible even if the deletion emptied it.
+      const parent = dirname(action.path);
+      const folders = state.folders.filter((d) => !isInside(d, action.path));
+      if (parent && !folders.includes(parent)) folders.push(parent);
+      const activePath =
+        state.activePath && isInside(state.activePath, action.path)
+          ? (openTabs[0] ?? null)
+          : state.activePath;
+      return { ...state, files, folders, openTabs, activePath };
+    }
     case "SET_THEORY":
       return { ...state, theory: action.content };
-    case "SET_ACTIVE_FILE":
-      return { ...state, activeFile: action.file };
-    case "SET_MAIN_VIEW":
-      return { ...state, mainView: action.view };
+    case "RESTORE_DRAFT": {
+      const { draft } = action;
+      const activePath = draft.activePath ?? draft.openTabs[0] ?? draft.files[0].path;
+      return {
+        ...state,
+        projectName: draft.projectName || state.projectName,
+        files: draft.files,
+        folders: draft.folders,
+        theory: draft.theory,
+        openTabs: draft.openTabs.length ? draft.openTabs : [activePath],
+        activePath,
+        runVersion: state.runVersion + 1,
+      };
+    }
     case "RESET_LOCAL":
       return {
         ...state,
-        files: { ...DEFAULT_FILES },
+        ...starterState(getLanguage(state.language)),
         projectName: DEFAULT_PROJECT_NAME,
         theory: "",
-        activeFile: "html",
         playgroundId: null,
         shortURL: null,
         shareableUrl: null,
@@ -127,29 +237,50 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         runVersion: state.runVersion + 1,
       };
     case "RUN":
-      return { ...state, runVersion: state.runVersion + 1 };
-    case "ADD_LOG":
       return {
         ...state,
-        logs: [
-          ...state.logs,
-          { ...action.entry, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
-        ].slice(-300),
+        runVersion: state.runVersion + 1,
+        userRunVersion: action.user ? state.userRunVersion + 1 : state.userRunVersion,
       };
-    case "CLEAR_LOGS":
-      return { ...state, logs: [] };
-    case "HYDRATE":
+    case "ADD_LOGS": {
+      const logs = [
+        ...state.logs,
+        ...action.entries.map((entry) => ({
+          ...entry,
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        })),
+      ];
+      const overflow = Math.max(0, logs.length - MAX_LOGS);
       return {
         ...state,
-        projectName: action.payload.projectName,
-        files: action.payload.files,
-        theory: action.payload.theory,
-        playgroundId: action.payload.record.id,
-        shortURL: action.payload.record.shortURL,
-        shareableUrl: action.payload.record.shareable_url,
-        canShare: longUrlMatchesShortUrl(action.payload.record),
+        logs: overflow ? logs.slice(overflow) : logs,
+        logsDropped: state.logsDropped + overflow,
+      };
+    }
+    case "CLEAR_LOGS":
+      return { ...state, logs: [], logsDropped: 0 };
+    case "HYDRATE": {
+      const { payload } = action;
+      const lang = getLanguage(payload.language);
+      const entry = payload.files.some((f) => f.path === lang.entry)
+        ? lang.entry
+        : (payload.files[0]?.path ?? null);
+      return {
+        ...state,
+        language: lang.slug,
+        projectName: payload.projectName,
+        files: payload.files,
+        folders: payload.folders,
+        openTabs: entry ? [entry] : [],
+        activePath: entry,
+        theory: payload.theory,
+        playgroundId: payload.record.id,
+        shortURL: payload.record.shortURL,
+        shareableUrl: payload.record.shareable_url,
+        canShare: longUrlMatchesShortUrl(payload.record),
         runVersion: state.runVersion + 1,
       };
+    }
     case "SET_RECORD_META":
       return {
         ...state,
@@ -169,13 +300,66 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
   }
 }
 
-interface PlaygroundActions {
+/** Converts a saved record (v1: html/css/js only, or v2: full file tree). */
+function payloadFromRecord(record: UrlRecord): Omit<HydratePayload, "record"> {
+  const data = record.urlState?.data;
+  const projectName = data?.projectName ?? DEFAULT_PROJECT_NAME;
+  const theory = sanitizeTheory(data?.theory);
+  if (data?.files && data.files.length > 0) {
+    return {
+      projectName,
+      theory,
+      language: getLanguage(data.language).slug,
+      files: data.files.map((f) => ({
+        path: normalizePath(f.path),
+        content: f.content ?? "",
+      })),
+      folders: (data.folders ?? []).map(normalizePath).filter(Boolean),
+    };
+  }
+  const starter = getLanguage("html").starter;
+  const fallback = (path: string) => starter.find((f) => f.path === path)?.content ?? "";
+  return {
+    projectName,
+    theory,
+    language: "html",
+    files: [
+      { path: "index.html", content: data?.html ?? fallback("index.html") },
+      { path: "style.css", content: data?.css ?? fallback("style.css") },
+      { path: "script.js", content: data?.js ?? fallback("script.js") },
+    ],
+    folders: [],
+  };
+}
+
+function toSaveData(state: PlaygroundState): PlaygroundStateData {
+  const content = (path: string) =>
+    state.files.find((f) => f.path === path)?.content ?? "";
+  return {
+    projectName: state.projectName,
+    theory: state.theory,
+    language: state.language,
+    files: state.files,
+    folders: state.folders,
+    html: content("index.html"),
+    css: content("style.css"),
+    js: content("script.js"),
+  };
+}
+
+export interface PlaygroundActions {
   setProjectName: (name: string) => void;
-  setFileContent: (file: FileKey, content: string) => void;
+  setFileContent: (path: string, content: string) => void;
+  openFile: (path: string) => void;
+  closeTab: (path: string) => void;
+  /** Returns an error message, or null when the file was created. */
+  createFile: (path: string, content?: string) => string | null;
+  createFolder: (path: string) => string | null;
+  renamePath: (from: string, to: string) => string | null;
+  deletePath: (path: string) => void;
   setTheory: (content: string) => void;
-  setActiveFile: (file: FileKey) => void;
-  setMainView: (view: MainView) => void;
   addLog: (entry: Omit<ConsoleLogEntry, "id">) => void;
+  addLogs: (entries: Omit<ConsoleLogEntry, "id">[]) => void;
   clearLogs: () => void;
   refresh: () => Promise<void>;
   save: () => Promise<boolean>;
@@ -185,11 +369,10 @@ interface PlaygroundActions {
 
 interface PlaygroundContextValue {
   state: PlaygroundState;
+  lang: LanguageDef;
   actions: PlaygroundActions;
   /** True when this session only has read access (opened via a shared
-   * link's ?a=r). Theory becomes non-editable and Save/Reset disappear.
-   * Anything other than "r" (including no ?a= at all, e.g. a brand new
-   * playground) counts as write access. */
+   * link's ?a=r). Theory becomes non-editable and Save/Reset disappear. */
   isReadOnly: boolean;
 }
 
@@ -201,8 +384,16 @@ function errorMessage(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-export function PlaygroundProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(playgroundReducer, initialState);
+const INVALID_NAME = /[<>:"|?*]/;
+
+export function PlaygroundProvider({
+  language,
+  children,
+}: {
+  language: string;
+  children: ReactNode;
+}) {
+  const [state, dispatch] = useReducer(playgroundReducer, language, initialState);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -211,6 +402,80 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  // ---- local drafts (see lib/drafts) ---------------------------------
+  /** Snapshot of the work as last loaded or saved; a draft is only kept
+   * while the work differs from it. Null until drafts are set up. */
+  const baseline = useRef<string | null>(null);
+  /** False when the browser refused the last draft — then leaving warns. */
+  const draftStored = useRef(true);
+
+  /** Restores the draft for this project (if any) and starts keeping one. */
+  function startDrafts(playgroundId: string | null, loaded: string) {
+    baseline.current = loaded;
+    if (isReadOnly) return;
+    const draft = readDraft(draftKey(stateRef.current.language, playgroundId));
+    if (draft && workSnapshot(draft) !== loaded) {
+      dispatch({ type: "RESTORE_DRAFT", draft });
+      dispatch({ type: "SET_NOTICE", message: "Restored your unsaved changes" });
+    }
+  }
+
+  function storeDraft() {
+    const s = stateRef.current;
+    if (baseline.current === null || isReadOnly) return;
+    const key = draftKey(s.language, s.playgroundId);
+    if (workSnapshot(s) === baseline.current) {
+      clearDraft(key);
+      draftStored.current = true;
+      return;
+    }
+    draftStored.current = writeDraft(key, {
+      projectName: s.projectName,
+      files: s.files,
+      folders: s.folders,
+      theory: s.theory,
+      openTabs: s.openTabs,
+      activePath: s.activePath,
+      savedAt: Date.now(),
+    });
+    // The first Run gives a new project an id: its draft moves with it.
+    if (s.playgroundId) clearDraft(draftKey(s.language, null));
+  }
+
+  // Keep the draft current while the student works (debounced).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the work itself is the trigger.
+  useEffect(() => {
+    const timer = setTimeout(storeDraft, 400);
+    return () => clearTimeout(timer);
+  }, [
+    state.files,
+    state.folders,
+    state.theory,
+    state.projectName,
+    state.openTabs,
+    state.activePath,
+    state.playgroundId,
+  ]);
+
+  // Write it right away when the page is being left (or this project is
+  // swapped for another language's), and only warn when the browser
+  // couldn't store it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: storeDraft only reads refs; listeners are added once.
+  useEffect(() => {
+    const onHide = () => storeDraft();
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      storeDraft();
+      if (!draftStored.current) e.preventDefault();
+    };
+    window.addEventListener("pagehide", onHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      storeDraft();
+    };
+  }, []);
 
   function setRecordQueryParams(id: string, shortURL: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -238,6 +503,7 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
     const shortParam = searchParams.get("shortURL");
 
     if (!idParam && !shortParam) {
+      startDrafts(null, workSnapshot(stateRef.current));
       dispatch({ type: "RUN" });
       return;
     }
@@ -252,29 +518,23 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
         if (!record) {
           throw new PlaygroundApiError("This playground link no longer exists.");
         }
-        const data = record.urlState?.data;
-        dispatch({
-          type: "HYDRATE",
-          payload: {
-            projectName: data?.projectName ?? DEFAULT_PROJECT_NAME,
-            files: {
-              html: data?.html ?? DEFAULT_FILES.html,
-              css: data?.css ?? DEFAULT_FILES.css,
-              js: data?.js ?? DEFAULT_FILES.js,
-            },
-            theory: data?.theory ?? "",
-            record,
-          },
-        });
-        setRecordQueryParams(record.id, record.shortURL);
+        const payload = payloadFromRecord(record);
+        dispatch({ type: "HYDRATE", payload: { ...payload, record } });
+        startDrafts(record.id, workSnapshot(payload));
+        // Keep the URL's /<language>/ segment in sync with the record.
+        const params = new URLSearchParams(searchParams.toString());
+        params.set("playgroundId", record.id);
+        params.set("shortURL", record.shortURL);
+        const path = `/${payload.language}/`;
+        router.replace(`${path}?${params.toString()}`, { scroll: false });
       })
       .catch((err) => {
         dispatch({ type: "SET_ACTION_ERROR", message: errorMessage(err) });
         clearRecordQueryParams();
+        startDrafts(null, workSnapshot(stateRef.current));
         dispatch({ type: "RUN" });
       })
       .finally(() => dispatch({ type: "SET_PENDING_ACTION", action: null }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -284,15 +544,14 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
   }, [state.notice]);
 
   async function refresh() {
-    dispatch({ type: "RUN" });
+    dispatch({ type: "RUN", user: true });
     if (stateRef.current.playgroundId) return; // already created — purely local from here on
     if (isReadOnly) return; // never creates a record for a read-only viewer
 
     dispatch({ type: "SET_PENDING_ACTION", action: "create" });
     dispatch({ type: "SET_ACTION_ERROR", message: null });
     try {
-      const { projectName, files, theory } = stateRef.current;
-      const record = await createPlaygroundUrl({ projectName, ...files, theory });
+      const record = await createPlaygroundUrl(toSaveData(stateRef.current));
       applyRecordMeta(record);
     } catch (err) {
       dispatch({ type: "SET_ACTION_ERROR", message: errorMessage(err) });
@@ -303,7 +562,8 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
 
   async function save() {
     if (isReadOnly) return false;
-    const { playgroundId, shortURL, projectName, files, theory } = stateRef.current;
+    const current = stateRef.current;
+    const { playgroundId, shortURL } = current;
     if (!playgroundId || !shortURL) return false;
 
     dispatch({ type: "SET_PENDING_ACTION", action: "save" });
@@ -311,10 +571,13 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
     try {
       const record = await updatePlaygroundUrl(
         playgroundId,
-        { projectName, ...files, theory },
+        toSaveData(current),
         shortURL,
       );
       applyRecordMeta(record);
+      // Saved: the record now holds this work, so the draft can go.
+      baseline.current = workSnapshot(current);
+      clearDraft(draftKey(current.language, playgroundId));
       dispatch({ type: "SET_NOTICE", message: "Saved" });
       return true;
     } catch (err) {
@@ -362,6 +625,15 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
         await deletePlaygroundUrl(playgroundId);
       }
       clearRecordQueryParams();
+      const { language } = stateRef.current;
+      clearDraft(draftKey(language, null));
+      if (playgroundId) clearDraft(draftKey(language, playgroundId));
+      baseline.current = workSnapshot({
+        projectName: DEFAULT_PROJECT_NAME,
+        files: getLanguage(language).starter,
+        folders: [],
+        theory: "",
+      });
       dispatch({ type: "RESET_LOCAL" });
       return true;
     } catch (err) {
@@ -372,13 +644,49 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  function validateNewPath(raw: string, ignore?: string): string | { error: string } {
+    const path = normalizePath(raw);
+    if (!path) return { error: "Name can't be empty." };
+    if (INVALID_NAME.test(path)) return { error: "Names can't contain < > : \" | ? *" };
+    const { files, folders } = stateRef.current;
+    const taken =
+      files.some(
+        (f) => f.path === path || isInside(f.path, path) || isInside(path, f.path),
+      ) || folders.includes(path);
+    if (taken && path !== ignore) return { error: `"${path}" already exists.` };
+    return path;
+  }
+
   const actions: PlaygroundActions = {
     setProjectName: (name) => dispatch({ type: "SET_PROJECT_NAME", name }),
-    setFileContent: (file, content) => dispatch({ type: "SET_FILE", file, content }),
+    setFileContent: (path, content) => dispatch({ type: "SET_FILE", path, content }),
+    openFile: (path) => dispatch({ type: "OPEN_FILE", path }),
+    closeTab: (path) => dispatch({ type: "CLOSE_TAB", path }),
+    createFile: (raw, content = "") => {
+      const result = validateNewPath(raw);
+      if (typeof result !== "string") return result.error;
+      dispatch({ type: "CREATE_FILE", path: result, content });
+      return null;
+    },
+    createFolder: (raw) => {
+      const result = validateNewPath(raw);
+      if (typeof result !== "string") return result.error;
+      dispatch({ type: "CREATE_FOLDER", path: result });
+      return null;
+    },
+    renamePath: (from, raw) => {
+      const to = normalizePath(raw);
+      if (to === from) return null;
+      if (isInside(to, from)) return "Can't move a folder inside itself.";
+      const result = validateNewPath(raw, from);
+      if (typeof result !== "string") return result.error;
+      dispatch({ type: "RENAME", from, to: result });
+      return null;
+    },
+    deletePath: (path) => dispatch({ type: "DELETE", path }),
     setTheory: (content) => dispatch({ type: "SET_THEORY", content }),
-    setActiveFile: (file) => dispatch({ type: "SET_ACTIVE_FILE", file }),
-    setMainView: (view) => dispatch({ type: "SET_MAIN_VIEW", view }),
-    addLog: (entry) => dispatch({ type: "ADD_LOG", entry }),
+    addLog: (entry) => dispatch({ type: "ADD_LOGS", entries: [entry] }),
+    addLogs: (entries) => dispatch({ type: "ADD_LOGS", entries }),
     clearLogs: () => dispatch({ type: "CLEAR_LOGS" }),
     refresh,
     save,
@@ -387,7 +695,11 @@ export function PlaygroundProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <PlaygroundContext value={{ state, actions, isReadOnly }}>{children}</PlaygroundContext>
+    <PlaygroundContext
+      value={{ state, lang: getLanguage(state.language), actions, isReadOnly }}
+    >
+      {children}
+    </PlaygroundContext>
   );
 }
 

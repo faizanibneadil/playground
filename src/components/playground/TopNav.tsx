@@ -1,0 +1,78 @@
+"use client";
+
+import { BookOpen, House, LayoutTemplate, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { BrandMark } from "./BrandMark";
+
+const ITEM =
+  "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
+
+/** The playground logo at the start of every top bar. */
+export function BrandBox() {
+  return (
+    <span
+      role="img"
+      aria-label="Code Playground"
+      // Just the mark — no card around it.
+      className="flex size-9 shrink-0 items-center justify-center"
+    >
+      <BrandMark className="size-7 text-[12px]" />
+    </span>
+  );
+}
+
+function SoonItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <span
+      aria-disabled="true"
+      aria-label={`${label} (coming soon)`}
+      title={`${label} — coming soon`}
+      className={cn(ITEM, "cursor-default text-muted-foreground/70")}
+    >
+      <Icon className="size-3.5" />
+      {/* Icon-only on phones; names from the sm breakpoint. */}
+      <span className="hidden sm:inline">{label}</span>
+      <span className="hidden rounded-4xl bg-primary/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-primary uppercase sm:inline">
+        Soon
+      </span>
+    </span>
+  );
+}
+
+/**
+ * App navigation: Home (the landing page), plus Courses and Templates,
+ * which aren't built yet. `beforeLeave` can veto leaving (unsaved work).
+ */
+export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
+  const pathname = usePathname();
+  const onHome = pathname === "/";
+  return (
+    <nav
+      aria-label="Main"
+      className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
+    >
+      <Link
+        href="/"
+        aria-current={onHome ? "page" : undefined}
+        aria-label="Home"
+        title="Home"
+        onClick={(e) => {
+          if (!onHome && beforeLeave && !beforeLeave()) e.preventDefault();
+        }}
+        className={cn(
+          ITEM,
+          onHome
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+        )}
+      >
+        <House className="size-3.5" />
+        <span className="hidden sm:inline">Home</span>
+      </Link>
+      <SoonItem icon={BookOpen} label="Courses" />
+      <SoonItem icon={LayoutTemplate} label="Templates" />
+    </nav>
+  );
+}
