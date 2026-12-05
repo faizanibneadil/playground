@@ -42,12 +42,14 @@ function SoonItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
 }
 
 /**
- * App navigation: Home (the landing page), plus Courses and Templates,
- * which aren't built yet. `beforeLeave` can veto leaving (unsaved work).
+ * App navigation: Home (the landing page), Templates (the Vite starters),
+ * plus Courses, which isn't built yet. `beforeLeave` can veto leaving
+ * (unsaved work).
  */
 export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
   const pathname = usePathname();
   const onHome = pathname === "/";
+  const onTemplates = pathname === "/templates" || pathname.startsWith("/templates/");
   return (
     <nav
       aria-label="Main"
@@ -71,8 +73,25 @@ export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
         <House className="size-3.5" />
         <span className="hidden sm:inline">Home</span>
       </Link>
+      <Link
+        href="/templates/"
+        aria-current={onTemplates ? "page" : undefined}
+        aria-label="Templates"
+        title="Templates"
+        onClick={(e) => {
+          if (!onTemplates && beforeLeave && !beforeLeave()) e.preventDefault();
+        }}
+        className={cn(
+          ITEM,
+          onTemplates
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+        )}
+      >
+        <LayoutTemplate className="size-3.5" />
+        <span className="hidden sm:inline">Templates</span>
+      </Link>
       <SoonItem icon={BookOpen} label="Courses" />
-      <SoonItem icon={LayoutTemplate} label="Templates" />
     </nav>
   );
 }

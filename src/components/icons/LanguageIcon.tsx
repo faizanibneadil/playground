@@ -3,10 +3,17 @@ import {
   siCss,
   siHtml5,
   siJavascript,
+  siLit,
+  siPreact,
   siPython,
+  siQwik,
   siReact,
+  siSolid,
   siSqlite,
+  siSvelte,
   siTypescript,
+  siVite,
+  siVuedotjs,
 } from "simple-icons";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +22,17 @@ const ICONS: Record<string, SimpleIcon> = {
   Css: siCss,
   Html5: siHtml5,
   Javascript: siJavascript,
+  Lit: siLit,
+  Preact: siPreact,
   Python: siPython,
+  Qwik: siQwik,
   React: siReact,
+  Solid: siSolid,
   Sqlite: siSqlite,
+  Svelte: siSvelte,
   Typescript: siTypescript,
+  Vite: siVite,
+  Vuedotjs: siVuedotjs,
 };
 
 // Brand colours that are near-black are swapped for currentColor so they stay

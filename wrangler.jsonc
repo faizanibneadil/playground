@@ -3,6 +3,8 @@
 // including /python/, /sql/ … is a pre-rendered HTML file.
 //
 // Deploy: pnpm deploy:code   (builds with the right site URL, then wrangler deploy)
+// Preview: non-production branches are uploaded as versions with a preview
+// URL (https://<branch>-code.<subdomain>.workers.dev) by Workers Builds.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "code",
@@ -12,5 +14,9 @@
     "directory": "./out",
     "not_found_handling": "404-page"
   },
-  "routes": [{ "pattern": "code.devslix.com", "custom_domain": true }]
+  "routes": [{ "pattern": "code.devslix.com", "custom_domain": true }],
+  // Production lives on the custom domain only; preview URLs stay on so
+  // branch builds get one.
+  "workers_dev": false,
+  "preview_urls": true
 }

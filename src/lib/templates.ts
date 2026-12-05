@@ -13,6 +13,8 @@ export type TemplateLanguage = "JavaScript" | "TypeScript";
 
 export interface TemplateDef {
   slug: string;
+  /** Framework key, shared by its JavaScript and TypeScript templates. */
+  framework: string;
   /** Framework name, e.g. "React". */
   name: string;
   language: TemplateLanguage;
@@ -104,6 +106,7 @@ const FRAMEWORKS: FrameworkDef[] = [
 export const TEMPLATES: TemplateDef[] = FRAMEWORKS.flatMap((fw) =>
   (["JavaScript", "TypeScript"] as const).map((language) => ({
     slug: language === "TypeScript" ? `${fw.key}-ts` : fw.key,
+    framework: fw.key,
     name: fw.name,
     language,
     icon: fw.icon,
@@ -112,6 +115,16 @@ export const TEMPLATES: TemplateDef[] = FRAMEWORKS.flatMap((fw) =>
     openFirst: fw.openFirst[language],
   })),
 );
+
+/** Templates grouped by framework (JavaScript first), for listings. */
+export const TEMPLATE_GROUPS = FRAMEWORKS.map((fw) => ({
+  key: fw.key,
+  name: fw.name,
+  icon: fw.icon,
+  color: fw.color,
+  description: fw.description,
+  templates: TEMPLATES.filter((t) => t.framework === fw.key),
+}));
 
 export function getTemplate(slug: string): TemplateDef | undefined {
   return TEMPLATES.find((t) => t.slug === slug);
