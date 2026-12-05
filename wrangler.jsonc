@@ -1,6 +1,8 @@
 // Cloudflare Worker "code" — serves the static export (out/) as Workers
-// Static Assets on https://code.devslix.com. No server code: every route,
-// including /python/, /sql/ … is a pre-rendered HTML file.
+// Static Assets on https://code.devslix.com. Every page, including /python/,
+// /sql/ …, is a pre-rendered HTML file; the only server code is
+// worker/index.js, which proxies the Wasmer package registry for /templates
+// (/wasmer-registry/*, /wasmer-cdn/*) — those paths run the Worker first.
 //
 // Deploy: pnpm deploy:code   (builds with the right site URL, then wrangler deploy)
 // Preview: non-production branches are uploaded as versions with a preview
@@ -10,9 +12,12 @@
   "name": "code",
   "compatibility_date": "2025-11-01",
   "account_id": "a317cace66de2f6a10d8198717c4a6d4",
+  "main": "./worker/index.js",
   "assets": {
     "directory": "./out",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/wasmer-registry/*", "/wasmer-cdn/*"]
   },
   "routes": [{ "pattern": "code.devslix.com", "custom_domain": true }],
   // Production lives on the custom domain only; preview URLs stay on so

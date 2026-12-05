@@ -25,7 +25,28 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   ...(process.env.NODE_ENV === "development" && {
     async headers() {
-      return [{ source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION }];
+      return [
+        { source: "/templates/:path*", headers: CROSS_ORIGIN_ISOLATION },
+        {
+          source: "/runtimes/wasmer/:path*",
+          headers: [
+            CROSS_ORIGIN_ISOLATION[1],
+            { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+          ],
+        },
+      ];
+    },
+    // The Wasmer registry proxy that worker/index.js serves in production.
+    // (trailingSlash first redirects /wasmer-registry/graphql — a 308, so the
+    // POST survives — and the registry itself has no trailing slash.)
+    async rewrites() {
+      return [
+        {
+          source: "/wasmer-registry/graphql/",
+          destination: "https://registry.wasmer.io/graphql",
+        },
+        { source: "/wasmer-cdn/:path*", destination: "https://cdn.wasmer.io/:path*" },
+      ];
     },
   }),
 };

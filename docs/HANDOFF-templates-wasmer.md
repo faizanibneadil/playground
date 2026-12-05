@@ -13,10 +13,23 @@ then the next; deploy a Cloudflare preview after each.
 | F1 | Template catalog (`scripts/prepare-templates.mjs` → `public/runtimes/templates/<slug>.json`, metadata `src/lib/templates.ts`) | ✅ done, committed |
 | F2 | Header Templates link (`TopNav.tsx`) + `/templates` page + sitemap | ✅ done, committed |
 | F3 | `/templates/[template]` page: file tree + Monaco (self-hosted), COOP/COEP (`public/_headers`, dev headers in `next.config.ts`), Wasmer SDK self-hosted by `scripts/prepare-runtimes.mjs` | ✅ done, committed |
-| F4 | Run the template in Wasmer in the page: `src/lib/wasmer/template-sandbox.ts`, `src/components/templates/use-template-sandbox.ts`, preview/terminal UI in `TemplatePlayground.tsx` | ⚠️ WIP, committed, **QA failing** |
+| F4 | Run the template in Wasmer in the page: `src/lib/wasmer/template-sandbox.ts`, `src/components/templates/use-template-sandbox.ts`, preview/terminal UI in `TemplatePlayground.tsx` | ✅ vanilla + react verified (Chromium, via `wrangler dev`) |
 | F5 | Cloudflare preview deployment | ❌ blocked (see below) |
 
-### F4 — what fails
+### F4 — fixes (after the first QA)
+- **Workers blocked**: the SDK's worker scripts (`/runtimes/wasmer/*`) lacked
+  COEP/CORP, so the cross-origin isolated page refused to start them (the
+  "exit code 1" after ~8 s). `public/_headers` + dev `headers()` now cover them.
+- **Registry `NetworkError`** (Firefox, user's preview): the browser couldn't
+  reach `registry.wasmer.io`. `prepare-runtimes.mjs` patches the SDK glue so
+  every `Request` to `registry.wasmer.io` / `cdn.wasmer.io` goes to the same
+  origin (`/wasmer-registry/graphql`, `/wasmer-cdn/webcimages/<sha>.webc`),
+  proxied by `worker/index.js` (`run_worker_first` in `wrangler.jsonc`) and by
+  dev rewrites in `next.config.ts`. Verified with direct wasmer.io requests
+  blocked in Playwright.
+- The preview iframe still uses Wasmer's managed host `default.local.wasmer.site`.
+
+### F4 — what failed in the first QA (kept for history)
 Local QA (static build served with the `_headers` rules, Playwright Chromium
 with `ignoreHTTPSErrors`): `/templates/vanilla/` is cross-origin isolated
 (`crossOriginIsolated === true`) but the status goes to **"Stopped" after ~8 s**

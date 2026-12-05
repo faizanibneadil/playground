@@ -130,6 +130,40 @@ if (!wispSource.includes(BARE_WISP)) {
 }
 writeFileSync(wispNetwork, wispSource.replace(BARE_WISP, `"../wisp-client.js"`));
 
+// The SDK fetches packages from https://registry.wasmer.io (GraphQL) and
+// https://cdn.wasmer.io (.webc files) straight from the browser. Those
+// cross-origin calls fail for some visitors (Firefox reports "NetworkError
+// when attempting to fetch resource": blocked by a network, an extension or
+// tracking protection), so every Request the SDK builds is pointed at the
+// site's own origin instead, which proxies them (worker/index.js; next.config
+// rewrites under `next dev`).
+const sdkGlue = path.join(wasmerOut, "pkg", "wasmer_sdk_js.js");
+const glueSource = readFileSync(sdkGlue, "utf8");
+const NEW_REQUEST = "new Request(getStringFromWasm0(arg0, arg1), arg2)";
+if (glueSource.split(NEW_REQUEST).length !== 2) {
+  throw new Error("@wasmer/sdk: Request constructor not found — update prepare-runtimes");
+}
+const proxyUrl = `function wasmerSameOriginUrl(url) {
+    for (const [upstream, local] of [
+        ["https://registry.wasmer.io/", "/wasmer-registry/"],
+        ["https://cdn.wasmer.io/", "/wasmer-cdn/"],
+    ]) {
+        if (url.startsWith(upstream)) {
+            return new URL(local + url.slice(upstream.length), globalThis.location.origin).href;
+        }
+    }
+    return url;
+}
+`;
+writeFileSync(
+  sdkGlue,
+  proxyUrl +
+    glueSource.replace(
+      NEW_REQUEST,
+      "new Request(wasmerSameOriginUrl(getStringFromWasm0(arg0, arg1)), arg2)",
+    ),
+);
+
 // --- Monaco (AMD build) -------------------------------------------------------
 const monacoDir = path.join(root, "node_modules", "monaco-editor");
 cpSync(path.join(monacoDir, "min", "vs"), path.join(out, "monaco", "vs"), {
