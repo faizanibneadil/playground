@@ -85,7 +85,7 @@ export function useTemplateSandbox({
       onPhase: (phase: SandboxPhase, detail?: string) => {
         if (!cancelled) setStatus({ phase, detail });
       },
-      onLog: (line: string, stream: "stdout" | "stderr") => {
+      onLog: (line: string, stream: LogLine["stream"]) => {
         if (!cancelled) pushLog(setLogs, nextLogId, line, stream);
       },
     };

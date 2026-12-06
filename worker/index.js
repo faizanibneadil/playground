@@ -57,9 +57,18 @@ export default {
         headers: { accept: request.headers.get("accept") ?? "*/*" },
         cf: { cacheEverything: true, cacheTtl: 31_536_000 },
       });
+      // Served as application/wasm, a type Cloudflare compresses on the way
+      // out (gzip/brotli; Edge.js shrinks from ~78 MB to ~25 MB). The browser
+      // decodes it before the SDK sees the bytes; the SDK doesn't check the
+      // type. (Compression drops Content-Length, so the page shows MB, not %.)
       return relay(
         upstream,
-        upstream.ok ? { "Cache-Control": "public, max-age=31536000, immutable" } : {},
+        upstream.ok
+          ? {
+              "Content-Type": "application/wasm",
+              "Cache-Control": "public, max-age=31536000, immutable",
+            }
+          : {},
       );
     }
 

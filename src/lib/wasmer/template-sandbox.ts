@@ -18,6 +18,11 @@ const DEV_SERVER_PORT = 5173;
 const WORKSPACE = "/workspace";
 /** Installing a framework's dependencies can take a while on a slow network. */
 const START_TIMEOUT_MS = 10 * 60_000;
+/** Getting the runtime (SDK, Edge.js ≈ 90 MB on first visit) gives up when
+ * nothing moves for this long — a hang, not a slow network. */
+const STALL_TIMEOUT_MS = 3 * 60_000;
+/** How often a stalled step reports that it is still waiting. */
+const STALL_NOTICE_MS = 20_000;
 
 type Sdk = typeof import("@wasmer/sdk/browser");
 let sdkPromise: Promise<Sdk> | null = null;
@@ -33,7 +38,7 @@ export type SandboxPhase = "downloading" | "installing" | "starting" | "ready" |
 
 export interface SandboxEvents {
   onPhase: (phase: SandboxPhase, detail?: string) => void;
-  onLog: (line: string, stream: "stdout" | "stderr") => void;
+  onLog: (line: string, stream: "stdout" | "stderr" | "system") => void;
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching terminal escape codes is the point.
@@ -56,26 +61,76 @@ export class TemplateSandbox {
     files: Record<string, string | Uint8Array>,
     events: SandboxEvents,
   ): Promise<TemplateSandbox> {
-    const { Wasmer } = await loadSdk();
-    const wasmer = new Wasmer();
+    const watchdog = new Watchdog(events);
+    let wasmer: Wasmer | null = null;
     try {
-      const sandbox = await wasmer.sandboxes.create({
-        packages: [EDGEJS_PACKAGE],
-        // Virtual localhost + HTTP ingress for the preview; no outbound TCP
-        // (npm goes through the start script's fetch bridge instead).
-        network: { mode: "http" },
-        files,
-        env: { HOME: "/tmp", FORCE_COLOR: "0" },
-        onPackageProgress: ({ download }) => {
-          if (download.percent !== null) {
-            events.onPhase("downloading", `${Math.round(download.percent)}%`);
-          }
-        },
-      });
+      watchdog.step("Loading the Wasmer SDK…");
+      const { Wasmer } = await watchdog.guard(loadSdk());
+
+      watchdog.step("Starting the WebAssembly runtime…");
+      wasmer = new Wasmer();
+      await watchdog.guard(wasmer.ready());
+
+      watchdog.step(`Fetching ${EDGEJS_PACKAGE} (cached after the first visit)…`);
+      let lastPhase = "";
+      let lastLoggedTenth = -1;
+      const sandbox = await watchdog.guard(
+        wasmer.sandboxes.create({
+          packages: [EDGEJS_PACKAGE],
+          // Virtual localhost + HTTP ingress for the preview; no outbound TCP
+          // (npm goes through the start script's fetch bridge instead).
+          network: { mode: "http" },
+          files,
+          env: { HOME: "/tmp", FORCE_COLOR: "0" },
+          signal: watchdog.signal,
+          onPackageProgress: ({ phase, download, packages }) => {
+            const { downloadedBytes, totalBytes, percent } = download;
+            const progressKey = `${phase}:${downloadedBytes}`;
+            watchdog.progress(progressKey);
+            const size = totalBytes
+              ? `${mb(downloadedBytes)} / ${mb(totalBytes)} MB`
+              : `${mb(downloadedBytes)} MB`;
+            if (phase === "downloading") {
+              events.onPhase(
+                "downloading",
+                percent !== null ? `${Math.round(percent)}% · ${size}` : size,
+              );
+              const tenth = percent !== null ? Math.floor(percent / 10) : -1;
+              if (tenth > lastLoggedTenth) {
+                lastLoggedTenth = tenth;
+                events.onLog(
+                  `Downloading… ${Math.round(percent ?? 0)}% (${size})`,
+                  "system",
+                );
+              }
+            } else {
+              events.onPhase(
+                "downloading",
+                phase === "loading" ? "· loading" : `· ${phase}`,
+              );
+            }
+            if (phase !== lastPhase) {
+              lastPhase = phase;
+              const cached = packages.filter((p) => p.cached).length;
+              if (phase === "loading" || phase === "ready") {
+                events.onLog(
+                  `Packages ${phase === "ready" ? "ready" : "downloaded, loading"}` +
+                    (cached
+                      ? ` (${cached}/${packages.length} from the browser cache)`
+                      : ""),
+                  "system",
+                );
+              }
+            }
+          },
+        }),
+      );
       return new TemplateSandbox(wasmer, sandbox);
     } catch (error) {
-      await wasmer.close().catch(() => {});
-      throw error;
+      await wasmer?.close().catch(() => {});
+      throw watchdog.explain(error);
+    } finally {
+      watchdog.stop();
     }
   }
 
@@ -141,5 +196,84 @@ export class TemplateSandbox {
     await this.#process?.kill().catch(() => {});
     await this.#sandbox.close().catch(() => {});
     await this.#wasmer.close().catch(() => {});
+  }
+}
+
+function mb(bytes: number): string {
+  return (bytes / 1_000_000).toFixed(1);
+}
+
+/**
+ * Notices when getting the runtime stops moving: says so in the terminal
+ * every STALL_NOTICE_MS, and after STALL_TIMEOUT_MS without progress aborts
+ * with an error that names the step, instead of spinning forever.
+ */
+class Watchdog {
+  #events: SandboxEvents;
+  #abort = new AbortController();
+  #label = "";
+  #lastKey = "";
+  #lastMove = Date.now();
+  #timer: ReturnType<typeof setInterval>;
+  #reject: ((error: Error) => void) | null = null;
+  #stalled: Promise<never>;
+
+  constructor(events: SandboxEvents) {
+    this.#events = events;
+    this.#stalled = new Promise<never>((_, reject) => {
+      this.#reject = reject;
+    });
+    this.#stalled.catch(() => {});
+    this.#timer = setInterval(() => this.#check(), STALL_NOTICE_MS);
+  }
+
+  get signal(): AbortSignal {
+    return this.#abort.signal;
+  }
+
+  step(label: string) {
+    this.#label = label.replace(/…$/, "");
+    this.#lastMove = Date.now();
+    this.#events.onLog(label, "system");
+  }
+
+  progress(key: string) {
+    if (key === this.#lastKey) return;
+    this.#lastKey = key;
+    this.#lastMove = Date.now();
+  }
+
+  /** Resolves with `promise`, or rejects when the step stalls. */
+  guard<T>(promise: Promise<T>): Promise<T> {
+    return Promise.race([promise, this.#stalled]);
+  }
+
+  explain(error: unknown): Error {
+    if (this.#abort.signal.aborted) {
+      return new Error(
+        `${this.#label} made no progress for ${STALL_TIMEOUT_MS / 60_000} minutes. ` +
+          "Check your connection, try a normal (not private) window, or another browser (Chrome works), then press Restart.",
+      );
+    }
+    return error instanceof Error ? error : new Error(String(error));
+  }
+
+  stop() {
+    clearInterval(this.#timer);
+  }
+
+  #check() {
+    const idle = Date.now() - this.#lastMove;
+    if (idle >= STALL_TIMEOUT_MS) {
+      this.stop();
+      this.#abort.abort();
+      this.#reject?.(new Error("stalled"));
+      return;
+    }
+    if (idle < STALL_NOTICE_MS) return;
+    this.#events.onLog(
+      `Still waiting: ${this.#label} (no progress for ${Math.round(idle / 1000)} s)…`,
+      "system",
+    );
   }
 }
