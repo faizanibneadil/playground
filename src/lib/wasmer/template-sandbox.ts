@@ -61,6 +61,12 @@ export class TemplateSandbox {
     files: Record<string, string | Uint8Array>,
     events: SandboxEvents,
   ): Promise<TemplateSandbox> {
+    if (!supportsWasmExnref()) {
+      throw new Error(
+        "This browser can't run Edge.js: it needs WebAssembly exception handling with exnref " +
+          "(Chrome or Edge 137+, Firefox 131+, Safari 18.4+). Update your browser and reload.",
+      );
+    }
     const watchdog = new Watchdog(events);
     let wasmer: Wasmer | null = null;
     try {
@@ -196,6 +202,31 @@ export class TemplateSandbox {
     await this.#process?.kill().catch(() => {});
     await this.#sandbox.close().catch(() => {});
     await this.#wasmer.close().catch(() => {});
+  }
+}
+
+/**
+ * Edge.js is compiled with WebAssembly exception handling in its final form
+ * (`exnref`, `try_table`). Older engines fail only when the command is
+ * compiled, after a ~90 MB download ("invalid value type 'exn'"), so check
+ * first with a tiny module that uses both.
+ */
+function supportsWasmExnref(): boolean {
+  // (module (func (local exnref) try_table end))
+  // biome-ignore format: one row per module section.
+  const module = new Uint8Array([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // magic, version
+    0x01, 0x04, 0x01, 0x60, 0x00, 0x00, // type: () -> ()
+    0x03, 0x02, 0x01, 0x00, // one function of type 0
+    0x0a, 0x0a, 0x01, 0x08, // code: one body, 8 bytes
+    0x01, 0x01, 0x69, // one local of type exnref
+    0x1f, 0x40, 0x00, 0x0b, // try_table (no catches) end
+    0x0b, // end
+  ]);
+  try {
+    return WebAssembly.validate(module);
+  } catch {
+    return false;
   }
 }
 
