@@ -21,7 +21,13 @@ import { selfHostMonaco } from "@/lib/monaco/self-hosted";
 import { loadTemplateFiles, type TemplateFiles } from "@/lib/template-files";
 import { getTemplate } from "@/lib/templates";
 import { cn } from "@/lib/utils";
+import {
+  checkTemplateSupport,
+  type TemplateSupport,
+  type TemplateSupportProblem,
+} from "@/lib/wasmer/support";
 import { TemplateFileTree } from "./TemplateFileTree";
+import { TemplateUnsupported } from "./TemplateUnsupported";
 import {
   type LogLine,
   type SandboxStatus,
@@ -38,14 +44,27 @@ const ICON_BUTTON =
   "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 /**
+ * Checks right away, on the client, whether this browser can run the
+ * template sandbox at all (see src/lib/wasmer/support.ts). `null` until the
+ * check has run.
+ */
+function useTemplateSupport() {
+  const [support, setSupport] = useState<TemplateSupport | null>(null);
+  useEffect(() => setSupport(checkTemplateSupport()), []);
+  return support;
+}
+
+/**
  * Wasmer runs its workers on SharedArrayBuffer, which needs a cross-origin
  * isolated page (COOP/COEP headers, see public/_headers). A client-side
  * navigation into this page keeps the previous document's (non-isolated)
- * state, so reload once to get the headers applied.
+ * state, so reload once to get the headers applied. Skipped (and stays
+ * `null`) while `enabled` is false.
  */
-function useCrossOriginIsolation() {
+function useCrossOriginIsolation(enabled: boolean) {
   const [isolated, setIsolated] = useState<boolean | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     if (window.crossOriginIsolated) {
       sessionStorage.removeItem("templates:coi-reload");
       setIsolated(true);
@@ -57,7 +76,7 @@ function useCrossOriginIsolation() {
       return;
     }
     setIsolated(false);
-  }, []);
+  }, [enabled]);
   return isolated;
 }
 
@@ -94,7 +113,12 @@ function StatusPill({ status }: { status: SandboxStatus }) {
 
 export function TemplatePlayground({ slug }: { slug: string }) {
   const template = getTemplate(slug);
-  const isolated = useCrossOriginIsolation();
+  const support = useTemplateSupport();
+  const supported = support?.ok === true;
+  const isolated = useCrossOriginIsolation(supported);
+  // Known before anything is downloaded: say so instead of starting.
+  const problem: TemplateSupportProblem | null =
+    support && !support.ok ? support.problem : isolated === false ? "isolation" : null;
   const [loaded, setLoaded] = useState<TemplateFiles | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [files, setFiles] = useState<ProjectFile[]>([]);
@@ -102,6 +126,7 @@ export function TemplatePlayground({ slug }: { slug: string }) {
   const [tab, setTab] = useState<"preview" | "terminal">("terminal");
 
   useEffect(() => {
+    if (!supported) return;
     const abort = new AbortController();
     loadTemplateFiles(slug, abort.signal)
       .then((result) => {
@@ -113,7 +138,7 @@ export function TemplatePlayground({ slug }: { slug: string }) {
           setLoadError(String((error as Error)?.message ?? error));
       });
     return () => abort.abort();
-  }, [slug]);
+  }, [slug, supported]);
 
   const sandbox = useTemplateSandbox({
     files: loaded,
@@ -164,13 +189,13 @@ export function TemplatePlayground({ slug }: { slug: string }) {
           </span>
         </h1>
         <span className="flex-1" />
-        <StatusPill status={sandbox.status} />
+        {problem ? null : <StatusPill status={sandbox.status} />}
         <button
           type="button"
           title="Restart the sandbox (reinstalls and restarts Vite; keeps your edits)"
           aria-label="Restart sandbox"
           onClick={sandbox.restart}
-          disabled={!isolated || !loaded}
+          disabled={!isolated || !loaded || problem !== null}
           className={cn(ICON_BUTTON, "w-auto gap-1.5 px-2 text-xs font-medium")}
         >
           <RotateCcw className="size-3.5" />
@@ -178,102 +203,106 @@ export function TemplatePlayground({ slug }: { slug: string }) {
         </button>
       </div>
 
-      <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-2 px-2 pb-2 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1">
-        <section aria-label="Files" className={cn(PANEL, "hidden lg:flex")}>
-          <div className={PANEL_HEADER}>Files</div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <TemplateFileTree
-              files={files}
-              activePath={activePath}
-              dirty={sandbox.dirty}
-              onOpen={setActivePath}
-            />
-          </div>
-        </section>
-
-        <section aria-label="Editor" className={PANEL}>
-          <div className={PANEL_HEADER}>
-            <span className="truncate font-mono">{activePath}</span>
-            {sandbox.dirty.has(activePath) && (
-              <span className="text-[11px] text-muted-foreground">· saving…</span>
-            )}
-          </div>
-          <div className="min-h-0 flex-1 bg-editor">
-            {loadError ? (
-              <p className="p-4 text-sm text-destructive">{loadError}</p>
-            ) : loaded ? (
-              <CodeEditor
+      {problem ? (
+        <TemplateUnsupported template={template} problem={problem} />
+      ) : (
+        <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-2 px-2 pb-2 lg:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1">
+          <section aria-label="Files" className={cn(PANEL, "hidden lg:flex")}>
+            <div className={PANEL_HEADER}>Files</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <TemplateFileTree
                 files={files}
                 activePath={activePath}
-                onChange={updateFile}
-                typeCheck={false}
+                dirty={sandbox.dirty}
+                onOpen={setActivePath}
               />
-            ) : (
-              <Centered>
-                <Loader2 className="size-4 animate-spin" /> Loading template…
-              </Centered>
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
 
-        <section aria-label="Preview and terminal" className={PANEL}>
-          <div className={cn(PANEL_HEADER, "gap-1 px-1.5")} role="tablist">
-            <TabButton
-              active={tab === "preview"}
-              onClick={() => setTab("preview")}
-              icon={<Globe className="size-3.5" />}
-            >
-              Preview
-            </TabButton>
-            <TabButton
-              active={tab === "terminal"}
-              onClick={() => setTab("terminal")}
-              icon={<SquareTerminal className="size-3.5" />}
-            >
-              Terminal
-            </TabButton>
-            <span className="flex-1" />
-            <button
-              type="button"
-              title="Reload the preview"
-              aria-label="Reload the preview"
-              onClick={sandbox.reloadPreview}
-              disabled={phase !== "ready"}
-              className={ICON_BUTTON}
-            >
-              <RotateCw className="size-3.5" />
-            </button>
-          </div>
-          <div className="relative min-h-0 flex-1">
-            {/* The iframe stays mounted while the terminal is shown. */}
-            <div
-              ref={sandbox.previewRef}
-              className={cn(
-                "absolute inset-0 bg-white",
-                tab !== "preview" && "invisible",
+          <section aria-label="Editor" className={PANEL}>
+            <div className={PANEL_HEADER}>
+              <span className="truncate font-mono">{activePath}</span>
+              {sandbox.dirty.has(activePath) && (
+                <span className="text-[11px] text-muted-foreground">· saving…</span>
               )}
-            />
-            {tab === "preview" && phase !== "ready" && (
-              <div className="absolute inset-0 bg-panel">
+            </div>
+            <div className="min-h-0 flex-1 bg-editor">
+              {loadError ? (
+                <p className="p-4 text-sm text-destructive">{loadError}</p>
+              ) : loaded ? (
+                <CodeEditor
+                  files={files}
+                  activePath={activePath}
+                  onChange={updateFile}
+                  typeCheck={false}
+                />
+              ) : (
                 <Centered>
-                  {isolated === false ? (
-                    "This page isn't cross-origin isolated, so Wasmer can't run here."
-                  ) : phase === "error" ? (
-                    "The dev server isn't running — see the terminal, or Restart."
-                  ) : (
-                    <>
-                      <Loader2 className="size-4 animate-spin" /> {PHASE_LABEL[phase]}…
-                    </>
-                  )}
+                  <Loader2 className="size-4 animate-spin" /> Loading template…
                 </Centered>
-              </div>
-            )}
-            {tab === "terminal" && (
-              <Terminal logs={sandbox.logs} notIsolated={isolated === false} />
-            )}
-          </div>
-        </section>
-      </main>
+              )}
+            </div>
+          </section>
+
+          <section aria-label="Preview and terminal" className={PANEL}>
+            <div className={cn(PANEL_HEADER, "gap-1 px-1.5")} role="tablist">
+              <TabButton
+                active={tab === "preview"}
+                onClick={() => setTab("preview")}
+                icon={<Globe className="size-3.5" />}
+              >
+                Preview
+              </TabButton>
+              <TabButton
+                active={tab === "terminal"}
+                onClick={() => setTab("terminal")}
+                icon={<SquareTerminal className="size-3.5" />}
+              >
+                Terminal
+              </TabButton>
+              <span className="flex-1" />
+              <button
+                type="button"
+                title="Reload the preview"
+                aria-label="Reload the preview"
+                onClick={sandbox.reloadPreview}
+                disabled={phase !== "ready"}
+                className={ICON_BUTTON}
+              >
+                <RotateCw className="size-3.5" />
+              </button>
+            </div>
+            <div className="relative min-h-0 flex-1">
+              {/* The iframe stays mounted while the terminal is shown. */}
+              <div
+                ref={sandbox.previewRef}
+                className={cn(
+                  "absolute inset-0 bg-white",
+                  tab !== "preview" && "invisible",
+                )}
+              />
+              {tab === "preview" && phase !== "ready" && (
+                <div className="absolute inset-0 bg-panel">
+                  <Centered>
+                    {isolated === false ? (
+                      "This page isn't cross-origin isolated, so Wasmer can't run here."
+                    ) : phase === "error" ? (
+                      "The dev server isn't running — see the terminal, or Restart."
+                    ) : (
+                      <>
+                        <Loader2 className="size-4 animate-spin" /> {PHASE_LABEL[phase]}…
+                      </>
+                    )}
+                  </Centered>
+                </div>
+              )}
+              {tab === "terminal" && (
+                <Terminal logs={sandbox.logs} notIsolated={isolated === false} />
+              )}
+            </div>
+          </section>
+        </main>
+      )}
     </div>
   );
 }
