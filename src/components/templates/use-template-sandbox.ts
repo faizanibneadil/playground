@@ -49,7 +49,9 @@ function reloadIframe(iframe: HTMLIFrameElement | null) {
 /**
  * Boots a template in a Wasmer sandbox once the page is cross-origin
  * isolated and its files are loaded, keeps the sandbox's files in sync with
- * the editor, and exposes the preview iframe's container.
+ * the editor, and exposes the preview iframe's container. The sandbox
+ * lives as long as the hook (above the workspace panels), so closing and
+ * reopening the Preview panel only re-attaches the iframe.
  */
 export function useTemplateSandbox({
   files,
@@ -66,6 +68,7 @@ export function useTemplateSandbox({
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
   const [run, setRun] = useState(0);
+  /** Where the preview iframe goes: the Preview panel, while it's open. */
   const previewRef = useRef<HTMLDivElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const sandboxRef = useRef<TemplateSandbox | null>(null);
@@ -171,7 +174,12 @@ export function useTemplateSandbox({
     status,
     logs,
     dirty,
-    previewRef,
+    /** Callback ref for the element that shows the preview. */
+    attachPreview: (el: HTMLDivElement | null) => {
+      previewRef.current = el;
+      if (el && iframeRef.current && iframeRef.current.parentElement !== el)
+        el.replaceChildren(iframeRef.current);
+    },
     restart: () => setRun((n) => n + 1),
     reloadPreview: () => reloadIframe(iframeRef.current),
   };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TemplatePlayground } from "@/components/templates/TemplatePlayground";
+import { Suspense } from "react";
+import { TemplateWorkspace } from "@/components/templates/TemplateWorkspace";
 import { getTemplate, TEMPLATES } from "@/lib/templates";
 
 // Only the known templates exist — every one is pre-rendered for the static export.
@@ -30,7 +31,10 @@ export async function generateMetadata({
   };
 }
 
-/** /templates/<slug> — one Vite template, running in a Wasmer sandbox. */
+/**
+ * /templates/<slug> — one Vite template in the playground (the same one as
+ * the languages), its dev server running in a Wasmer sandbox.
+ */
 export default async function TemplatePage({
   params,
 }: {
@@ -39,5 +43,11 @@ export default async function TemplatePage({
   const { template } = await params;
   const t = getTemplate(template);
   if (!t) notFound();
-  return <TemplatePlayground slug={t.slug} />;
+  return (
+    <div className="h-dvh">
+      <Suspense fallback={null}>
+        <TemplateWorkspace slug={t.slug} />
+      </Suspense>
+    </div>
+  );
 }

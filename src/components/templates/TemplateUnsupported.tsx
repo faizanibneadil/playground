@@ -1,22 +1,11 @@
 "use client";
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Copy,
-  FlaskConical,
-  Info,
-  MonitorX,
-} from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Copy, FlaskConical, Info, MonitorX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { buttonVariants } from "@/components/ui/button";
 import { getLanguage, type LanguageDef } from "@/lib/languages";
 import type { TemplateDef } from "@/lib/templates";
-import { cn } from "@/lib/utils";
 import type { TemplateSupportProblem } from "@/lib/wasmer/support";
 
 /** Seconds before the page switches to the closest playground by itself. */
@@ -68,10 +57,11 @@ function alternativesFor(template: TemplateDef): LanguageDef[] {
 }
 
 /**
- * Shown instead of the editor and preview when the browser can't run the
- * template sandbox: says why, and moves the visitor to the closest language
+ * Shown in the template playground's Preview panel when the browser can't
+ * run the template sandbox: says why, and moves the visitor to the closest language
  * playground (which runs in every browser) unless they choose to stay.
  */
+// Plain links (full loads): they leave this cross-origin isolated page.
 export function TemplateUnsupported({
   template,
   problem,
@@ -79,7 +69,6 @@ export function TemplateUnsupported({
   template: TemplateDef;
   problem: TemplateSupportProblem;
 }) {
-  const router = useRouter();
   const [primary, ...others] = alternativesFor(template);
   const primaryHref = `/${primary.slug}/`;
   const [secondsLeft, setSecondsLeft] = useState<number | null>(AUTO_SWITCH_SECONDS);
@@ -93,21 +82,22 @@ export function TemplateUnsupported({
   useEffect(() => {
     if (secondsLeft === null) return;
     if (secondsLeft <= 0) {
-      router.push(primaryHref);
+      // A full load: leaves this cross-origin isolated page behind.
+      window.location.assign(primaryHref);
       return;
     }
     const timer = window.setTimeout(() => setSecondsLeft(secondsLeft - 1), 1000);
     return () => window.clearTimeout(timer);
-  }, [secondsLeft, router, primaryHref]);
+  }, [secondsLeft, primaryHref]);
 
   return (
-    <div className="flex min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+    <div className="flex min-h-full p-3">
       <section
         role="alert"
         onPointerDown={stay}
         onKeyDown={stay}
         aria-labelledby="template-unsupported-title"
-        className="m-auto w-full max-w-xl rounded-xl border border-border bg-panel p-6 shadow-panel"
+        className="m-auto w-full max-w-xl rounded-xl border border-border bg-background p-5"
       >
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-warning/30 bg-warning/10 text-warning">
@@ -135,7 +125,7 @@ export function TemplateUnsupported({
             It runs right here in your browser, with a live preview, no install needed.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Link href={primaryHref} className={buttonVariants({ size: "lg" })}>
+            <a href={primaryHref} className={buttonVariants({ size: "lg" })}>
               <LanguageIcon
                 icon={primary.icon}
                 monogram={primary.monogram}
@@ -144,7 +134,7 @@ export function TemplateUnsupported({
               />
               Open {primary.name} playground
               <ArrowRight className="size-4" />
-            </Link>
+            </a>
             {secondsLeft !== null && (
               <button
                 type="button"
@@ -166,7 +156,7 @@ export function TemplateUnsupported({
           <p className="text-xs font-medium text-muted-foreground">Other playgrounds</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {others.map((lang) => (
-              <Link
+              <a
                 key={lang.slug}
                 href={`/${lang.slug}/`}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -178,7 +168,7 @@ export function TemplateUnsupported({
                   className="size-3.5"
                 />
                 {lang.name}
-              </Link>
+              </a>
             ))}
           </div>
         </div>
@@ -191,17 +181,6 @@ export function TemplateUnsupported({
             the latest Firefox works.
           </p>
         </div>
-
-        <Link
-          href="/templates/"
-          className={cn(
-            buttonVariants({ variant: "link", size: "sm" }),
-            "mt-3 px-0 text-muted-foreground",
-          )}
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to templates
-        </Link>
       </section>
     </div>
   );

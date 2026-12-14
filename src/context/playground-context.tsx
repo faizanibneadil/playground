@@ -104,12 +104,14 @@ function starterState(
   lang: LanguageDef,
 ): Pick<PlaygroundState, "language" | "files" | "folders" | "openTabs" | "activePath"> {
   const files = lang.starter.map((f) => ({ ...f }));
+  const activePath = lang.openFirst ?? lang.entry;
   return {
     language: lang.slug,
     files,
     folders: [],
-    openTabs: files.map((f) => f.path),
-    activePath: lang.openFirst ?? lang.entry,
+    // A template has a whole project of files: open only the one to edit.
+    openTabs: lang.template ? [activePath] : files.map((f) => f.path),
+    activePath,
   };
 }
 

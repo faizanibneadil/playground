@@ -42,7 +42,8 @@ function SoonItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
 }
 
 /**
- * App navigation: Home (the landing page), Templates (the Vite starters),
+ * App navigation: Home (the landing page), Templates (the playground with
+ * the React Vite template; every template is in its Languages panel),
  * plus Courses, which isn't built yet. `beforeLeave` can veto leaving
  * (unsaved work).
  */
@@ -62,6 +63,11 @@ export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
         title="Home"
         onClick={(e) => {
           if (!onHome && beforeLeave && !beforeLeave()) e.preventDefault();
+          // Leaving a (cross-origin isolated) template page: a full load.
+          else if (onTemplates) {
+            e.preventDefault();
+            window.location.assign("/");
+          }
         }}
         className={cn(
           ITEM,
@@ -73,8 +79,10 @@ export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
         <House className="size-3.5" />
         <span className="hidden sm:inline">Home</span>
       </Link>
-      <Link
-        href="/templates/"
+      {/* A plain link: template pages are cross-origin isolated
+          (public/_headers), which only a full page load picks up. */}
+      <a
+        href="/templates/react/"
         aria-current={onTemplates ? "page" : undefined}
         aria-label="Templates"
         title="Templates"
@@ -90,7 +98,7 @@ export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
       >
         <LayoutTemplate className="size-3.5" />
         <span className="hidden sm:inline">Templates</span>
-      </Link>
+      </a>
       <SoonItem icon={BookOpen} label="Courses" />
     </nav>
   );

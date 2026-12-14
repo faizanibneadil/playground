@@ -16,12 +16,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
-    {
-      url: `${SITE_URL}/templates/`,
-      lastModified,
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
     ...TEMPLATES.map((t) => ({
       url: `${SITE_URL}/templates/${t.slug}/`,
       lastModified,

@@ -9,9 +9,14 @@
  *     script  → JS/TS executed in a module Web Worker, console → Output
  *     python  → Pyodide (CPython compiled to WASM) in a Web Worker
  *     sql     → SQLite (sql.js, WASM) in the browser
+ *     vite    → a Vite starter template running as a real Vite dev server
+ *               in a Wasmer sandbox (see src/lib/wasmer). Templates open in
+ *               the same playground as the languages, at /templates/<slug>.
  */
 
-export type RuntimeKind = "web" | "react" | "script" | "python" | "sql";
+import { getTemplate, type TemplateDef } from "./templates";
+
+export type RuntimeKind = "web" | "react" | "script" | "python" | "sql" | "vite";
 
 export interface ProjectFile {
   path: string;
@@ -32,6 +37,8 @@ export interface LanguageDef {
    * starter tells you to edit src/App.jsx, not the bootstrapping main.jsx). */
   openFirst?: string;
   starter: ProjectFile[];
+  /** Set for a Vite template: its slug in src/lib/templates. */
+  template?: string;
 }
 
 const HTML_STARTER: ProjectFile[] = [
@@ -293,7 +300,47 @@ export const DEFAULT_LANGUAGE = "html";
 
 const BY_SLUG = new Map(LANGUAGES.map((l) => [l.slug, l]));
 
+/* ---- Vite templates as playground "languages" -------------------- */
+
+/** A template's playground slug, also its URL path: templates/<slug>. */
+export const TEMPLATE_PREFIX = "templates/";
+export const templateLanguageSlug = (templateSlug: string) =>
+  `${TEMPLATE_PREFIX}${templateSlug}`;
+
+/** A template's editable files, known once its bundle has loaded (see
+ * src/lib/template-files). Until then its starter is empty. */
+const templateStarters = new Map<string, ProjectFile[]>();
+const templateDefs = new Map<string, LanguageDef>();
+
+export function setTemplateStarter(templateSlug: string, files: ProjectFile[]) {
+  templateStarters.set(templateSlug, files);
+  templateDefs.delete(templateSlug);
+}
+
+function templateLanguage(t: TemplateDef): LanguageDef {
+  const cached = templateDefs.get(t.slug);
+  if (cached) return cached;
+  const def: LanguageDef = {
+    slug: templateLanguageSlug(t.slug),
+    name: `${t.name} ${t.language === "TypeScript" ? "TS" : "JS"}`,
+    icon: t.icon,
+    monogram: t.name.slice(0, 2),
+    color: t.color,
+    runtime: "vite",
+    entry: t.openFirst,
+    openFirst: t.openFirst,
+    starter: templateStarters.get(t.slug) ?? [],
+    template: t.slug,
+  };
+  templateDefs.set(t.slug, def);
+  return def;
+}
+
 export function getLanguage(slug: string | null | undefined): LanguageDef {
+  if (slug?.startsWith(TEMPLATE_PREFIX)) {
+    const template = getTemplate(slug.slice(TEMPLATE_PREFIX.length));
+    if (template) return templateLanguage(template);
+  }
   return BY_SLUG.get(slug ?? "") ?? (BY_SLUG.get(DEFAULT_LANGUAGE) as LanguageDef);
 }
 

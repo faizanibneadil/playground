@@ -2,6 +2,7 @@
 
 import { Globe, SquareTerminal } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
+import { TemplateOutputPanel } from "@/components/templates/TemplateOutputPanel";
 import { usePlayground } from "@/context/playground-context";
 import { hasTheoryContent } from "@/lib/theory";
 import { AiChatPanel } from "./AiChatPanel";
@@ -15,6 +16,9 @@ import { TopBar } from "./TopBar";
 import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
 
 /**
+ * The same playground serves every language and every Vite template
+ * (/templates/<slug>, see components/templates/TemplateWorkspace).
+ *
  * Layout: top bar, then a horizontally scrollable row of panel cards —
  * Files | Editor | Preview/Output | AI Chat | Theory. Each card can be
  * resized (the workspace grows and scrolls rather than squeezing the
@@ -32,14 +36,17 @@ export function Playground() {
           panels={{
             files: <FileExplorer />,
             editor: <EditorPanel />,
-            output: <OutputPanel />,
+            // A Vite template runs its dev server instead (same panel slot).
+            output: lang.template ? <TemplateOutputPanel /> : <OutputPanel />,
             ai: <AiChatPanel />,
             theory: <TheoryCard />,
           }}
           rails={{
             // Same icon the open panel's header shows.
             output:
-              lang.runtime === "web" || lang.runtime === "react"
+              lang.runtime === "web" ||
+              lang.runtime === "react" ||
+              lang.runtime === "vite"
                 ? { label: "Preview", icon: Globe }
                 : { label: "Output", icon: SquareTerminal },
           }}

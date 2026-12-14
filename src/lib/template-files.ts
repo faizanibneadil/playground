@@ -1,4 +1,4 @@
-import type { ProjectFile } from "@/lib/languages";
+import { type ProjectFile, setTemplateStarter } from "@/lib/languages";
 import { type TemplateBundle, templateBundleUrl } from "@/lib/templates";
 
 /** Folder of playground plumbing inside a template (its start script). */
@@ -50,4 +50,24 @@ export async function loadTemplateFiles(slug: string, signal?: AbortSignal) {
   }
   editable.sort((a, b) => compareTreePaths(a.path, b.path));
   return { all, editable } satisfies TemplateFiles;
+}
+
+const loaded = new Map<string, TemplateFiles>();
+
+/** A template's files if they've already been loaded in this page. */
+export function peekTemplateFiles(slug: string): TemplateFiles | null {
+  return loaded.get(slug) ?? null;
+}
+
+/**
+ * Loads a template once per page and registers its editable files as the
+ * starter of its playground (see getLanguage in src/lib/languages).
+ */
+export async function loadTemplate(slug: string, signal?: AbortSignal) {
+  const cached = loaded.get(slug);
+  if (cached) return cached;
+  const files = await loadTemplateFiles(slug, signal);
+  loaded.set(slug, files);
+  setTemplateStarter(slug, files.editable);
+  return files;
 }

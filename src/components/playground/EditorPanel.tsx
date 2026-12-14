@@ -37,7 +37,7 @@ const MONACO_FORMATTABLE = new Set([
 ]);
 
 export function EditorPanel() {
-  const { state, actions } = usePlayground();
+  const { state, lang, actions } = usePlayground();
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const { activePath } = state;
   const canFormat = activePath
@@ -80,6 +80,9 @@ export function EditorPanel() {
               files={state.files}
               activePath={activePath}
               onChange={(path, value) => actions.setFileContent(path, value)}
+              // A template's dependencies aren't installed here: their types
+              // are unknown, so only syntax errors are reported.
+              typeCheck={!lang.template}
             />
           </div>
         ) : (
