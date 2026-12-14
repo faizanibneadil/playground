@@ -859,8 +859,9 @@ function CompactWorkspace({
             aria-label={`${page.label} (${i + 1} of ${pages.length})`}
             aria-hidden={i !== active || undefined}
             inert={i !== active}
+            // The same card as on desktop, inside the same gutter.
             className={cn(
-              "absolute inset-0 overflow-hidden border-y border-border bg-panel",
+              "absolute inset-x-2 top-0 bottom-2 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
               i !== active && "invisible",
             )}
           >

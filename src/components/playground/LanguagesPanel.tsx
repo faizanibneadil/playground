@@ -125,7 +125,7 @@ export function LanguagesPanel() {
       className={cn(
         "flex h-full shrink-0 flex-col overflow-hidden bg-panel",
         compact
-          ? // Phones: the page fills the screen-wide slide it sits in.
+          ? // Phones: fills the card it sits in (the card has the border).
             "w-full"
           : // Same card as every other panel.
             cn(
