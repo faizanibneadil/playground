@@ -770,6 +770,19 @@ function CompactWorkspace({
     if (layout && activeId) layout.compactPage.current = activeId;
   }, [layout, activeId]);
 
+  // Leaving a page drops its focus, so the phone keyboard opened by the
+  // editor (or any field) doesn't stay up over the next page.
+  useEffect(() => {
+    const focused = document.activeElement;
+    const page = focused?.closest("[data-compact] > [data-panel]");
+    if (
+      page &&
+      page.getAttribute("data-panel") !== activeId &&
+      focused instanceof HTMLElement
+    )
+      focused.blur();
+  }, [activeId]);
+
   const goTo = (index: number, behavior: ScrollBehavior = "smooth") => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
