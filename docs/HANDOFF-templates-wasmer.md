@@ -7,12 +7,31 @@ in the browser with the Wasmer JS SDK (`@wasmer/sdk`). Work only on branch
 `templates-wasmer`. Features are done waterfall-style: build one, QA it,
 then the next; deploy a Cloudflare preview after each.
 
+## Templates live in the main playground (2026-12-14)
+The user doesn't want a separate template playground. Templates now open in
+the same playground as the languages (Files, Editor, Agent, Theory, Shortcuts
+all as before):
+- `src/lib/languages.ts`: a template is a playground "language" with slug
+  `templates/<slug>` and runtime `vite`; its starter is the template's
+  editable files, registered by `loadTemplate` (`src/lib/template-files.ts`).
+- `/templates/<slug>/` renders `TemplateWorkspace`: loads the bundle, then
+  `PlaygroundProvider` + `TemplateRunProvider` (support check, COI reload,
+  Wasmer sandbox above the panels) + the normal `Playground`.
+- The Preview/Output slot is `TemplateOutputPanel` (preview + terminal,
+  restart, reload); unsupported browsers see `TemplateUnsupported` there.
+- The Languages panel ("Languages & templates") lists all 16 templates under
+  a Templates heading. Moving between a template and a language is a full
+  page load (template pages are cross-origin isolated).
+- Removed: `TemplatePlayground`, `TemplateFileTree`, the `/templates`
+  listing (now a redirect to `/templates/react/`). Header Templates →
+  `/templates/react/`.
+
 ## Status
 | # | Feature | State |
 |---|---------|-------|
 | F1 | Template catalog (`scripts/prepare-templates.mjs` → `public/runtimes/templates/<slug>.json`, metadata `src/lib/templates.ts`) | ✅ done, committed |
 | F2 | Header Templates link (`TopNav.tsx`) + `/templates` page + sitemap | ✅ done, committed |
-| F3 | `/templates/[template]` page: file tree + Monaco (self-hosted), COOP/COEP (`public/_headers`, dev headers in `next.config.ts`), Wasmer SDK self-hosted by `scripts/prepare-runtimes.mjs` | ✅ done, committed |
+| F3 | `/templates/[template]` page (now the main playground, see above): Monaco self-hosted, COOP/COEP (`public/_headers`, dev headers in `next.config.ts`), Wasmer SDK self-hosted by `scripts/prepare-runtimes.mjs` | ✅ done, committed |
 | F4 | Run the template in Wasmer in the page: `src/lib/wasmer/template-sandbox.ts`, `src/components/templates/use-template-sandbox.ts`, preview/terminal UI in `TemplatePlayground.tsx` | ✅ done — all 16 templates boot; edit → preview reload verified |
 | F5 | Cloudflare preview deployment | ❌ blocked (see below) |
 
