@@ -688,20 +688,47 @@ export function Workspace({
 /** A horizontal swipe shorter than this (px) is not a panel switch. */
 const SWIPE_DISTANCE = 50;
 
-/** True if `el` (or an element between it and the workspace) can still
- * scroll sideways in the swipe's direction: that swipe is for it. */
-function scrollsSideways(el: Element | null, stop: Element, towardsEnd: boolean) {
+/** Room (px) an element can still scroll sideways, back and forward. */
+interface SideRoom {
+  back: number;
+  forward: number;
+}
+
+/** Elements that scroll sideways on their own instead of with overflow
+ * (the Monaco editor: `overflow: hidden` and its own scroll position). */
+const sideScrollers = new WeakMap<Element, () => SideRoom>();
+
+/** Lets a swipe on the phone layout scroll `el` sideways before it moves to
+ * the next panel. Returns the function that unregisters it. */
+export function registerSideScroller(el: Element, room: () => SideRoom) {
+  sideScrollers.set(el, room);
+  return () => {
+    sideScrollers.delete(el);
+  };
+}
+
+/** Which ways `el` (or an element between it and the workspace) can still
+ * scroll sideways: a swipe that way is for it, not a panel switch. Read
+ * when the touch starts, so the swipe that reaches an edge doesn't also
+ * switch panel; the next one does. */
+function sideScrollRoom(el: Element | null, stop: Element) {
+  const can = { back: false, forward: false };
   for (let node = el; node && node !== stop; node = node.parentElement) {
+    const custom = sideScrollers.get(node);
+    if (custom) {
+      const room = custom();
+      can.back ||= room.back > 1;
+      can.forward ||= room.forward > 1;
+      continue;
+    }
     if (!(node instanceof HTMLElement) || node.scrollWidth <= node.clientWidth + 1)
       continue;
     const overflow = getComputedStyle(node).overflowX;
     if (overflow !== "auto" && overflow !== "scroll") continue;
-    const room = towardsEnd
-      ? node.scrollWidth - node.clientWidth - node.scrollLeft
-      : node.scrollLeft;
-    if (room > 1) return true;
+    can.back ||= node.scrollLeft > 1;
+    can.forward ||= node.scrollWidth - node.clientWidth - node.scrollLeft > 1;
   }
-  return false;
+  return can;
 }
 
 /**
@@ -780,14 +807,18 @@ function CompactWorkspace({
   // Swipes over content that eats touch gestures (the Monaco editor) never
   // reach native scrolling: detect them here, in the capture phase, so a
   // left / right swipe anywhere moves one panel. Content that scrolls
-  // sideways itself (wide output, code blocks) keeps the swipe until it
-  // reaches its edge.
+  // sideways itself (long code lines, wide output, code blocks) keeps the
+  // swipe until it reaches its edge.
   // biome-ignore lint/correctness/useExhaustiveDependencies: goTo only reads refs and the page count.
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    let start: { x: number; y: number; page: number; target: Element | null } | null =
-      null;
+    let start: {
+      x: number;
+      y: number;
+      page: number;
+      room: { back: boolean; forward: boolean };
+    } | null = null;
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
         start = null;
@@ -798,7 +829,7 @@ function CompactWorkspace({
         x: t.clientX,
         y: t.clientY,
         page: activeRef.current,
-        target: e.target as Element | null,
+        room: sideScrollRoom(e.target as Element | null, scroller),
       };
     };
     const onEnd = (e: TouchEvent) => {
@@ -811,7 +842,7 @@ function CompactWorkspace({
       if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       // Finger moving left = next panel.
       const forward = dx < 0;
-      if (scrollsSideways(from.target, scroller, forward)) return;
+      if (forward ? from.room.forward : from.room.back) return;
       goTo(from.page + (forward ? 1 : -1));
     };
     const onCancel = () => {

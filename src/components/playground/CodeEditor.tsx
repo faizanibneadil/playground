@@ -11,6 +11,7 @@ import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE, lineHeightFor } from "@/lib/monac
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
+import { registerSideScroller } from "./workspace";
 
 export interface CodeEditorHandle {
   /** Runs Monaco's built-in "Format Document" (same as Shift+Alt+F). */
@@ -265,6 +266,20 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           // The self-hosted fallback font may finish loading after Monaco
           // measured its glyphs — re-measure so the cursor lines up.
           void document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
+
+          // On phones a sideways swipe over long lines scrolls the code
+          // until its edge before it switches panel (see workspace.tsx).
+          const node = editorInstance.getDomNode();
+          if (node) {
+            const unregister = registerSideScroller(node, () => {
+              const left = editorInstance.getScrollLeft();
+              const max =
+                editorInstance.getScrollWidth() -
+                editorInstance.getLayoutInfo().contentWidth;
+              return { back: left, forward: max - left };
+            });
+            editorInstance.onDidDispose(unregister);
+          }
 
           registerAutoCloseTag(monaco, editorInstance, "html");
           registerTagRenameSync(monaco, "html");
