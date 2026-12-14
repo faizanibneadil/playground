@@ -13,7 +13,6 @@ import {
   type ReactNode,
   useContext,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -34,11 +33,11 @@ import { cn } from "@/lib/utils";
  * visibility are remembered in localStorage.
  *
  * Phones (narrower than COMPACT_BELOW, or in landscape: a short touch
- * screen) get a different layout: every panel is
- * always open and exactly one screen wide (default = min = max = the device
- * width), with no rails, resize handles, close or maximize buttons. Swiping
- * left / right moves one panel at a time, and a pager bar under the panels
- * names them and jumps to one on tap. The desktop layout is unchanged.
+ * screen) get a different layout: one panel at a time, exactly one screen
+ * wide, with no rails, resize handles, close or maximize buttons. The editor
+ * is open first; swiping left / right opens the next / previous panel and
+ * closes the current one, and a pager bar under it names the panels and
+ * opens one on tap. The desktop layout is unchanged.
  */
 
 export type PanelId = "files" | "editor" | "output" | "ai" | "theory";
@@ -276,9 +275,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
   const [locked, setLocked] = useState<PanelId | null>(null);
-  // The phone layout's current page. Kept here, not in CompactWorkspace, so
-  // it survives that layout being remounted (e.g. crossing COMPACT_BELOW).
-  const compactPage = useRef("editor");
+  // The phone layout's open page. Kept here, not in CompactWorkspace, so it
+  // survives that layout being remounted (e.g. crossing COMPACT_BELOW).
+  const [compactPage, setCompactPage] = useState("editor");
 
   const maximized = (id: PanelId) => {
     const spec = specOf(id);
@@ -336,15 +335,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  // Phones: every panel is always open and one screen wide. Opening one only
-  // swipes to it; closing and maximizing don't apply (the stored desktop
-  // layout is left as it was).
+  // Phones: one panel at a time, one screen wide. Opening one shows it (and
+  // closes the one shown); closing and maximizing don't apply (the stored
+  // desktop layout is left as it was). Every panel stays mounted, so
+  // isOpen is true for all of them.
   const value: WorkspaceContextValue = compact
     ? {
         isOpen: () => true,
-        open: (id) => scrollPanelIntoView(id),
+        open: (id) => setCompactPage(id),
         close: () => {},
-        toggle: (id) => scrollPanelIntoView(id),
+        toggle: (id) => setCompactPage(id),
         isMaximized: () => false,
         toggleMaximize: () => {},
         isLocked: () => false,
@@ -405,6 +405,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           viewport,
           compact,
           compactPage,
+          setCompactPage,
           locked: activeLock !== null,
         }}
       >
@@ -412,6 +413,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       </WorkspaceLayoutContext>
     </WorkspaceContext>
   );
+}
+
+/** True in the phone layout; false outside a WorkspaceProvider. */
+export function useCompactLayout() {
+  return useContext(WorkspaceLayoutContext)?.compact ?? false;
 }
 
 const WorkspaceLayoutContext = createContext<{
@@ -424,7 +430,8 @@ const WorkspaceLayoutContext = createContext<{
   /** Phone layout (see COMPACT_BELOW). */
   compact: boolean;
   /** Id of the page the phone layout shows (survives a remount). */
-  compactPage: React.RefObject<string>;
+  compactPage: string;
+  setCompactPage: (id: string) => void;
   /** A maximized panel is locked: the workspace doesn't scroll sideways. */
   locked: boolean;
 } | null>(null);
@@ -688,39 +695,13 @@ export function Workspace({
 /** A horizontal swipe shorter than this (px) is not a panel switch. */
 const SWIPE_DISTANCE = 50;
 
-/** Room (px) an element can still scroll sideways, back and forward. */
-interface SideRoom {
-  back: number;
-  forward: number;
-}
-
-/** Elements that scroll sideways on their own instead of with overflow
- * (the Monaco editor: `overflow: hidden` and its own scroll position). */
-const sideScrollers = new WeakMap<Element, () => SideRoom>();
-
-/** Lets a swipe on the phone layout scroll `el` sideways before it moves to
- * the next panel. Returns the function that unregisters it. */
-export function registerSideScroller(el: Element, room: () => SideRoom) {
-  sideScrollers.set(el, room);
-  return () => {
-    sideScrollers.delete(el);
-  };
-}
-
 /** Which ways `el` (or an element between it and the workspace) can still
- * scroll sideways: a swipe that way is for it, not a panel switch. Read
- * when the touch starts, so the swipe that reaches an edge doesn't also
- * switch panel; the next one does. */
+ * scroll sideways (wide output, code blocks): a swipe that way is for it,
+ * not a panel switch. Read when the touch starts, so the swipe that reaches
+ * an edge doesn't also switch panel; the next one does. */
 function sideScrollRoom(el: Element | null, stop: Element) {
   const can = { back: false, forward: false };
   for (let node = el; node && node !== stop; node = node.parentElement) {
-    const custom = sideScrollers.get(node);
-    if (custom) {
-      const room = custom();
-      can.back ||= room.back > 1;
-      can.forward ||= room.forward > 1;
-      continue;
-    }
     if (!(node instanceof HTMLElement) || node.scrollWidth <= node.clientWidth + 1)
       continue;
     const overflow = getComputedStyle(node).overflowX;
@@ -732,11 +713,14 @@ function sideScrollRoom(el: Element | null, stop: Element) {
 }
 
 /**
- * The phone layout: every panel open and exactly one screen wide, side by
- * side in a scroll-snapping row. Swiping left / right moves one panel; the
- * pager bar underneath shows where you are and jumps to a panel on tap.
- * The Languages & templates picker is the first page; the editor is the one
- * shown first.
+ * The phone layout: one panel at a time, screen wide. The editor is open
+ * first and every other panel is closed; swiping left / right opens the
+ * next / previous panel and closes the current one. The pager bar
+ * underneath names the panels and opens one on tap. The Languages &
+ * templates picker is the first page.
+ *
+ * Closed pages stay mounted (hidden and inert), so the editor keeps its
+ * cursor and the preview doesn't reload when you come back to it.
  */
 function CompactWorkspace({
   panels,
@@ -748,8 +732,8 @@ function CompactWorkspace({
   leading?: ReactNode;
 }) {
   const layout = useContext(WorkspaceLayoutContext);
-  const width = layout?.viewport ?? 0;
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
   const pages = [
     ...(leading ? [{ id: "languages", label: "Langs", node: leading }] : []),
     ...PANELS.map((spec) => ({
@@ -758,19 +742,24 @@ function CompactWorkspace({
       node: panels[spec.id],
     })),
   ];
-  // Starts on the page shown last (the editor at first).
-  const [active, setActive] = useState(() => {
-    const last = pages.findIndex((p) => p.id === layout?.compactPage.current);
-    return Math.max(0, last >= 0 ? last : pages.findIndex((p) => p.id === "editor"));
-  });
+  const editorIndex = Math.max(
+    0,
+    pages.findIndex((p) => p.id === "editor"),
+  );
+  const found = pages.findIndex((p) => p.id === layout?.compactPage);
+  const active = found >= 0 ? found : editorIndex;
   const activeRef = useRef(active);
   activeRef.current = active;
   const activeId = pages[active]?.id;
-  useEffect(() => {
-    if (layout && activeId) layout.compactPage.current = activeId;
-  }, [layout, activeId]);
 
-  // Leaving a page drops its focus, so the phone keyboard opened by the
+  const goTo = (index: number) => {
+    const i = Math.min(pages.length - 1, Math.max(0, index));
+    layout?.setCompactPage(pages[i].id);
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+
+  // Closing a page drops its focus, so the phone keyboard opened by the
   // editor (or any field) doesn't stay up over the next page.
   useEffect(() => {
     const focused = document.activeElement;
@@ -783,49 +772,21 @@ function CompactWorkspace({
       focused.blur();
   }, [activeId]);
 
-  const goTo = (index: number, behavior: ScrollBehavior = "smooth") => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    const i = Math.min(pages.length - 1, Math.max(0, index));
-    scroller.scrollTo({ left: i * scroller.clientWidth, behavior });
-    setActive(i);
-  };
-
-  // Start on the editor, and stay on the same page when the width changes
-  // (rotating the phone).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-align only when the page width changes.
-  useLayoutEffect(() => {
-    goTo(activeRef.current, "instant");
-  }, [width]);
-
-  // Track the page in view (native swipes, momentum, keyboard).
+  // Keep the current pager button in the middle of the bar when the bar
+  // is wider than the screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the open page changes.
   useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const i = Math.round(scroller.scrollLeft / Math.max(1, scroller.clientWidth));
-        if (i !== activeRef.current) setActive(i);
-      });
-    };
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      scroller.removeEventListener("scroll", onScroll);
-    };
-  }, []);
+    const button = navRef.current?.querySelector<HTMLElement>("[aria-current]");
+    button?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [activeId]);
 
-  // Swipes over content that eats touch gestures (the Monaco editor) never
-  // reach native scrolling: detect them here, in the capture phase, so a
-  // left / right swipe anywhere moves one panel. Content that scrolls
-  // sideways itself (long code lines, wide output, code blocks) keeps the
-  // swipe until it reaches its edge.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: goTo only reads refs and the page count.
+  // Swipes are detected here, in the capture phase, so a left / right swipe
+  // anywhere (the Monaco editor too) opens the next / previous panel.
+  // Content that scrolls sideways itself (wide output, code blocks) keeps
+  // the swipe until it reaches its edge.
   useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
+    const container = containerRef.current;
+    if (!container) return;
     let start: {
       x: number;
       y: number;
@@ -842,7 +803,7 @@ function CompactWorkspace({
         x: t.clientX,
         y: t.clientY,
         page: activeRef.current,
-        room: sideScrollRoom(e.target as Element | null, scroller),
+        room: sideScrollRoom(e.target as Element | null, container),
       };
     };
     const onEnd = (e: TouchEvent) => {
@@ -856,28 +817,28 @@ function CompactWorkspace({
       // Finger moving left = next panel.
       const forward = dx < 0;
       if (forward ? from.room.forward : from.room.back) return;
-      goTo(from.page + (forward ? 1 : -1));
+      goToRef.current(from.page + (forward ? 1 : -1));
     };
     const onCancel = () => {
       start = null;
     };
-    scroller.addEventListener("touchstart", onStart, { capture: true, passive: true });
-    scroller.addEventListener("touchend", onEnd, { capture: true, passive: true });
-    scroller.addEventListener("touchcancel", onCancel, { capture: true, passive: true });
+    container.addEventListener("touchstart", onStart, { capture: true, passive: true });
+    container.addEventListener("touchend", onEnd, { capture: true, passive: true });
+    container.addEventListener("touchcancel", onCancel, { capture: true, passive: true });
     return () => {
-      scroller.removeEventListener("touchstart", onStart, { capture: true });
-      scroller.removeEventListener("touchend", onEnd, { capture: true });
-      scroller.removeEventListener("touchcancel", onCancel, { capture: true });
+      container.removeEventListener("touchstart", onStart, { capture: true });
+      container.removeEventListener("touchend", onEnd, { capture: true });
+      container.removeEventListener("touchcancel", onCancel, { capture: true });
     };
-  }, [pages.length]);
+  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
-        ref={scrollerRef}
+        ref={containerRef}
         data-workspace-scroller
         data-compact
-        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative min-h-0 flex-1 overflow-hidden"
       >
         {pages.map((page, i) => (
           <section
@@ -885,33 +846,41 @@ function CompactWorkspace({
             data-panel={page.id}
             aria-roledescription="slide"
             aria-label={`${page.label} (${i + 1} of ${pages.length})`}
-            style={{ width, minWidth: width, maxWidth: width }}
-            className="h-full shrink-0 snap-start snap-always overflow-hidden border-y border-border bg-panel"
+            aria-hidden={i !== active || undefined}
+            inert={i !== active}
+            className={cn(
+              "absolute inset-0 overflow-hidden border-y border-border bg-panel",
+              i !== active && "invisible",
+            )}
           >
             {page.node}
           </section>
         ))}
       </div>
       <nav
+        ref={navRef}
         aria-label="Panels"
-        className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t [@media(max-height:500px)]:h-8 border-border bg-background [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t border-border bg-background [scrollbar-width:none] [@media(max-height:500px)]:h-8 [&::-webkit-scrollbar]:hidden"
       >
-        {pages.map((page, i) => (
-          <button
-            key={page.id}
-            type="button"
-            aria-current={i === active || undefined}
-            onClick={() => goTo(i)}
-            className={cn(
-              "relative min-w-0 flex-1 shrink-0 truncate px-1 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent",
-              i === active
-                ? "text-foreground after:absolute after:inset-x-3 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
-                : "text-muted-foreground",
-            )}
-          >
-            {page.label}
-          </button>
-        ))}
+        {/* Centred in the bar; scrolls (from its start) if it can't fit. */}
+        <div className="mx-auto flex shrink-0 items-stretch">
+          {pages.map((page, i) => (
+            <button
+              key={page.id}
+              type="button"
+              aria-current={i === active || undefined}
+              onClick={() => goTo(i)}
+              className={cn(
+                "relative shrink-0 px-2.5 text-[11px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:bg-accent min-[360px]:px-3.5",
+                i === active
+                  ? "text-foreground after:absolute after:inset-x-2 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
+                  : "text-muted-foreground",
+              )}
+            >
+              {page.label}
+            </button>
+          ))}
+        </div>
       </nav>
     </div>
   );
