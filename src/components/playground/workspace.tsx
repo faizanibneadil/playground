@@ -276,6 +276,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
   const [locked, setLocked] = useState<PanelId | null>(null);
+  // The phone layout's current page. Kept here, not in CompactWorkspace, so
+  // it survives that layout being remounted (e.g. crossing COMPACT_BELOW).
+  const compactPage = useRef("editor");
 
   const maximized = (id: PanelId) => {
     const spec = specOf(id);
@@ -401,6 +404,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           screen,
           viewport,
           compact,
+          compactPage,
           locked: activeLock !== null,
         }}
       >
@@ -419,6 +423,8 @@ const WorkspaceLayoutContext = createContext<{
   viewport: number;
   /** Phone layout (see COMPACT_BELOW). */
   compact: boolean;
+  /** Id of the page the phone layout shows (survives a remount). */
+  compactPage: React.RefObject<string>;
   /** A maximized panel is locked: the workspace doesn't scroll sideways. */
   locked: boolean;
 } | null>(null);
@@ -725,14 +731,17 @@ function CompactWorkspace({
       node: panels[spec.id],
     })),
   ];
-  const [active, setActive] = useState(() =>
-    Math.max(
-      0,
-      pages.findIndex((p) => p.id === "editor"),
-    ),
-  );
+  // Starts on the page shown last (the editor at first).
+  const [active, setActive] = useState(() => {
+    const last = pages.findIndex((p) => p.id === layout?.compactPage.current);
+    return Math.max(0, last >= 0 ? last : pages.findIndex((p) => p.id === "editor"));
+  });
   const activeRef = useRef(active);
   activeRef.current = active;
+  const activeId = pages[active]?.id;
+  useEffect(() => {
+    if (layout && activeId) layout.compactPage.current = activeId;
+  }, [layout, activeId]);
 
   const goTo = (index: number, behavior: ScrollBehavior = "smooth") => {
     const scroller = scrollerRef.current;
