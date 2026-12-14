@@ -61,7 +61,7 @@ export function Playground() {
 
 function Shortcuts() {
   const { state, actions } = usePlayground();
-  const { open } = useWorkspace();
+  const { open, compact } = useWorkspace();
 
   const run = useEffectEvent(() => void actions.refresh());
   useEffect(() => {
@@ -76,9 +76,11 @@ function Shortcuts() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // A saved project that comes with lesson notes opens the Theory panel.
+  // A saved project that comes with lesson notes opens the Theory panel. On
+  // phones every panel is already open and "open" would swipe to Theory:
+  // the project starts on the editor there.
   const showTheory = useEffectEvent(() => {
-    if (hasTheoryContent(state.theory)) open("theory");
+    if (!compact && hasTheoryContent(state.theory)) open("theory");
   });
   // Runs when a saved project loads.
   useEffect(() => {
