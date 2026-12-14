@@ -903,7 +903,7 @@ function CompactWorkspace({
             aria-current={i === active || undefined}
             onClick={() => goTo(i)}
             className={cn(
-              "relative min-w-0 flex-1 shrink-0 truncate px-2 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent",
+              "relative min-w-0 flex-1 shrink-0 truncate px-1 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent",
               i === active
                 ? "text-foreground after:absolute after:inset-x-3 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
                 : "text-muted-foreground",
