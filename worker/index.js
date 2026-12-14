@@ -17,6 +17,19 @@ function relay(upstream, extraHeaders = {}) {
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
+/** Clean 502 when the upstream can't be reached (instead of a Worker exception). */
+function badGateway(error) {
+  console.error("wasmer proxy upstream failed:", error);
+  return new Response("Bad Gateway: the Wasmer server could not be reached.", {
+    status: 502,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    },
+  });
+}
+
 export default {
   /**
    * @param {Request} request
@@ -32,14 +45,19 @@ export default {
           headers: { Allow: "POST" },
         });
       }
-      const upstream = await fetch(REGISTRY, {
-        method: "POST",
-        headers: {
-          "content-type": request.headers.get("content-type") ?? "application/json",
-          accept: request.headers.get("accept") ?? "*/*",
-        },
-        body: request.body,
-      });
+      let upstream;
+      try {
+        upstream = await fetch(REGISTRY, {
+          method: "POST",
+          headers: {
+            "content-type": request.headers.get("content-type") ?? "application/json",
+            accept: request.headers.get("accept") ?? "*/*",
+          },
+          body: request.body,
+        });
+      } catch (error) {
+        return badGateway(error);
+      }
       return relay(upstream, { "Cache-Control": "no-store" });
     }
 
@@ -52,11 +70,16 @@ export default {
           headers: { Allow: "GET, HEAD" },
         });
       }
-      const upstream = await fetch(CDN + webc[1], {
-        method: request.method,
-        headers: { accept: request.headers.get("accept") ?? "*/*" },
-        cf: { cacheEverything: true, cacheTtl: 31_536_000 },
-      });
+      let upstream;
+      try {
+        upstream = await fetch(CDN + webc[1], {
+          method: request.method,
+          headers: { accept: request.headers.get("accept") ?? "*/*" },
+          cf: { cacheEverything: true, cacheTtl: 31_536_000 },
+        });
+      } catch (error) {
+        return badGateway(error);
+      }
       // Served as application/wasm, a type Cloudflare compresses on the way
       // out (gzip/brotli; Edge.js shrinks from ~78 MB to ~25 MB). The browser
       // decodes it before the SDK sees the bytes; the SDK doesn't check the
