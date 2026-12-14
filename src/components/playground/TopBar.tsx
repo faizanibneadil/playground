@@ -166,7 +166,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
+    <header className="flex h-14 shrink-0 [@media(pointer:coarse)_and_(max-height:500px)]:h-11 items-center gap-2 bg-background px-2">
       <BrandBox />
       <TopNav beforeLeave={confirmLeave} />
       <span className="flex-1" />

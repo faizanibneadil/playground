@@ -9,7 +9,7 @@ import type { LanguageSeo } from "@/lib/language-seo";
  */
 export function LanguageStatusBar({ seo }: { seo: LanguageSeo }) {
   return (
-    <footer className="relative flex h-7 shrink-0 items-center gap-3 border-t border-border bg-panel px-3 text-[11px] text-muted-foreground">
+    <footer className="relative flex h-7 shrink-0 [@media(pointer:coarse)_and_(max-height:500px)]:hidden items-center gap-3 border-t border-border bg-panel px-3 text-[11px] text-muted-foreground">
       <h1 className="truncate font-medium text-foreground">{seo.h1}</h1>
       <span className="hidden truncate md:inline">
         — runs in your browser, free, no sign-up

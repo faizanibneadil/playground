@@ -894,7 +894,7 @@ function CompactWorkspace({
       </div>
       <nav
         aria-label="Panels"
-        className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t border-border bg-background [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t [@media(max-height:500px)]:h-8 border-border bg-background [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {pages.map((page, i) => (
           <button
