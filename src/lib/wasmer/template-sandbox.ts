@@ -196,6 +196,13 @@ export class TemplateSandbox {
     await this.#sandbox.command("touch", ["-m", file]).run({ check: false });
   }
 
+  /** Removes a file from /workspace (deleted or renamed in the editor). */
+  async removeFile(path: string): Promise<void> {
+    if (this.#disposed) return;
+    // Already gone is fine: the goal is that Vite can't serve it any more.
+    await this.#sandbox.fs.remove(`${WORKSPACE}/${path}`).catch(() => {});
+  }
+
   async dispose(): Promise<void> {
     if (this.#disposed) return;
     this.#disposed = true;

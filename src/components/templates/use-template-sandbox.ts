@@ -193,15 +193,23 @@ export function useTemplateSandbox({
     };
   }, [enabled, files, run]);
 
-  // Sync edits: debounce, write changed files, then reload the preview.
+  // Sync edits: debounce, write changed files, remove deleted (or renamed)
+  // ones, then reload the preview.
   useEffect(() => {
     const changed = editable.filter((f) => synced.current.get(f.path) !== f.content);
     setDirty(new Set(changed.map((f) => f.path)));
-    if (changed.length === 0 || status.phase !== "ready") return;
+    const current = new Set(editable.map((f) => f.path));
+    const removed = [...synced.current.keys()].filter((path) => !current.has(path));
+    if ((changed.length === 0 && removed.length === 0) || status.phase !== "ready")
+      return;
     const timer = window.setTimeout(async () => {
       const sandbox = sandboxRef.current;
       if (!sandbox) return;
       try {
+        for (const path of removed) {
+          await sandbox.removeFile(path);
+          synced.current.delete(path);
+        }
         for (const f of changed) {
           await sandbox.writeFile(f.path, f.content);
           synced.current.set(f.path, f.content);
