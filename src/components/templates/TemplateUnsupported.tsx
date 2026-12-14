@@ -76,8 +76,22 @@ export function TemplateUnsupported({
   useEffect(() => {
     if (problem === "exnref") setFlagsUrl(chromiumFlagsUrl());
   }, [problem]);
-  // Anyone reading or using the box stays; only an idle visitor is moved on.
+  // Anyone reading or using the page stays; only an idle visitor is moved on.
   const stay = () => setSecondsLeft(null);
+
+  // Any interaction anywhere on the page (scrolling the alert to read it,
+  // typing in the editor, clicking a panel) cancels the automatic switch.
+  const counting = secondsLeft !== null;
+  useEffect(() => {
+    if (!counting) return;
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    const onInteract = () => setSecondsLeft(null);
+    const options = { capture: true, passive: true } as const;
+    for (const type of events) window.addEventListener(type, onInteract, options);
+    return () => {
+      for (const type of events) window.removeEventListener(type, onInteract, options);
+    };
+  }, [counting]);
 
   useEffect(() => {
     if (secondsLeft === null) return;
@@ -94,8 +108,6 @@ export function TemplateUnsupported({
     <div className="flex min-h-full p-3">
       <section
         role="alert"
-        onPointerDown={stay}
-        onKeyDown={stay}
         aria-labelledby="template-unsupported-title"
         className="m-auto w-full max-w-xl rounded-xl border border-border bg-background p-5"
       >
