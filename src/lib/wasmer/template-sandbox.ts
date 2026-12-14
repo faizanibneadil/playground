@@ -246,7 +246,9 @@ class Watchdog {
   }
 
   step(label: string) {
-    this.#label = label.replace(/…$/, "");
+    // "Fetching x (cached after the first visit)…" → "Fetching x": the label
+    // is reused inside other sentences.
+    this.#label = label.replace(/…$/, "").replace(/\s*\([^)]*\)$/, "");
     this.#lastMove = Date.now();
     this.#events.onLog(label, "system");
   }
