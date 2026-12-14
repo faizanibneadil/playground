@@ -74,7 +74,7 @@ const LONG_ENTRY_CHARS = 5000;
 const TAB =
   "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 const TAB_ACTIVE = "border-border bg-editor text-foreground shadow-xs";
-const TOOL =
+export const TOOL =
   "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 /* ------------------------------------------------------------------ */
@@ -114,7 +114,13 @@ function ConsoleMessage({ message }: { message: string }) {
   );
 }
 
-function ConsoleView({ logs, dropped }: { logs: ConsoleLogEntry[]; dropped: number }) {
+export function ConsoleView({
+  logs,
+  dropped,
+}: {
+  logs: ConsoleLogEntry[];
+  dropped: number;
+}) {
   const ref = useRef<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the newest entry on every new log.
   useEffect(() => {
@@ -469,22 +475,25 @@ const MIN_RATIO = 0.15;
 const MAX_RATIO = 0.85;
 const clampRatio = (r: number) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, r));
 
-/** Horizontal drag bar between the preview (top) and the console (bottom). */
-function SplitHandle({
+/** Horizontal drag bar between the preview (top) and the console (bottom).
+ * Also splits a template's editor and terminal. */
+export function SplitHandle({
   containerRef,
   ratio,
   onChange,
+  label = "Resize preview and console",
 }: {
   containerRef: React.RefObject<HTMLDivElement | null>;
   ratio: number;
   onChange: (ratio: number) => void;
+  label?: string;
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: an <hr> can't be focused/dragged; this is the ARIA window-splitter pattern.
     <div
       role="separator"
       aria-orientation="horizontal"
-      aria-label="Resize preview and console"
+      aria-label={label}
       aria-valuemin={MIN_RATIO * 100}
       aria-valuemax={MAX_RATIO * 100}
       aria-valuenow={Math.round(ratio * 100)}
@@ -530,7 +539,7 @@ function SplitHandle({
 /* ------------------------------------------------------------------ */
 
 /** Agent-panel style header; clicking the title area opens/closes the section. */
-function SectionHeader({
+export function SectionHeader({
   icon: Icon,
   iconClass,
   title,

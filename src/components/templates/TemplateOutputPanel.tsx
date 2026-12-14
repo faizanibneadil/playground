@@ -8,10 +8,17 @@ import {
   RotateCcw,
   RotateCw,
   SquareTerminal,
+  Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  ConsoleView,
+  SectionHeader,
+  SplitHandle,
+} from "@/components/playground/OutputPanel";
 import { PanelClose } from "@/components/playground/PanelClose";
 import { PanelMaximize } from "@/components/playground/PanelMaximize";
+import { usePlayground } from "@/context/playground-context";
 import { cn } from "@/lib/utils";
 import { TemplateUnsupported } from "./TemplateUnsupported";
 import { useTemplateRun } from "./template-run";
@@ -55,137 +62,210 @@ function StatusPill({ status }: { status: SandboxStatus }) {
 }
 
 /**
- * The Preview / Output panel of a template playground: the template's Vite
- * dev server (running in the Wasmer sandbox of TemplateRunProvider) and its
- * terminal. Browsers that can't run the sandbox get the explanation here,
- * while the files, editor, agent and theory keep working.
+ * The Preview panel of a template playground: the template's Vite dev
+ * server (running in the Wasmer sandbox of TemplateRunProvider) over the
+ * same Console section as a language preview. The sandbox's terminal is
+ * under the editor (TemplateTerminalSplit). Browsers that can't run the
+ * sandbox get the explanation here, while the files, editor, agent and
+ * theory keep working.
  */
 export function TemplateOutputPanel() {
+  const { state, actions } = usePlayground();
   const { template, problem, isolated, sandbox } = useTemplateRun();
   const phase = sandbox.status.phase;
-  const [tab, setTab] = useState<"preview" | "terminal">(
-    phase === "ready" ? "preview" : "terminal",
-  );
 
-  // Show the app as soon as it's up; the terminal while it isn't.
-  useEffect(() => {
-    if (phase === "ready") setTab("preview");
-    else if (phase === "error" || phase === "downloading") setTab("terminal");
-  }, [phase]);
+  // Same accordion as a language preview: either section can be closed,
+  // never both.
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  function togglePreview() {
+    if (previewOpen && !consoleOpen) setConsoleOpen(true);
+    setPreviewOpen(!previewOpen);
+  }
+  function toggleConsole() {
+    if (consoleOpen && !previewOpen) setPreviewOpen(true);
+    setConsoleOpen(!consoleOpen);
+  }
+  const [previewRatio, setPreviewRatio] = useState(0.6);
+  const splitRef = useRef<HTMLDivElement | null>(null);
+  const errorCount = state.logs.filter((l) => l.level === "error").length;
 
   return (
-    <section
-      className="flex h-full min-w-0 flex-col bg-panel"
-      aria-label="Preview and terminal"
-    >
-      <div
-        className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1.5"
-        role="tablist"
-      >
-        <TabButton
-          active={tab === "preview"}
-          onClick={() => setTab("preview")}
-          icon={<Globe className="size-3.5" />}
+    <section className="flex h-full min-w-0 flex-col bg-panel" aria-label="Preview">
+      <div ref={splitRef} className="flex min-h-0 flex-1 flex-col">
+        <SectionHeader
+          icon={Globe}
+          iconClass="bg-primary/12 text-primary"
+          title="Preview"
+          open={previewOpen}
+          onToggle={togglePreview}
+          controls="template-preview-body"
+          className="border-b"
+          badge={problem ? null : <StatusPill status={sandbox.status} />}
         >
-          Preview
-        </TabButton>
-        <TabButton
-          active={tab === "terminal"}
-          onClick={() => setTab("terminal")}
-          icon={<SquareTerminal className="size-3.5" />}
-        >
-          Terminal
-        </TabButton>
-        <span className="flex min-w-0 flex-1 justify-end px-1">
-          {problem ? null : <StatusPill status={sandbox.status} />}
-        </span>
-        <button
-          type="button"
-          title="Restart the sandbox (reinstalls and restarts Vite; keeps your edits)"
-          aria-label="Restart sandbox"
-          onClick={sandbox.restart}
-          disabled={!isolated || problem !== null}
-          className={ICON_BUTTON}
-        >
-          <RotateCcw className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          title="Reload the preview"
-          aria-label="Reload the preview"
-          onClick={sandbox.reloadPreview}
-          disabled={phase !== "ready"}
-          className={ICON_BUTTON}
-        >
-          <RotateCw className="size-3.5" />
-        </button>
-        <PanelMaximize id="output" />
-        <PanelClose id="output" />
-      </div>
+          <button
+            type="button"
+            title="Restart the sandbox (reinstalls and restarts Vite; keeps your edits)"
+            aria-label="Restart sandbox"
+            onClick={sandbox.restart}
+            disabled={!isolated || problem !== null}
+            className={ICON_BUTTON}
+          >
+            <RotateCcw className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Reload the preview"
+            aria-label="Reload the preview"
+            onClick={sandbox.reloadPreview}
+            disabled={phase !== "ready"}
+            className={ICON_BUTTON}
+          >
+            <RotateCw className="size-3.5" />
+          </button>
+          <PanelMaximize id="output" />
+          <PanelClose id="output" />
+        </SectionHeader>
 
-      <div className="relative min-h-0 flex-1">
-        {problem ? (
-          <div className="absolute inset-0 overflow-y-auto">
-            <TemplateUnsupported template={template} problem={problem} />
-          </div>
-        ) : (
-          <>
-            {/* The iframe stays attached while the terminal is shown. */}
-            <div
-              ref={sandbox.attachPreview}
-              className={cn(
-                "absolute inset-0 bg-white",
-                tab !== "preview" && "invisible",
+        {/* Stays mounted while collapsed, so the page keeps running and logging. */}
+        <div
+          id="template-preview-body"
+          className={cn("relative min-h-0 bg-white", !previewOpen && "hidden")}
+          style={{ flex: consoleOpen ? `${previewRatio} 1 0` : "1 1 0" }}
+        >
+          {problem ? (
+            <div className="absolute inset-0 overflow-y-auto bg-panel">
+              <TemplateUnsupported template={template} problem={problem} />
+            </div>
+          ) : (
+            <>
+              <div ref={sandbox.attachPreview} className="absolute inset-0 bg-white" />
+              {phase !== "ready" && (
+                <div className="absolute inset-0 bg-panel">
+                  <Centered>
+                    {phase === "error" ? (
+                      "The dev server isn't running. See the Terminal under the editor, or Restart."
+                    ) : (
+                      <>
+                        <Loader2 className="size-4 animate-spin" /> {PHASE_LABEL[phase]}…
+                      </>
+                    )}
+                  </Centered>
+                </div>
               )}
-            />
-            {tab === "preview" && phase !== "ready" && (
-              <div className="absolute inset-0 bg-panel">
-                <Centered>
-                  {phase === "error" ? (
-                    "The dev server isn't running. See the terminal, or Restart."
-                  ) : (
-                    <>
-                      <Loader2 className="size-4 animate-spin" /> {PHASE_LABEL[phase]}…
-                    </>
-                  )}
-                </Centered>
-              </div>
-            )}
-            {tab === "terminal" && <Terminal logs={sandbox.logs} />}
-          </>
+            </>
+          )}
+        </div>
+        {previewOpen && consoleOpen && (
+          <SplitHandle
+            containerRef={splitRef}
+            ratio={previewRatio}
+            onChange={setPreviewRatio}
+          />
+        )}
+
+        <SectionHeader
+          icon={SquareTerminal}
+          iconClass="bg-css-accent/12 text-css-accent"
+          title="Console"
+          open={consoleOpen}
+          onToggle={toggleConsole}
+          controls="template-console-body"
+          className={cn(
+            previewOpen && !consoleOpen && "border-t",
+            consoleOpen && "border-b",
+          )}
+          badge={
+            state.logs.length > 0 && (
+              <span
+                className={cn(
+                  "rounded-4xl px-1.5 font-mono text-[10px] tabular-nums",
+                  errorCount > 0
+                    ? "bg-destructive/15 text-destructive"
+                    : "bg-accent text-muted-foreground",
+                )}
+              >
+                {state.logs.length}
+              </span>
+            )
+          }
+        >
+          <button
+            type="button"
+            className={ICON_BUTTON}
+            onClick={() => actions.clearLogs()}
+            disabled={state.logs.length === 0}
+            title="Clear console"
+            aria-label="Clear console"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        </SectionHeader>
+        {consoleOpen && (
+          <div
+            id="template-console-body"
+            className="relative min-h-0 bg-editor"
+            style={{ flex: previewOpen ? `${1 - previewRatio} 1 0` : "1 1 0" }}
+          >
+            <div className="absolute inset-0">
+              <ConsoleView logs={state.logs} dropped={state.logsDropped} />
+            </div>
+          </div>
         )}
       </div>
     </section>
   );
 }
 
-function TabButton({
-  active,
-  onClick,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: ReactNode;
-  children: ReactNode;
-}) {
+/**
+ * The editor of a template playground with the sandbox's terminal under
+ * it: the same accordion and drag bar as the preview and its console.
+ */
+export function TemplateTerminalSplit({ children }: { children: ReactNode }) {
+  const { sandbox } = useTemplateRun();
+  const [terminalOpen, setTerminalOpen] = useState(true);
+  const [editorRatio, setEditorRatio] = useState(0.65);
+  const splitRef = useRef<HTMLDivElement | null>(null);
+  const errors = sandbox.status.phase === "error";
+
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-        active
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:text-foreground",
+    <div ref={splitRef} className="flex min-h-0 flex-1 flex-col">
+      <div
+        className="relative min-h-0"
+        style={{ flex: terminalOpen ? `${editorRatio} 1 0` : "1 1 0" }}
+      >
+        {children}
+      </div>
+      {terminalOpen && (
+        <SplitHandle
+          containerRef={splitRef}
+          ratio={editorRatio}
+          onChange={setEditorRatio}
+          label="Resize editor and terminal"
+        />
       )}
-    >
-      {icon}
-      {children}
-    </button>
+      <SectionHeader
+        icon={SquareTerminal}
+        iconClass={
+          errors ? "bg-destructive/12 text-destructive" : "bg-success/12 text-success"
+        }
+        title="Terminal"
+        open={terminalOpen}
+        onToggle={() => setTerminalOpen(!terminalOpen)}
+        controls="template-terminal-body"
+        className={terminalOpen ? "border-b" : "border-t"}
+        badge={<StatusPill status={sandbox.status} />}
+      />
+      {terminalOpen && (
+        <div
+          id="template-terminal-body"
+          className="relative min-h-0"
+          style={{ flex: `${1 - editorRatio} 1 0` }}
+        >
+          <Terminal logs={sandbox.logs} />
+        </div>
+      )}
+    </div>
   );
 }
 

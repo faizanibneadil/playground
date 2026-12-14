@@ -5,10 +5,12 @@ import {
   type RefObject,
   type SetStateAction,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
 import type { ProjectFile } from "@/lib/languages";
+import { CONSOLE_BRIDGE } from "@/lib/runtimes/console-bridge";
 import type { TemplateFiles } from "@/lib/template-files";
 import { type SandboxPhase, TemplateSandbox } from "@/lib/wasmer/template-sandbox";
 
@@ -17,6 +19,18 @@ export interface LogLine {
   text: string;
   stream: "stdout" | "stderr" | "system";
 }
+
+/** A console.* call or uncaught error in the preview (see CONSOLE_BRIDGE). */
+export interface PreviewConsoleEntry {
+  level: "log" | "info" | "warn" | "error";
+  message: string;
+}
+
+const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]);
+
+/** The console bridge, written into the sandbox; scripts/sandbox/start.cjs
+ * puts it first in every page Vite serves. */
+export const CONSOLE_BRIDGE_PATH = ".playground/console-bridge.js";
 
 export type SandboxStatus = { phase: "idle" | SandboxPhase; detail?: string };
 
@@ -57,12 +71,18 @@ export function useTemplateSandbox({
   files,
   editable,
   enabled,
+  onConsole,
+  onPreviewReload,
 }: {
   /** The template as loaded (all files, binary assets included). */
   files: TemplateFiles | null;
   /** Current editor contents. */
   editable: ProjectFile[];
   enabled: boolean;
+  /** Console output of the preview page. */
+  onConsole?: (entries: PreviewConsoleEntry[]) => void;
+  /** The preview is about to load again (after an edit, Reload or Run). */
+  onPreviewReload?: () => void;
 }) {
   const [status, setStatus] = useState<SandboxStatus>({ phase: "idle" });
   const [logs, setLogs] = useState<LogLine[]>([]);
@@ -77,6 +97,38 @@ export function useTemplateSandbox({
   /** Last content written to the sandbox, per path. */
   const synced = useRef(new Map<string, string>());
   const nextLogId = useRef(0);
+  const callbacks = useRef({ onConsole, onPreviewReload });
+  callbacks.current = { onConsole, onPreviewReload };
+
+  function reloadPreview() {
+    if (!iframeRef.current) return;
+    callbacks.current.onPreviewReload?.();
+    reloadIframe(iframeRef.current);
+  }
+
+  const reloadAfterSave = useEffectEvent(() => reloadPreview());
+
+  // The preview's console, posted by CONSOLE_BRIDGE.
+  useEffect(() => {
+    const listener = (event: MessageEvent) => {
+      const iframe = iframeRef.current;
+      if (!iframe || event.source !== iframe.contentWindow) return;
+      const data = event.data as {
+        __playgroundConsole?: boolean;
+        entries?: { level?: unknown; message?: unknown }[];
+      } | null;
+      if (!data?.__playgroundConsole || !Array.isArray(data.entries)) return;
+      const entries = data.entries
+        .filter((e) => typeof e?.level === "string" && LOG_LEVELS.has(e.level))
+        .map((e) => ({
+          level: e.level as PreviewConsoleEntry["level"],
+          message: typeof e.message === "string" ? e.message : String(e.message),
+        }));
+      if (entries.length) callbacks.current.onConsole?.(entries);
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, []);
 
   // Boot (and re-boot on restart).
   // biome-ignore lint/correctness/useExhaustiveDependencies: `run` changes only to restart the sandbox.
@@ -94,7 +146,10 @@ export function useTemplateSandbox({
     };
 
     // Start from the editor's current contents (a restart keeps edits).
-    const initial: Record<string, string | Uint8Array> = { ...files.all };
+    const initial: Record<string, string | Uint8Array> = {
+      ...files.all,
+      [CONSOLE_BRIDGE_PATH]: CONSOLE_BRIDGE,
+    };
     for (const f of editableRef.current) initial[f.path] = f.content;
     synced.current = new Map(editableRef.current.map((f) => [f.path, f.content]));
     setDirty(new Set());
@@ -118,6 +173,7 @@ export function useTemplateSandbox({
           title: "Vite preview",
           className: "size-full border-0 bg-white",
         });
+        callbacks.current.onPreviewReload?.();
         iframeRef.current = iframe;
         previewRef.current?.replaceChildren(iframe);
       } catch (error) {
@@ -157,7 +213,7 @@ export function useTemplateSandbox({
               .map((f) => f.path),
           ),
         );
-        window.setTimeout(() => reloadIframe(iframeRef.current), RELOAD_DELAY_MS);
+        window.setTimeout(reloadAfterSave, RELOAD_DELAY_MS);
       } catch (error) {
         pushLog(
           setLogs,
@@ -181,6 +237,6 @@ export function useTemplateSandbox({
         el.replaceChildren(iframeRef.current);
     },
     restart: () => setRun((n) => n + 1),
-    reloadPreview: () => reloadIframe(iframeRef.current),
+    reloadPreview,
   };
 }

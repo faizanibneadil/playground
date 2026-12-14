@@ -3,6 +3,7 @@
 import { FileCode2, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef } from "react";
+import { TemplateTerminalSplit } from "@/components/templates/TemplateOutputPanel";
 import { usePlayground } from "@/context/playground-context";
 import { monacoLanguageForPath } from "@/lib/languages";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,29 @@ export function EditorPanel() {
     ? MONACO_FORMATTABLE.has(monacoLanguageForPath(activePath))
     : false;
 
+  const editorBody = (
+    <div className="relative h-full min-h-0">
+      {activePath ? (
+        <div className="absolute inset-0">
+          <CodeEditor
+            ref={editorRef}
+            files={state.files}
+            activePath={activePath}
+            onChange={(path, value) => actions.setFileContent(path, value)}
+            // A template's dependencies aren't installed here: their types
+            // are unknown, so only syntax errors are reported.
+            typeCheck={!lang.template}
+          />
+        </div>
+      ) : (
+        <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground">
+          <FileCode2 className="size-6 opacity-50" />
+          Open a file from the Files panel
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
       <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border bg-panel pr-1.5">
@@ -72,26 +96,12 @@ export function EditorPanel() {
         <PanelClose id="editor" />
       </div>
 
-      <div className="relative min-h-0 flex-1">
-        {activePath ? (
-          <div className="absolute inset-0">
-            <CodeEditor
-              ref={editorRef}
-              files={state.files}
-              activePath={activePath}
-              onChange={(path, value) => actions.setFileContent(path, value)}
-              // A template's dependencies aren't installed here: their types
-              // are unknown, so only syntax errors are reported.
-              typeCheck={!lang.template}
-            />
-          </div>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground">
-            <FileCode2 className="size-6 opacity-50" />
-            Open a file from the Files panel
-          </div>
-        )}
-      </div>
+      {lang.template ? (
+        // A template's dev server terminal sits under its editor.
+        <TemplateTerminalSplit>{editorBody}</TemplateTerminalSplit>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">{editorBody}</div>
+      )}
     </section>
   );
 }

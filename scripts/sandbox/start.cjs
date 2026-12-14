@@ -224,6 +224,7 @@ async function main() {
   const { createServer } = await import(modulePath("vite", "dist", "node", "index.js"));
   const server = await createServer({
     root: WORKSPACE,
+    plugins: [consoleBridgePlugin()],
     // fs.watch is not implemented by the sandbox: poll for changes. The
     // preview's HTTP host can't carry WebSockets, so no HMR socket either:
     // the playground reloads the preview after a save.
@@ -238,6 +239,28 @@ async function main() {
   });
   await server.listen();
   log(`Vite dev server ready on port ${PORT}`);
+}
+
+/**
+ * Puts the playground's console bridge (.playground/console-bridge.js,
+ * written by the page) first in every HTML page, so console.* calls and
+ * uncaught errors in the preview reach the playground's Console section.
+ */
+function consoleBridgePlugin() {
+  const file = path.join(WORKSPACE, ".playground", "console-bridge.js");
+  return {
+    name: "playground-console-bridge",
+    transformIndexHtml() {
+      if (!fs.existsSync(file)) return [];
+      return [
+        {
+          tag: "script",
+          children: fs.readFileSync(file, "utf8"),
+          injectTo: "head-prepend",
+        },
+      ];
+    },
+  };
 }
 
 main().catch((error) => {

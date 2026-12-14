@@ -86,7 +86,7 @@ export function TemplateRunProvider({
   files: TemplateFiles;
   children: ReactNode;
 }) {
-  const { state } = usePlayground();
+  const { state, actions } = usePlayground();
   const support = useTemplateSupport();
   const isolated = useCrossOriginIsolation(support?.ok === true);
   const problem: TemplateSupportProblem | null =
@@ -95,6 +95,11 @@ export function TemplateRunProvider({
     files,
     editable: state.files,
     enabled: isolated === true,
+    // The preview's console goes to the playground's Console section, which
+    // starts empty each time the page loads again (like a language preview).
+    onConsole: (entries) =>
+      actions.addLogs(entries.map((e) => ({ ...e, timestamp: Date.now() }))),
+    onPreviewReload: () => actions.clearLogs(),
   });
 
   // Run (Ctrl/Cmd + Enter, or Refresh) reloads the preview.
