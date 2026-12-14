@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils";
  * accordion. Widths and
  * visibility are remembered in localStorage.
  *
- * Phones (narrower than COMPACT_BELOW) get a different layout: every panel is
+ * Phones (narrower than COMPACT_BELOW, or in landscape: a short touch
+ * screen) get a different layout: every panel is
  * always open and exactly one screen wide (default = min = max = the device
  * width), with no rails, resize handles, close or maximize buttons. Swiping
  * left / right moves one panel at a time, and a pager bar under the panels
@@ -178,6 +179,23 @@ const WORKSPACE_GUTTER = 16;
 /** Below this window width (phones) every panel is one screen wide and the
  * workspace snaps from panel to panel as you swipe. */
 const COMPACT_BELOW = 640;
+/** Touch screens this short are phones in landscape: also the phone layout,
+ * however wide they are (tablets are taller than this). */
+const COMPACT_LANDSCAPE = "(pointer: coarse) and (max-height: 500px)";
+
+/** True on a touch screen shorter than COMPACT_LANDSCAPE (false while
+ * prerendering). */
+function useShortTouchScreen() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(COMPACT_LANDSCAPE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(COMPACT_LANDSCAPE).matches,
+    () => false,
+  );
+}
 
 /** The window's width (infinite while prerendering: the desktop layout). */
 function useViewportWidth() {
@@ -253,7 +271,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const viewport = useViewportWidth();
   // Width a panel can take on screen: the window minus the workspace gutter.
   const screen = viewport - WORKSPACE_GUTTER;
-  const compact = viewport < COMPACT_BELOW;
+  const shortTouchScreen = useShortTouchScreen();
+  const compact = viewport < COMPACT_BELOW || shortTouchScreen;
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
   const [locked, setLocked] = useState<PanelId | null>(null);
