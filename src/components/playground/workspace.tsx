@@ -5,6 +5,7 @@ import {
   Bot,
   Code2,
   FolderTree,
+  Languages,
   type LucideIcon,
   MonitorPlay,
 } from "lucide-react";
@@ -735,10 +736,20 @@ function CompactWorkspace({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLElement | null>(null);
   const pages = [
-    ...(leading ? [{ id: "languages", label: "Langs", node: leading }] : []),
+    ...(leading
+      ? [
+          {
+            id: "languages",
+            label: "Langs",
+            icon: Languages as LucideIcon,
+            node: leading,
+          },
+        ]
+      : []),
     ...PANELS.map((spec) => ({
       id: spec.id as string,
       label: rails?.[spec.id]?.label ?? spec.label,
+      icon: rails?.[spec.id]?.icon ?? spec.icon,
       node: panels[spec.id],
     })),
   ];
@@ -862,24 +873,32 @@ function CompactWorkspace({
         aria-label="Panels"
         className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t border-border bg-background [scrollbar-width:none] [@media(max-height:500px)]:h-8 [&::-webkit-scrollbar]:hidden"
       >
-        {/* Centred in the bar; scrolls (from its start) if it can't fit. */}
+        {/* Centred in the bar; scrolls (from its start) if it can't fit.
+            Icons only, and icon + label on the open panel's tab. */}
         <div className="mx-auto flex shrink-0 items-stretch">
-          {pages.map((page, i) => (
-            <button
-              key={page.id}
-              type="button"
-              aria-current={i === active || undefined}
-              onClick={() => goTo(i)}
-              className={cn(
-                "relative shrink-0 px-2.5 text-[11px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:bg-accent min-[360px]:px-3.5",
-                i === active
-                  ? "text-foreground after:absolute after:inset-x-2 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
-                  : "text-muted-foreground",
-              )}
-            >
-              {page.label}
-            </button>
-          ))}
+          {pages.map((page, i) => {
+            const Icon = page.icon;
+            const current = i === active;
+            return (
+              <button
+                key={page.id}
+                type="button"
+                aria-current={current || undefined}
+                aria-label={page.label}
+                title={page.label}
+                onClick={() => goTo(i)}
+                className={cn(
+                  "relative flex shrink-0 items-center gap-1.5 px-3 text-[11px] font-medium whitespace-nowrap outline-none transition-colors focus-visible:bg-accent min-[360px]:px-3.5",
+                  current
+                    ? "text-foreground after:absolute after:inset-x-2 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Icon className={cn("size-4 shrink-0", current && "text-primary")} />
+                {current && <span>{page.label}</span>}
+              </button>
+            );
+          })}
         </div>
       </nav>
     </div>
