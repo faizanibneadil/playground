@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Ban,
   CheckCircle2,
   Globe,
   Loader2,
@@ -35,6 +36,20 @@ const PHASE_LABEL: Record<SandboxStatus["phase"], string> = {
   ready: "Running",
   error: "Stopped",
 };
+
+/** Static pill for browsers that can't run the sandbox: nothing is waiting. */
+function UnsupportedPill() {
+  return (
+    <span
+      role="status"
+      title="This browser can't run the template sandbox"
+      className="inline-flex h-6 min-w-0 items-center gap-1.5 truncate rounded-4xl border border-warning/30 bg-warning/10 px-2 text-[11px] font-medium text-warning"
+    >
+      <Ban className="size-3 shrink-0" />
+      <span className="truncate">Not supported</span>
+    </span>
+  );
+}
 
 function StatusPill({ status }: { status: SandboxStatus }) {
   const busy = status.phase !== "ready" && status.phase !== "error";
@@ -222,11 +237,11 @@ export function TemplateOutputPanel() {
  * it: the same accordion and drag bar as the preview and its console.
  */
 export function TemplateTerminalSplit({ children }: { children: ReactNode }) {
-  const { sandbox } = useTemplateRun();
+  const { sandbox, problem } = useTemplateRun();
   const [terminalOpen, setTerminalOpen] = useState(true);
   const [editorRatio, setEditorRatio] = useState(0.65);
   const splitRef = useRef<HTMLDivElement | null>(null);
-  const errors = sandbox.status.phase === "error";
+  const errors = sandbox.status.phase === "error" || problem !== null;
 
   return (
     <div ref={splitRef} className="flex min-h-0 flex-1 flex-col">
@@ -254,7 +269,7 @@ export function TemplateTerminalSplit({ children }: { children: ReactNode }) {
         onToggle={() => setTerminalOpen(!terminalOpen)}
         controls="template-terminal-body"
         className={terminalOpen ? "border-b" : "border-t"}
-        badge={<StatusPill status={sandbox.status} />}
+        badge={problem ? <UnsupportedPill /> : <StatusPill status={sandbox.status} />}
       />
       {terminalOpen && (
         <div
@@ -262,7 +277,14 @@ export function TemplateTerminalSplit({ children }: { children: ReactNode }) {
           className="relative min-h-0"
           style={{ flex: `${1 - editorRatio} 1 0` }}
         >
-          <Terminal logs={sandbox.logs} />
+          {problem ? (
+            <div className="absolute inset-0 overflow-auto bg-editor px-3 py-2 font-mono text-[12px] leading-relaxed text-muted-foreground">
+              This browser can&apos;t run the template sandbox. See the Preview panel for
+              what to do.
+            </div>
+          ) : (
+            <Terminal logs={sandbox.logs} />
+          )}
         </div>
       )}
     </div>
