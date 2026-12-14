@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -31,6 +32,12 @@ import { cn } from "@/lib/utils";
  * as a rail (icon + vertical label) that reopens it, like a horizontal
  * accordion. Widths and
  * visibility are remembered in localStorage.
+ *
+ * Phones (narrower than COMPACT_BELOW) get a different layout: every panel is
+ * always open and exactly one screen wide (default = min = max = the device
+ * width), with no rails, resize handles, close or maximize buttons. Swiping
+ * left / right moves one panel at a time, and a pager bar under the panels
+ * names them and jumps to one on tap. The desktop layout is unchanged.
  */
 
 export type PanelId = "files" | "editor" | "output" | "ai" | "theory";
@@ -154,6 +161,8 @@ interface WorkspaceContextValue {
   isLocked: (id: PanelId) => boolean;
   /** Locks / unlocks a maximized panel. Never automatic: the user decides. */
   toggleLock: (id: PanelId) => void;
+  /** Phone layout: every panel open, one screen wide, swiped between. */
+  compact: boolean;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -170,14 +179,14 @@ const WORKSPACE_GUTTER = 16;
  * workspace snaps from panel to panel as you swipe. */
 const COMPACT_BELOW = 640;
 
-/** Width a panel can take on screen: the window minus the workspace gutter. */
-function useScreenWidth() {
+/** The window's width (infinite while prerendering: the desktop layout). */
+function useViewportWidth() {
   return useSyncExternalStore(
     (onChange) => {
       window.addEventListener("resize", onChange);
       return () => window.removeEventListener("resize", onChange);
     },
-    () => window.innerWidth - WORKSPACE_GUTTER,
+    () => window.innerWidth,
     () => Number.POSITIVE_INFINITY,
   );
 }
@@ -241,7 +250,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Saving starts only once the stored layout has been applied, so the
   // defaults never overwrite it.
   const [restored, setRestored] = useState(false);
-  const screen = useScreenWidth();
+  const viewport = useViewportWidth();
+  // Width a panel can take on screen: the window minus the workspace gutter.
+  const screen = viewport - WORKSPACE_GUTTER;
+  const compact = viewport < COMPACT_BELOW;
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
   const [locked, setLocked] = useState<PanelId | null>(null);
@@ -302,52 +314,76 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }));
   };
 
-  const value: WorkspaceContextValue = {
-    isOpen: (id) => !hidden.has(id),
-    open: (id) => {
-      if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
-      setOpen(id, true);
-    },
-    close: (id) => {
-      // A full-screen panel (locked or not) goes back to its earlier width
-      // when closed, so it doesn't reopen screen-wide.
-      if (maximized(id)) restoreWidth(id);
-      setOpen(id, false);
-    },
-    toggle: (id) => {
-      if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
-      setOpen(id, hidden.has(id));
-    },
-    isMaximized: maximized,
-    toggleMaximize: (id) => {
-      const spec = specOf(id);
-      const current = clampWidth(spec, widths[id], screen);
-      const target = clampWidth(spec, screen, screen);
-      if (Math.abs(current - target) <= 1) {
-        restoreWidth(id);
-        return;
+  // Phones: every panel is always open and one screen wide. Opening one only
+  // swipes to it; closing and maximizing don't apply (the stored desktop
+  // layout is left as it was).
+  const value: WorkspaceContextValue = compact
+    ? {
+        isOpen: () => true,
+        open: (id) => scrollPanelIntoView(id),
+        close: () => {},
+        toggle: (id) => scrollPanelIntoView(id),
+        isMaximized: () => false,
+        toggleMaximize: () => {},
+        isLocked: () => false,
+        toggleLock: () => {},
+        compact,
       }
-      beforeMaximize.current[id] = current;
-      setLocked(null); // the view moves to this panel
-      setWidths((w) => ({ ...w, [id]: target }));
-      scrollPanelIntoView(id);
-    },
-    isLocked: (id) => activeLock === id,
-    toggleLock: (id) => {
-      if (activeLock === id) {
-        setLocked(null);
-      } else if (maximized(id)) {
-        // Line the panel up with the screen, then hold it there.
-        scrollPanelIntoView(id, "instant");
-        setLocked(id);
-      }
-    },
-  };
+    : {
+        isOpen: (id) => !hidden.has(id),
+        open: (id) => {
+          if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
+          setOpen(id, true);
+        },
+        close: (id) => {
+          // A full-screen panel (locked or not) goes back to its earlier width
+          // when closed, so it doesn't reopen screen-wide.
+          if (maximized(id)) restoreWidth(id);
+          setOpen(id, false);
+        },
+        toggle: (id) => {
+          if (hidden.has(id)) revealInWorkspace(`[data-panel="${id}"]`);
+          setOpen(id, hidden.has(id));
+        },
+        isMaximized: maximized,
+        toggleMaximize: (id) => {
+          const spec = specOf(id);
+          const current = clampWidth(spec, widths[id], screen);
+          const target = clampWidth(spec, screen, screen);
+          if (Math.abs(current - target) <= 1) {
+            restoreWidth(id);
+            return;
+          }
+          beforeMaximize.current[id] = current;
+          setLocked(null); // the view moves to this panel
+          setWidths((w) => ({ ...w, [id]: target }));
+          scrollPanelIntoView(id);
+        },
+        isLocked: (id) => activeLock === id,
+        toggleLock: (id) => {
+          if (activeLock === id) {
+            setLocked(null);
+          } else if (maximized(id)) {
+            // Line the panel up with the screen, then hold it there.
+            scrollPanelIntoView(id, "instant");
+            setLocked(id);
+          }
+        },
+        compact,
+      };
 
   return (
     <WorkspaceContext value={value}>
       <WorkspaceLayoutContext
-        value={{ widths, setWidths, hidden, screen, locked: activeLock !== null }}
+        value={{
+          widths,
+          setWidths,
+          hidden,
+          screen,
+          viewport,
+          compact,
+          locked: activeLock !== null,
+        }}
       >
         {children}
       </WorkspaceLayoutContext>
@@ -360,6 +396,10 @@ const WorkspaceLayoutContext = createContext<{
   setWidths: React.Dispatch<React.SetStateAction<Record<PanelId, number>>>;
   hidden: Set<PanelId>;
   screen: number;
+  /** The window's full width (a phone panel is exactly this wide). */
+  viewport: number;
+  /** Phone layout (see COMPACT_BELOW). */
+  compact: boolean;
   /** A maximized panel is locked: the workspace doesn't scroll sideways. */
   locked: boolean;
 } | null>(null);
@@ -432,15 +472,12 @@ function PanelSlot({
   fill,
   width,
   maxWidth,
-  compact,
   children,
   onResize,
   onReset,
 }: {
   spec: PanelSpec;
   fill: boolean;
-  /** Phone layout: one screen wide, snapped, not resizable. */
-  compact: boolean;
   width: number;
   maxWidth: number;
   children: ReactNode;
@@ -460,17 +497,12 @@ function PanelSlot({
         }}
         className={cn(
           "h-full shrink-0 overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
-          fill && !compact && "grow",
-          compact && "snap-start",
+          fill && "grow",
         )}
       >
         {children}
       </div>
-      {compact ? (
-        <div className="w-1.5 shrink-0" aria-hidden />
-      ) : (
-        <ResizeHandle spec={spec} panelRef={ref} onResize={onResize} onReset={onReset} />
-      )}
+      <ResizeHandle spec={spec} panelRef={ref} onResize={onResize} onReset={onReset} />
     </>
   );
 }
@@ -569,13 +601,14 @@ export function Workspace({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
-  const { widths, setWidths, hidden, screen, locked } = layout;
+  const { widths, setWidths, hidden, screen, locked, compact } = layout;
   useShiftWheelScroll(scrollerRef, locked);
   const { open } = useWorkspace();
+  if (compact)
+    return <CompactWorkspace panels={panels} rails={rails} leading={leading} />;
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
   const filler = visible.find((p) => p.fill) ?? visible.at(-1);
-  const compact = screen + WORKSPACE_GUTTER < COMPACT_BELOW;
 
   return (
     <div
@@ -586,7 +619,6 @@ export function Workspace({
         "min-h-0 flex-1 overflow-y-hidden px-2 pb-2",
         // Locked: the full-screen panel stays put; it still scrolls inside.
         locked ? "overflow-x-hidden" : "overflow-x-auto",
-        compact && "snap-x snap-mandatory",
       )}
     >
       <div className="flex h-full min-w-full w-max">
@@ -606,13 +638,8 @@ export function Workspace({
               key={spec.id}
               spec={spec}
               fill={spec === filler}
-              compact={compact}
-              width={
-                compact
-                  ? screen
-                  : clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)
-              }
-              maxWidth={compact ? screen : maxWidthOf(spec, screen)}
+              width={clampWidth(spec, widths[spec.id] ?? spec.defaultWidth, screen)}
+              maxWidth={maxWidthOf(spec, screen)}
               onResize={(w) =>
                 setWidths((prev) => ({
                   ...prev,
@@ -629,6 +656,191 @@ export function Workspace({
         )}
         {trailing}
       </div>
+    </div>
+  );
+}
+
+/** A horizontal swipe shorter than this (px) is not a panel switch. */
+const SWIPE_DISTANCE = 50;
+
+/** True if `el` (or an element between it and the workspace) can still
+ * scroll sideways in the swipe's direction: that swipe is for it. */
+function scrollsSideways(el: Element | null, stop: Element, towardsEnd: boolean) {
+  for (let node = el; node && node !== stop; node = node.parentElement) {
+    if (!(node instanceof HTMLElement) || node.scrollWidth <= node.clientWidth + 1)
+      continue;
+    const overflow = getComputedStyle(node).overflowX;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    const room = towardsEnd
+      ? node.scrollWidth - node.clientWidth - node.scrollLeft
+      : node.scrollLeft;
+    if (room > 1) return true;
+  }
+  return false;
+}
+
+/**
+ * The phone layout: every panel open and exactly one screen wide, side by
+ * side in a scroll-snapping row. Swiping left / right moves one panel; the
+ * pager bar underneath shows where you are and jumps to a panel on tap.
+ * The Languages & templates picker is the first page; the editor is the one
+ * shown first.
+ */
+function CompactWorkspace({
+  panels,
+  rails,
+  leading,
+}: {
+  panels: Record<PanelId, ReactNode>;
+  rails?: Partial<Record<PanelId, { label?: string; icon?: LucideIcon }>>;
+  leading?: ReactNode;
+}) {
+  const layout = useContext(WorkspaceLayoutContext);
+  const width = layout?.viewport ?? 0;
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const pages = [
+    ...(leading ? [{ id: "languages", label: "Langs", node: leading }] : []),
+    ...PANELS.map((spec) => ({
+      id: spec.id as string,
+      label: rails?.[spec.id]?.label ?? spec.label,
+      node: panels[spec.id],
+    })),
+  ];
+  const [active, setActive] = useState(() =>
+    Math.max(
+      0,
+      pages.findIndex((p) => p.id === "editor"),
+    ),
+  );
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  const goTo = (index: number, behavior: ScrollBehavior = "smooth") => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const i = Math.min(pages.length - 1, Math.max(0, index));
+    scroller.scrollTo({ left: i * scroller.clientWidth, behavior });
+    setActive(i);
+  };
+
+  // Start on the editor, and stay on the same page when the width changes
+  // (rotating the phone).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-align only when the page width changes.
+  useLayoutEffect(() => {
+    goTo(activeRef.current, "instant");
+  }, [width]);
+
+  // Track the page in view (native swipes, momentum, keyboard).
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const i = Math.round(scroller.scrollLeft / Math.max(1, scroller.clientWidth));
+        if (i !== activeRef.current) setActive(i);
+      });
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  // Swipes over content that eats touch gestures (the Monaco editor) never
+  // reach native scrolling: detect them here, in the capture phase, so a
+  // left / right swipe anywhere moves one panel. Content that scrolls
+  // sideways itself (wide output, code blocks) keeps the swipe until it
+  // reaches its edge.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: goTo only reads refs and the page count.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    let start: { x: number; y: number; page: number; target: Element | null } | null =
+      null;
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        start = null;
+        return;
+      }
+      const t = e.touches[0];
+      start = {
+        x: t.clientX,
+        y: t.clientY,
+        page: activeRef.current,
+        target: e.target as Element | null,
+      };
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!start) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      const from = start;
+      start = null;
+      if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      // Finger moving left = next panel.
+      const forward = dx < 0;
+      if (scrollsSideways(from.target, scroller, forward)) return;
+      goTo(from.page + (forward ? 1 : -1));
+    };
+    const onCancel = () => {
+      start = null;
+    };
+    scroller.addEventListener("touchstart", onStart, { capture: true, passive: true });
+    scroller.addEventListener("touchend", onEnd, { capture: true, passive: true });
+    scroller.addEventListener("touchcancel", onCancel, { capture: true, passive: true });
+    return () => {
+      scroller.removeEventListener("touchstart", onStart, { capture: true });
+      scroller.removeEventListener("touchend", onEnd, { capture: true });
+      scroller.removeEventListener("touchcancel", onCancel, { capture: true });
+    };
+  }, [pages.length]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollerRef}
+        data-workspace-scroller
+        data-compact
+        className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {pages.map((page, i) => (
+          <section
+            key={page.id}
+            data-panel={page.id}
+            aria-roledescription="slide"
+            aria-label={`${page.label} (${i + 1} of ${pages.length})`}
+            style={{ width, minWidth: width, maxWidth: width }}
+            className="h-full shrink-0 snap-start snap-always overflow-hidden border-y border-border bg-panel"
+          >
+            {page.node}
+          </section>
+        ))}
+      </div>
+      <nav
+        aria-label="Panels"
+        className="flex h-10 shrink-0 items-stretch overflow-x-auto border-t border-border bg-background [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {pages.map((page, i) => (
+          <button
+            key={page.id}
+            type="button"
+            aria-current={i === active || undefined}
+            onClick={() => goTo(i)}
+            className={cn(
+              "relative min-w-0 flex-1 shrink-0 truncate px-2 text-[11px] font-medium outline-none transition-colors focus-visible:bg-accent",
+              i === active
+                ? "text-foreground after:absolute after:inset-x-3 after:top-0 after:h-0.5 after:rounded-full after:bg-primary"
+                : "text-muted-foreground",
+            )}
+          >
+            {page.label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

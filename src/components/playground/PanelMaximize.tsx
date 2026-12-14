@@ -14,7 +14,9 @@ const BUTTON =
  * full screen unlocks automatically.
  */
 export function PanelMaximize({ id, className }: { id: PanelId; className?: string }) {
-  const { isMaximized, toggleMaximize, isLocked, toggleLock } = useWorkspace();
+  const { isMaximized, toggleMaximize, isLocked, toggleLock, compact } = useWorkspace();
+  // Phones: every panel already is exactly as wide as the screen.
+  if (compact) return null;
   const label = PANELS.find((p) => p.id === id)?.label ?? id;
   const max = isMaximized(id);
   const locked = isLocked(id);

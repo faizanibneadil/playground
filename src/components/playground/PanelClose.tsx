@@ -6,7 +6,9 @@ import { PANELS, type PanelId, useWorkspace } from "./workspace";
 
 /** The X in a panel's header — collapses the panel to its rail (click the rail to reopen). */
 export function PanelClose({ id, className }: { id: PanelId; className?: string }) {
-  const { close } = useWorkspace();
+  const { close, compact } = useWorkspace();
+  // Phones keep every panel open (swipe between them): nothing to close.
+  if (compact) return null;
   const label = PANELS.find((p) => p.id === id)?.label ?? id;
   return (
     <button

@@ -48,7 +48,9 @@ export function LanguagesPanel() {
   const [open, setOpen] = useState(false);
   const workspace = useWorkspace();
   const allClosed = PANELS.every((p) => !workspace.isOpen(p.id));
-  const shown = open || allClosed;
+  // Phones: always open, as the first page of the swipeable workspace.
+  const { compact } = workspace;
+  const shown = open || allClosed || compact;
 
   // Leaving the "everything closed" state (a panel was opened) closes this.
   const wasAllClosed = useRef(allClosed);
@@ -109,7 +111,9 @@ export function LanguagesPanel() {
   const grid = cn(
     "grid auto-rows-min gap-2",
     // Full width: as many columns as fit.
-    allClosed ? "grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]" : "grid-cols-3",
+    allClosed || compact
+      ? "grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
+      : "grid-cols-3",
   );
 
   return (
@@ -119,9 +123,15 @@ export function LanguagesPanel() {
       data-languages-panel
       data-full={allClosed || undefined}
       className={cn(
-        // Same card as every other panel.
-        "mr-1.5 flex h-full shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-panel",
-        allClosed ? "min-w-[23rem] grow" : "w-[23rem]",
+        "flex h-full shrink-0 flex-col overflow-hidden bg-panel",
+        compact
+          ? // Phones: the page fills the screen-wide slide it sits in.
+            "w-full"
+          : // Same card as every other panel.
+            cn(
+              "mr-1.5 rounded-xl border border-border shadow-panel",
+              allClosed ? "min-w-[23rem] grow" : "w-[23rem]",
+            ),
       )}
     >
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3">
@@ -131,7 +141,7 @@ export function LanguagesPanel() {
         </span>
         <span className="flex-1" />
         {/* Nothing to go back to while every panel is closed. */}
-        {!allClosed && (
+        {!allClosed && !compact && (
           <button
             type="button"
             onClick={() => setOpen(false)}
