@@ -27,14 +27,20 @@ function SoonItem({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <span
       aria-disabled="true"
-      aria-label={`${label} (coming soon)`}
       title={`${label} — coming soon`}
       className={cn(ITEM, "cursor-default text-muted-foreground/70")}
     >
-      <Icon className="size-3.5" />
+      <Icon className="size-3.5" aria-hidden="true" />
+      {/* A <span> can't carry aria-label: screen readers get this text instead. */}
+      <span className="sr-only">{label} (coming soon)</span>
       {/* Icon-only on phones; names from the sm breakpoint. */}
-      <span className="hidden sm:inline">{label}</span>
-      <span className="hidden rounded-4xl bg-primary/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-primary uppercase sm:inline">
+      <span aria-hidden="true" className="hidden sm:inline">
+        {label}
+      </span>
+      <span
+        aria-hidden="true"
+        className="hidden rounded-4xl bg-primary/10 px-1.5 py-px text-[9px] font-semibold tracking-wide text-primary uppercase sm:inline"
+      >
         Soon
       </span>
     </span>
