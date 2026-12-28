@@ -22,6 +22,9 @@ interface CodeEditorProps {
   /** Every project file — each gets its own Monaco model (own undo stack),
    * which also lets the TypeScript service resolve imports between files. */
   files: ProjectFile[];
+  /** Changes when file contents were replaced outside the editor (project
+   * loaded, draft restored, reset). */
+  filesRevision: number;
   activePath: string;
   onChange: (path: string, value: string) => void;
   readOnly?: boolean;
@@ -31,7 +34,10 @@ interface CodeEditorProps {
 const uriFor = (path: string) => `file:///${path}`;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
-  function CodeEditor({ files, activePath, onChange, readOnly = false, className }, ref) {
+  function CodeEditor(
+    { files, filesRevision, activePath, onChange, readOnly = false, className },
+    ref,
+  ) {
     const { theme } = useTheme();
     const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<Monaco | null>(null);
@@ -41,15 +47,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     activeRef.current = activePath;
     const filesRef = useRef(files);
     filesRef.current = files;
-    /** Recent values the editor itself reported per file, to tell a change
-     * typed here (state may lag a keystroke behind) from one made elsewhere. */
-    const emitted = useRef(new Map<string, string[]>());
-    const remember = (path: string, value: string) => {
-      const list = emitted.current.get(path) ?? [];
-      list.push(value);
-      if (list.length > 20) list.shift();
-      emitted.current.set(path, list);
-    };
 
     const { size: fontSize, zoom } = useFontZoom({
       storageKey: "playground:editor-font-size",
@@ -89,35 +86,44 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
       });
     }, [readOnly, language]);
 
-    // Keep a model per file in sync: create new ones, push external changes
-    // (format, rename, reset, load) into background models, drop deleted ones.
+    // Keep one model per file: create new ones, drop deleted ones.
     useEffect(() => {
       const monaco = monacoRef.current;
       if (!monaco) return;
       const wanted = new Set(files.map((f) => uriFor(f.path)));
       for (const file of files) {
         const uri = monaco.Uri.parse(uriFor(file.path));
-        const model = monaco.editor.getModel(uri);
-        if (!model) {
+        if (!monaco.editor.getModel(uri))
           monaco.editor.createModel(file.content, monacoLanguageForPath(file.path), uri);
-        } else if (model.getValue() !== file.content) {
-          if (file.path !== activeRef.current) model.setValue(file.content);
-          else if (!emitted.current.get(file.path)?.includes(file.content)) {
-            // Changed elsewhere (draft restored, project loaded, reset) while
-            // open: replace the text as one undoable edit.
-            model.pushEditOperations(
-              [],
-              [{ range: model.getFullModelRange(), text: file.content }],
-              () => null,
-            );
-          }
-        }
       }
       for (const model of monaco.editor.getModels()) {
         if (model.uri.scheme === "file" && !wanted.has(model.uri.toString()))
           model.dispose();
       }
     }, [files]);
+
+    // Push file contents into the models only when they were replaced from
+    // outside. Typing must never come back this way: `files` can lag behind
+    // the keyboard, and writing it back drops letters and moves the cursor
+    // to the end of the file.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the revision is the trigger; files are read through a ref.
+    useEffect(() => {
+      const monaco = monacoRef.current;
+      if (!monaco) return;
+      for (const file of filesRef.current) {
+        const model = monaco.editor.getModel(monaco.Uri.parse(uriFor(file.path)));
+        if (!model || model.getValue() === file.content) continue;
+        if (file.path !== activeRef.current) model.setValue(file.content);
+        else {
+          // One undoable edit for the open file.
+          model.pushEditOperations(
+            [],
+            [{ range: model.getFullModelRange(), text: file.content }],
+            () => null,
+          );
+        }
+      }
+    }, [filesRevision]);
 
     return (
       <Editor
@@ -126,7 +132,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         width="100%"
         path={uriFor(activePath)}
         language={language}
-        value={active?.content ?? ""}
+        // Not `value`: the wrapper writes it back into the editor whenever it
+        // differs, which while typing fast is an older version of the text.
+        defaultValue={active?.content ?? ""}
         theme="app"
         loading={
           <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
@@ -134,7 +142,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           </div>
         }
         onChange={(v) => {
-          remember(activeRef.current, v ?? "");
           onChangeRef.current(activeRef.current, v ?? "");
         }}
         options={{
@@ -174,6 +181,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           quickSuggestions: { other: true, comments: false, strings: true },
           suggestOnTriggerCharacters: true,
           folding: true,
+          // Don't pin the enclosing function's line to the top while scrolling.
+          stickyScroll: { enabled: false },
           showFoldingControls: "mouseover",
           // Monaco's native "Auto Rename Tag" UI — the syncing logic comes
           // from the LinkedEditingRangeProvider registered in onMount.
