@@ -4,35 +4,56 @@ import {
   ArrowUp,
   Bot,
   Bug,
+  Check,
   FileSearch,
   MessageSquareText,
   Paperclip,
-  Plug,
+  RotateCw,
+  Undo2,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
+import { Button } from "@/components/ui/button";
+import { CodeBlock, CodeBlockContent, CodeBlockLine } from "@/components/ui/code-block";
 import { usePlayground } from "@/context/playground-context";
+import {
+  AssistantError,
+  askAssistant,
+  COOLDOWN_SECONDS,
+  diffLines,
+  sameText,
+} from "@/lib/assistant";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
 import { PanelClose } from "./PanelClose";
 import { PanelMaximize } from "./PanelMaximize";
 
+/** A file change the assistant proposed; the student applies or undoes it. */
+interface FileChange {
+  path: string;
+  before: string;
+  after: string;
+}
+
 interface ChatMessage {
   id: number;
   role: "user" | "assistant";
   text: string;
-  files: string[];
+  /** The file sent with a user message. */
+  file?: string;
+  change?: FileChange;
+  error?: boolean;
 }
 
 const SUGGESTIONS = [
   {
     icon: FileSearch,
     label: "Review this file",
-    prompt: "Review this file and suggest improvements.",
+    prompt: "Review this file and suggest improvements. Don't change it.",
   },
-  { icon: Bug, label: "Find bugs", prompt: "Find bugs or edge cases in this code." },
+  { icon: Bug, label: "Fix bugs", prompt: "Find and fix the bugs in this file." },
   {
     icon: MessageSquareText,
     label: "Explain the code",
@@ -40,58 +61,76 @@ const SUGGESTIONS = [
   },
 ];
 
-/**
- * AI chat — UI only for now. The backend (Cloudflare Workers AI) isn't
- * connected yet, so sending a message shows a "not connected" reply.
- * `sendToAssistant` is the single place to wire the real call in.
- */
-async function sendToAssistant(
-  _message: string,
-  _files: { path: string; content: string }[],
-) {
-  return "The AI assistant isn't connected yet. Once the Workers AI backend is set up, it will answer here — reviewing the files you attach, explaining code and finding bugs.";
-}
-
-/** The assistant backend (Workers AI) isn't live yet: the panel says so and
- * takes no messages, rather than answering with placeholder replies. */
-const AI_AVAILABLE = false;
-
+/** Agent (beta): one prompt with one file. The reply can carry an updated
+ * file, which only replaces the student's code when they press Apply. */
 export function AiChatPanel() {
   const { state } = usePlayground();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [attached, setAttached] = useState<string[]>([]);
+  /** The file picked for the next prompt; null follows the open file. */
+  const [picked, setPicked] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  /** Seconds until the free service takes another request. */
+  const [cooldown, setCooldown] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const nextId = useRef(1);
+  const request = useRef<AbortController | null>(null);
 
-  // The active file is attached by default; drop attachments that no longer exist.
-  const context = [
-    ...new Set([...(state.activePath ? [state.activePath] : []), ...attached]),
-  ].filter((p) => state.files.some((f) => f.path === p));
+  const attached =
+    state.files.find((f) => f.path === picked) ??
+    state.files.find((f) => f.path === state.activePath);
+  const canSend = !!attached && !sending && cooldown === 0;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: follow new messages.
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages]);
+  }, [messages, sending]);
+
+  useEffect(() => {
+    if (cooldown === 0) return;
+    const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  // Closing the panel cancels a request still on its way.
+  useEffect(() => () => request.current?.abort(), []);
+
+  function addMessage(message: Omit<ChatMessage, "id">) {
+    const id = nextId.current++;
+    setMessages((m) => [...m, { ...message, id }]);
+  }
 
   async function send(text: string) {
-    const message = text.trim();
-    if (!AI_AVAILABLE || !message || sending) return;
+    const prompt = text.trim();
+    if (!canSend || !prompt) return;
+    const { path, content } = attached;
+    const controller = new AbortController();
+    request.current = controller;
     setInput("");
-    setMessages((m) => [
-      ...m,
-      { id: nextId.current++, role: "user", text: message, files: context },
-    ]);
+    addMessage({ role: "user", text: prompt, file: path });
     setSending(true);
-    const reply = await sendToAssistant(
-      message,
-      state.files.filter((f) => context.includes(f.path)),
-    );
-    setMessages((m) => [
-      ...m,
-      { id: nextId.current++, role: "assistant", text: reply, files: [] },
-    ]);
+    try {
+      const reply = await askAssistant(prompt, { path, content }, controller.signal);
+      if (controller.signal.aborted) return;
+      addMessage({
+        role: "assistant",
+        text: reply.text,
+        change:
+          reply.updated === null
+            ? undefined
+            : { path, before: content, after: reply.updated },
+      });
+      setCooldown(COOLDOWN_SECONDS);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      addMessage({
+        role: "assistant",
+        text: err instanceof Error ? err.message : "Something went wrong.",
+        error: true,
+      });
+      setInput(prompt); // Nothing to retype on a retry.
+      setCooldown(err instanceof AssistantError ? Math.ceil(err.retryAfter) : 0);
+    }
     setSending(false);
   }
 
@@ -102,12 +141,9 @@ export function AiChatPanel() {
           <Bot className="size-3.5" />
         </span>
         <span className="text-xs font-semibold text-foreground">Agent</span>
-        {!AI_AVAILABLE && (
-          <span className="ml-1 inline-flex items-center gap-1 rounded-4xl border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-            <Plug className="size-2.5" />
-            Coming soon
-          </span>
-        )}
+        <span className="ml-1 rounded-4xl border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+          Beta
+        </span>
         <span className="flex-1" />
         <PanelMaximize id="ai" />
         <PanelClose id="ai" />
@@ -120,13 +156,10 @@ export function AiChatPanel() {
               <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-primary shadow-xs">
                 <Bot className="size-5" />
               </span>
-              <h2 className="text-sm font-semibold text-foreground">
-                {AI_AVAILABLE ? "How can I help?" : "Agent is coming soon"}
-              </h2>
+              <h2 className="text-sm font-semibold text-foreground">How can I help?</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {AI_AVAILABLE
-                  ? "Ask about your code. Attach files to get a review, an explanation or a bug hunt."
-                  : "Soon you'll be able to ask about your code here and get a review, an explanation or a bug hunt. It isn't connected yet, so messages can't be sent."}
+                Attach one file and say what you need. If the file should change, you'll
+                see the changes first and choose whether to apply them.
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -135,7 +168,7 @@ export function AiChatPanel() {
                   key={label}
                   type="button"
                   onClick={() => void send(prompt)}
-                  disabled={!AI_AVAILABLE}
+                  disabled={!canSend}
                   className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                 >
                   <Icon className="size-3.5 text-muted-foreground" />
@@ -156,7 +189,7 @@ export function AiChatPanel() {
               >
                 <div
                   className={cn(
-                    "max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed",
+                    "min-w-0 max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed",
                     m.role === "user"
                       ? "rounded-br-md bg-primary text-primary-foreground"
                       : "rounded-bl-md border border-border bg-editor text-foreground",
@@ -164,27 +197,30 @@ export function AiChatPanel() {
                 >
                   {m.role === "assistant" && (
                     <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                      <Bot className="size-3.5 text-primary" /> Assistant
+                      <Bot className="size-3.5 text-primary" /> Agent
                     </p>
                   )}
-                  <p className="whitespace-pre-wrap">{m.text}</p>
-                  {m.files.length > 0 && (
-                    <p className="mt-1.5 flex flex-wrap gap-1">
-                      {m.files.map((f) => (
-                        <span
-                          key={f}
-                          className="rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px]"
-                        >
-                          {f}
-                        </span>
-                      ))}
-                    </p>
+                  <p
+                    className={cn(
+                      "break-words whitespace-pre-wrap",
+                      m.error && "text-destructive",
+                    )}
+                  >
+                    {m.text}
+                  </p>
+                  {m.file && (
+                    <span className="mt-1.5 inline-block rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px]">
+                      {m.file}
+                    </span>
                   )}
+                  {m.change && <ChangeReview change={m.change} />}
                 </div>
               </li>
             ))}
             {sending && (
-              <li className="text-xs text-muted-foreground">Assistant is thinking…</li>
+              <li role="status" className="text-xs text-muted-foreground">
+                Agent is working on your file…
+              </li>
             )}
           </ul>
         )}
@@ -199,44 +235,40 @@ export function AiChatPanel() {
         }}
       >
         <div className="flex flex-wrap items-center gap-1 px-2 pt-2">
-          {context.map((path) => (
-            <span
-              key={path}
-              className="flex items-center gap-1 rounded-md border border-border bg-panel py-0.5 pr-0.5 pl-1.5 font-mono text-[10px] text-foreground"
-            >
-              <LanguageIcon {...iconForPath(path)} className="size-3 text-[7px]" />
-              {basename(path)}
-              <button
-                type="button"
-                aria-label={`Remove ${path}`}
-                onClick={() => setAttached((a) => a.filter((p) => p !== path))}
-                disabled={path === state.activePath}
-                className="flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:hidden"
-              >
-                <X className="size-2.5" />
-              </button>
+          {attached && (
+            <span className="flex min-w-0 items-center gap-1 rounded-md border border-border bg-panel py-0.5 pr-1.5 pl-1.5 font-mono text-[10px] text-foreground">
+              <LanguageIcon
+                {...iconForPath(attached.path)}
+                className="size-3 text-[7px]"
+              />
+              <span className="truncate">{basename(attached.path)}</span>
+              {attached.path !== state.activePath && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${attached.path}`}
+                  onClick={() => setPicked(null)}
+                  className="-mr-1 flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <X className="size-2.5" />
+                </button>
+              )}
             </span>
-          ))}
+          )}
           <label className="relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground">
             <Paperclip className="size-3" />
-            Attach
+            {attached ? "Change file" : "Attach"}
             <select
-              aria-label="Attach a file"
-              value=""
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value) setAttached((a) => [...new Set([...a, value])]);
-              }}
+              aria-label="Attach one file"
+              value={attached?.path ?? ""}
+              onChange={(e) => setPicked(e.target.value)}
               className="absolute inset-0 cursor-pointer opacity-0"
             >
-              <option value="">Attach a file…</option>
-              {state.files
-                .filter((f) => !context.includes(f.path))
-                .map((f) => (
-                  <option key={f.path} value={f.path}>
-                    {f.path}
-                  </option>
-                ))}
+              {!attached && <option value="">Attach a file…</option>}
+              {state.files.map((f) => (
+                <option key={f.path} value={f.path}>
+                  {f.path}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -251,21 +283,90 @@ export function AiChatPanel() {
               }
             }}
             rows={3}
-            disabled={!AI_AVAILABLE}
-            placeholder={AI_AVAILABLE ? "Ask about your code…" : "Agent is coming soon"}
+            placeholder="Fix the error in this file…"
             aria-label="Message the AI assistant"
             className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
           />
           <button
             type="submit"
-            aria-label="Send"
-            disabled={!AI_AVAILABLE || !input.trim() || sending}
+            aria-label={cooldown > 0 ? `Send (ready in ${cooldown} seconds)` : "Send"}
+            title={
+              cooldown > 0 ? "The free Agent takes one request every 45 seconds" : "Send"
+            }
+            disabled={!canSend || !input.trim()}
             className="m-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            <ArrowUp className="size-4" />
+            {cooldown > 0 ? (
+              <span className="text-[10px] font-semibold tabular-nums">{cooldown}</span>
+            ) : (
+              <ArrowUp className="size-4" />
+            )}
           </button>
         </div>
       </form>
+      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-[10px] leading-relaxed text-muted-foreground">
+        Your prompt and this file go to Pollinations, a free outside AI service. Don't
+        include passwords or personal details. It can make mistakes.
+      </p>
     </section>
+  );
+}
+
+/** The proposed change as a diff, with Apply, or Undo once it is applied. */
+function ChangeReview({ change }: { change: FileChange }) {
+  const { state, actions } = usePlayground();
+  const { path, before, after } = change;
+  const current = state.files.find((f) => f.path === path)?.content;
+  const applied = current !== undefined && sameText(current, after);
+  const canApply = current !== undefined && sameText(current, before);
+
+  function replace(content: string) {
+    actions.replaceFile(path, content);
+    actions.openFile(path);
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <CodeBlock size="sm">
+        <CodeBlockContent
+          className="max-h-72 text-[11px]"
+          aria-label={`Changes to ${path}`}
+        >
+          {diffLines(before, after).map((line, index) => (
+            <CodeBlockLine
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of lines.
+              key={index}
+              variant={line.type === "same" ? "default" : line.type}
+              className={cn("pl-5!", line.type === "added" && "bg-success/12")}
+            >
+              {line.text}
+            </CodeBlockLine>
+          ))}
+        </CodeBlockContent>
+      </CodeBlock>
+      <div className="flex flex-wrap items-center gap-2">
+        {applied ? (
+          <>
+            <span className="flex items-center gap-1 text-[11px] font-medium text-success">
+              <Check className="size-3.5" /> Applied to {basename(path)}
+            </span>
+            <Button size="xs" variant="outline" onClick={() => replace(before)}>
+              <Undo2 /> Undo
+            </Button>
+          </>
+        ) : canApply ? (
+          <Button size="xs" onClick={() => replace(after)}>
+            <Check /> Apply to {basename(path)}
+          </Button>
+        ) : (
+          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <RotateCw className="size-3 shrink-0" />
+            {current === undefined
+              ? "This file was renamed or deleted."
+              : "You changed this file after asking. Send your prompt again to use the latest code."}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
