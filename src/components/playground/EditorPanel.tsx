@@ -78,6 +78,7 @@ export function EditorPanel() {
             <CodeEditor
               ref={editorRef}
               files={state.files}
+              filesRevision={state.filesRevision}
               activePath={activePath}
               onChange={(path, value) => actions.setFileContent(path, value)}
             />

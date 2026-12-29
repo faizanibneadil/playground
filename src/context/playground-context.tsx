@@ -56,6 +56,9 @@ interface PlaygroundState {
   language: string;
   projectName: string;
   files: ProjectFile[];
+  /** Bumped when file contents are replaced outside the editor (load, draft
+   * restore, reset) — the editor only takes contents from here on this. */
+  filesRevision: number;
   /** Explicitly created folders (folders containing files are implied). */
   folders: string[];
   openTabs: string[];
@@ -120,6 +123,7 @@ function initialState(language: string): PlaygroundState {
     theory: "",
     logs: [],
     logsDropped: 0,
+    filesRevision: 0,
     runVersion: 0,
     userRunVersion: 0,
     playgroundId: null,
@@ -219,6 +223,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         theory: draft.theory,
         openTabs: draft.openTabs.length ? draft.openTabs : [activePath],
         activePath,
+        filesRevision: state.filesRevision + 1,
         runVersion: state.runVersion + 1,
       };
     }
@@ -234,6 +239,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         canShare: false,
         actionError: null,
         notice: null,
+        filesRevision: state.filesRevision + 1,
         runVersion: state.runVersion + 1,
       };
     case "RUN":
@@ -278,6 +284,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         shortURL: payload.record.shortURL,
         shareableUrl: payload.record.shareable_url,
         canShare: longUrlMatchesShortUrl(payload.record),
+        filesRevision: state.filesRevision + 1,
         runVersion: state.runVersion + 1,
       };
     }
