@@ -5,6 +5,7 @@ import {
   Bot,
   Bug,
   Check,
+  Clock,
   FileSearch,
   LoaderCircle,
   MessageSquareText,
@@ -328,6 +329,16 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               ))}
             </select>
           </label>
+          {cooldown > 0 && !sending && (
+            <span
+              role="timer"
+              title={`The free AI takes one message every ${COOLDOWN_SECONDS} seconds`}
+              className="ml-auto flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums"
+            >
+              <Clock className="size-3" />
+              Next in {Math.floor(cooldown / 60)}:{String(cooldown % 60).padStart(2, "0")}
+            </span>
+          )}
         </div>
         <div className="flex items-end">
           <textarea
@@ -340,30 +351,26 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               }
             }}
             rows={3}
-            placeholder="Fix the error in this file…"
+            placeholder={
+              cooldown > 0 && !sending
+                ? "Type your next message now, and send it when the timer ends…"
+                : "Fix the error in this file…"
+            }
             aria-label="Message the AI assistant"
             className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
           />
           <button
             type="submit"
-            aria-label={cooldown > 0 ? `Send (ready in ${cooldown} seconds)` : "Send"}
-            title={
-              cooldown > 0 ? "The free Agent takes one request every 45 seconds" : "Send"
-            }
+            aria-label="Send"
             disabled={!canSend || !input.trim()}
             className="m-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {cooldown > 0 ? (
-              <span className="text-[10px] font-semibold tabular-nums">{cooldown}</span>
-            ) : (
-              <ArrowUp className="size-4" />
-            )}
+            <ArrowUp className="size-4" />
           </button>
         </div>
       </form>
-      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-[10px] leading-relaxed text-muted-foreground">
-        Your prompt and this file go to Pollinations, a free outside AI service. Don't
-        include passwords or personal details. It can make mistakes.
+      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-[10px] text-muted-foreground">
+        Your code goes to Pollinations AI. Don't share passwords.
       </p>
     </section>
   );
