@@ -1,5 +1,5 @@
-// Cloudflare Worker "code" — serves the static export (out/) as Workers
-// Static Assets on https://code.devslix.com. No server code: every route,
+// Cloudflare Worker "playground" — serves the static export (out/) as Workers
+// Static Assets on https://playground.devslix.com. No server code: every route,
 // including /python/, /sql/ … is a pre-rendered HTML file.
 //
 // Deploy: pnpm deploy:code   (builds with the right site URL, then wrangler deploy)
@@ -7,14 +7,14 @@
 // branches, which creates a Worker Preview per branch (needs `previews`).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "code",
+  "name": "playground",
   "compatibility_date": "2025-11-01",
   "account_id": "a317cace66de2f6a10d8198717c4a6d4",
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"
   },
-  "routes": [{ "pattern": "code.devslix.com", "custom_domain": true }],
+  "routes": [{ "pattern": "playground.devslix.com", "custom_domain": true }],
   // Production lives on the custom domain only; preview URLs stay on so
   // branch builds get one.
   "workers_dev": false,

@@ -12,7 +12,7 @@
     "lint": "eslint",
     "check": "biome check .",
     "check:fix": "biome check --write .",
-    "deploy:code": "NEXT_PUBLIC_SITE_URL=https://code.devslix.com pnpm build && wrangler deploy"
+    "deploy:code": "NEXT_PUBLIC_SITE_URL=https://playground.devslix.com pnpm build && wrangler deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
