@@ -28,10 +28,11 @@ export interface AssistantReply {
 
 /** An error whose message is written for the student. */
 export class AssistantError extends Error {
-  /** Seconds to wait before asking again. */
+  /** Seconds to wait before asking again. A request the service received
+   * uses up the slot, even when its answer is no good. */
   retryAfter: number;
 
-  constructor(message: string, retryAfter = 0) {
+  constructor(message: string, retryAfter = COOLDOWN_SECONDS) {
     super(message);
     this.retryAfter = retryAfter;
   }
@@ -40,7 +41,6 @@ export class AssistantError extends Error {
 export async function askAssistant(
   prompt: string,
   file: { path: string; content: string },
-  signal: AbortSignal,
 ): Promise<AssistantReply> {
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
@@ -52,13 +52,12 @@ export async function askAssistant(
   if (messages.reduce((n, m) => n + m.content.length, 0) > MAX_REQUEST_CHARS) {
     throw new AssistantError(
       "This file is too long for the free Agent. Try a smaller file, or move part of the code into a new one.",
+      0,
     );
   }
 
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
-  const cancel = () => timeout.abort();
-  signal.addEventListener("abort", cancel);
   try {
     const res = await fetch(ENDPOINT, {
       method: "POST",
@@ -75,14 +74,15 @@ export async function askAssistant(
     return parseReply(content, file.content, choice.finish_reason === "length");
   } catch (err) {
     if (err instanceof AssistantError) throw err;
+    if (timeout.signal.aborted) {
+      throw new AssistantError("The Agent took too long to answer. Please try again.");
+    }
     throw new AssistantError(
-      timeout.signal.aborted
-        ? "The Agent took too long to answer. Please try again."
-        : "Couldn't reach the Agent. Check your internet connection, or try again later.",
+      "Couldn't reach the Agent. Check your internet connection, or try again later.",
+      0,
     );
   } finally {
     clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
   }
 }
 
@@ -93,19 +93,22 @@ function statusError(res: Response): AssistantError {
     return wait > 10 * 60
       ? new AssistantError(
           "Today's free Agent limit is used up. Please try again tomorrow.",
+          0,
         )
       : new AssistantError(
-          "The free Agent is busy on your network. Wait for the timer and try again. If this keeps happening, today's free limit may be used up.",
+          `The free Agent takes one request every ${COOLDOWN_SECONDS} seconds from one internet connection. Your prompt is still in the box: send it again when the timer ends. If this keeps happening, today's free limit may be used up.`,
           wait,
         );
   }
   if (res.status === 413) {
     return new AssistantError(
       "This file is too long for the free Agent. Try a smaller file.",
+      0,
     );
   }
   return new AssistantError(
     "The Agent isn't available right now. Please try again later.",
+    0,
   );
 }
 

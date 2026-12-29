@@ -4,7 +4,7 @@ import { Globe, SquareTerminal } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { hasTheoryContent } from "@/lib/theory";
-import { AiChatPanel } from "./AiChatPanel";
+import { AiChatPanel, useAgentChat } from "./AiChatPanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
 import { LanguagesPanel } from "./LanguagesPanel";
@@ -23,6 +23,7 @@ import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
  */
 export function Playground() {
   const { lang } = usePlayground();
+  const agentChat = useAgentChat();
 
   return (
     <WorkspaceProvider>
@@ -33,7 +34,7 @@ export function Playground() {
             files: <FileExplorer />,
             editor: <EditorPanel />,
             output: <OutputPanel />,
-            ai: <AiChatPanel />,
+            ai: <AiChatPanel chat={agentChat} />,
             theory: <TheoryCard />,
           }}
           rails={{

@@ -6,6 +6,7 @@ import {
   Bug,
   Check,
   FileSearch,
+  LoaderCircle,
   MessageSquareText,
   Paperclip,
   RotateCw,
@@ -61,9 +62,32 @@ const SUGGESTIONS = [
   },
 ];
 
-/** Agent (beta): one prompt with one file. The reply can carry an updated
- * file, which only replaces the student's code when they press Apply. */
-export function AiChatPanel() {
+/** When the free service takes this browser's next request (a timestamp).
+ * Stored, so a page refresh doesn't lead straight into its rate limit. */
+const READY_AT_KEY = "playground:agent-ready-at";
+
+function storeReadyAt(seconds: number) {
+  try {
+    localStorage.setItem(READY_AT_KEY, String(Date.now() + seconds * 1000));
+  } catch {
+    // Storage is blocked: the timer just won't survive a refresh.
+  }
+}
+
+function storedCooldown(): number {
+  try {
+    const left = Number(localStorage.getItem(READY_AT_KEY)) - Date.now();
+    return Math.max(0, Math.ceil(left / 1000));
+  } catch {
+    return 0;
+  }
+}
+
+export type AgentChat = ReturnType<typeof useAgentChat>;
+
+/** The Agent's chat. It lives in Playground, not in the panel: a closed panel
+ * unmounts, and the chat and a reply on its way must outlive that. */
+export function useAgentChat() {
   const { state } = usePlayground();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -72,28 +96,20 @@ export function AiChatPanel() {
   const [sending, setSending] = useState(false);
   /** Seconds until the free service takes another request. */
   const [cooldown, setCooldown] = useState(0);
-  const listRef = useRef<HTMLDivElement | null>(null);
   const nextId = useRef(1);
-  const request = useRef<AbortController | null>(null);
 
   const attached =
     state.files.find((f) => f.path === picked) ??
     state.files.find((f) => f.path === state.activePath);
   const canSend = !!attached && !sending && cooldown === 0;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follow new messages.
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [messages, sending]);
+  useEffect(() => setCooldown(storedCooldown()), []);
 
   useEffect(() => {
     if (cooldown === 0) return;
     const timer = setTimeout(() => setCooldown((s) => s - 1), 1000);
     return () => clearTimeout(timer);
   }, [cooldown]);
-
-  // Closing the panel cancels a request still on its way.
-  useEffect(() => () => request.current?.abort(), []);
 
   function addMessage(message: Omit<ChatMessage, "id">) {
     const id = nextId.current++;
@@ -104,14 +120,13 @@ export function AiChatPanel() {
     const prompt = text.trim();
     if (!canSend || !prompt) return;
     const { path, content } = attached;
-    const controller = new AbortController();
-    request.current = controller;
+    let wait = COOLDOWN_SECONDS;
     setInput("");
     addMessage({ role: "user", text: prompt, file: path });
     setSending(true);
+    storeReadyAt(wait);
     try {
-      const reply = await askAssistant(prompt, { path, content }, controller.signal);
-      if (controller.signal.aborted) return;
+      const reply = await askAssistant(prompt, { path, content });
       addMessage({
         role: "assistant",
         text: reply.text,
@@ -120,19 +135,55 @@ export function AiChatPanel() {
             ? undefined
             : { path, before: content, after: reply.updated },
       });
-      setCooldown(COOLDOWN_SECONDS);
     } catch (err) {
-      if (controller.signal.aborted) return;
       addMessage({
         role: "assistant",
         text: err instanceof Error ? err.message : "Something went wrong.",
         error: true,
       });
-      setInput(prompt); // Nothing to retype on a retry.
-      setCooldown(err instanceof AssistantError ? Math.ceil(err.retryAfter) : 0);
+      // Nothing to retype on a retry, unless the next prompt is already typed.
+      setInput((typed) => typed || prompt);
+      if (err instanceof AssistantError) wait = Math.ceil(err.retryAfter);
     }
+    storeReadyAt(wait);
+    setCooldown(wait);
     setSending(false);
   }
+
+  return {
+    messages,
+    input,
+    setInput,
+    attached,
+    setPicked,
+    sending,
+    cooldown,
+    canSend,
+    send,
+  };
+}
+
+/** Agent (beta): one prompt with one file. The reply can carry an updated
+ * file, which only replaces the student's code when they press Apply. */
+export function AiChatPanel({ chat }: { chat: AgentChat }) {
+  const { state } = usePlayground();
+  const {
+    messages,
+    input,
+    setInput,
+    attached,
+    setPicked,
+    sending,
+    cooldown,
+    canSend,
+    send,
+  } = chat;
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow new messages.
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages, sending]);
 
   return (
     <section className="flex h-full flex-col" aria-label="Agent">
@@ -218,8 +269,12 @@ export function AiChatPanel() {
               </li>
             ))}
             {sending && (
-              <li role="status" className="text-xs text-muted-foreground">
-                Agent is working on your file…
+              <li
+                role="status"
+                className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-editor px-3 py-2 text-xs text-foreground"
+              >
+                <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+                Working on your file. The free service can take up to a minute and a half.
               </li>
             )}
           </ul>
