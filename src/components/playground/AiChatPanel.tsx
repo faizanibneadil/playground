@@ -329,41 +329,42 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               ))}
             </select>
           </label>
+        </div>
+        <textarea
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void send(input);
+            }
+          }}
+          rows={2}
+          placeholder={
+            cooldown > 0 && !sending
+              ? "Type your next message now, and send it when the timer ends…"
+              : "Fix the error in this file…"
+          }
+          aria-label="Message the AI assistant"
+          className="block w-full resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
+        />
+        <div className="flex items-center justify-between gap-2 px-2 pb-2">
           {cooldown > 0 && !sending && (
             <span
               role="timer"
               title={`The free AI takes one message every ${COOLDOWN_SECONDS} seconds`}
-              className="ml-auto flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums"
+              className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums"
             >
               <Clock className="size-3" />
-              Next in {Math.floor(cooldown / 60)}:{String(cooldown % 60).padStart(2, "0")}
+              Next message in {Math.floor(cooldown / 60)}:
+              {String(cooldown % 60).padStart(2, "0")}
             </span>
           )}
-        </div>
-        <div className="flex items-end">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send(input);
-              }
-            }}
-            rows={3}
-            placeholder={
-              cooldown > 0 && !sending
-                ? "Type your next message now, and send it when the timer ends…"
-                : "Fix the error in this file…"
-            }
-            aria-label="Message the AI assistant"
-            className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
-          />
           <button
             type="submit"
             aria-label="Send"
             disabled={!canSend || !input.trim()}
-            className="m-2 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             <ArrowUp className="size-4" />
           </button>
