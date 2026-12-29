@@ -8,6 +8,8 @@ const ENDPOINT = "https://text.pollinations.ai/openai";
 /** The service's limit on one request, counting every message. */
 const MAX_REQUEST_CHARS = 16_000;
 const TIMEOUT_MS = 90_000;
+/** The free service often fails a valid request, then takes the same one. */
+const MAX_ATTEMPTS = 3;
 /** The service accepts one request per IP in this window. */
 export const COOLDOWN_SECONDS = 45;
 
@@ -41,6 +43,8 @@ export class AssistantError extends Error {
 export async function askAssistant(
   prompt: string,
   file: { path: string; content: string },
+  /** Called before waiting this many seconds to try again. */
+  onWait: (seconds: number) => void,
 ): Promise<AssistantReply> {
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
@@ -56,60 +60,70 @@ export async function askAssistant(
     );
   }
 
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+  let limited = false;
+  for (let attempt = 1; ; attempt++) {
+    const res = await post(messages);
+    if (res.ok) {
+      const choice = (await res.json().catch(() => null))?.choices?.[0];
+      const content = choice?.message?.content;
+      if (typeof content !== "string" || !content.trim()) {
+        throw new AssistantError("The Agent sent an empty reply. Please try again.");
+      }
+      return parseReply(content, file.content, choice.finish_reason === "length");
+    }
+
+    if (res.status === 413) {
+      throw new AssistantError(
+        "This file is too long for the free Agent. Try a smaller file.",
+        0,
+      );
+    }
+    // The browser hides Retry-After unless the service exposes it.
+    const wait = Number(res.headers.get("Retry-After")) || COOLDOWN_SECONDS;
+    const wasLimited = limited;
+    limited = res.status === 402 || res.status === 429;
+    if (limited && wait > 10 * 60) {
+      throw new AssistantError(
+        "Today's free Agent limit is used up. Please try again tomorrow.",
+        0,
+      );
+    }
+    // Limited again after a full wait: more waiting won't help.
+    if (limited && wasLimited) {
+      throw new AssistantError(
+        "The free Agent is still busy on your internet connection. Today's free limit may be used up. Your prompt is still in the box, so you can try again later.",
+        wait,
+      );
+    }
+    if (attempt === MAX_ATTEMPTS) {
+      throw new AssistantError(
+        `The free AI service isn't working right now (error ${res.status}). Your prompt is still in the box, so you can try again later.`,
+        wait,
+      );
+    }
+    onWait(wait);
+    await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  }
+}
+
+async function post(messages: { role: string; content: string }[]): Promise<Response> {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    const res = await fetch(ENDPOINT, {
+    return await fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ model: "openai-fast", messages }),
-      signal: timeout.signal,
+      signal: timeout,
     });
-    if (!res.ok) throw statusError(res);
-    const choice = (await res.json())?.choices?.[0];
-    const content = choice?.message?.content;
-    if (typeof content !== "string" || !content.trim()) {
-      throw new AssistantError("The Agent sent an empty reply. Please try again.");
-    }
-    return parseReply(content, file.content, choice.finish_reason === "length");
-  } catch (err) {
-    if (err instanceof AssistantError) throw err;
-    if (timeout.signal.aborted) {
+  } catch {
+    if (timeout.aborted) {
       throw new AssistantError("The Agent took too long to answer. Please try again.");
     }
     throw new AssistantError(
       "Couldn't reach the Agent. Check your internet connection, or try again later.",
       0,
     );
-  } finally {
-    clearTimeout(timer);
   }
-}
-
-function statusError(res: Response): AssistantError {
-  if (res.status === 402 || res.status === 429) {
-    // The browser hides Retry-After unless the service exposes it.
-    const wait = Number(res.headers.get("Retry-After")) || COOLDOWN_SECONDS;
-    return wait > 10 * 60
-      ? new AssistantError(
-          "Today's free Agent limit is used up. Please try again tomorrow.",
-          0,
-        )
-      : new AssistantError(
-          `The free Agent takes one request every ${COOLDOWN_SECONDS} seconds from one internet connection. Your prompt is still in the box: send it again when the timer ends. If this keeps happening, today's free limit may be used up.`,
-          wait,
-        );
-  }
-  if (res.status === 413) {
-    return new AssistantError(
-      "This file is too long for the free Agent. Try a smaller file.",
-      0,
-    );
-  }
-  return new AssistantError(
-    "The Agent isn't available right now. Please try again later.",
-    0,
-  );
 }
 
 /** Splits a reply into its text and the updated file. `cutOff`: the service

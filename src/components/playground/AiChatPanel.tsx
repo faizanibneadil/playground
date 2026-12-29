@@ -126,7 +126,7 @@ export function useAgentChat() {
     setSending(true);
     storeReadyAt(wait);
     try {
-      const reply = await askAssistant(prompt, { path, content });
+      const reply = await askAssistant(prompt, { path, content }, setCooldown);
       addMessage({
         role: "assistant",
         text: reply.text,
@@ -274,7 +274,9 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                 className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-editor px-3 py-2 text-xs text-foreground"
               >
                 <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
-                Working on your file. The free service can take up to a minute and a half.
+                {cooldown > 0
+                  ? `The free AI service is busy. Trying again in ${cooldown} seconds, no need to resend.`
+                  : "Working on your file. The free service can take up to a minute and a half."}
               </li>
             )}
           </ul>
