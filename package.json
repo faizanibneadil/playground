@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --test --experimental-strip-types scripts/assistant.test.mjs",
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "deploy:code": "NEXT_PUBLIC_SITE_URL=https://playground.devslix.com pnpm build && wrangler deploy"

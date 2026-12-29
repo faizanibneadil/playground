@@ -85,6 +85,7 @@ interface PlaygroundState {
 type Action =
   | { type: "SET_PROJECT_NAME"; name: string }
   | { type: "SET_FILE"; path: string; content: string }
+  | { type: "REPLACE_FILE"; path: string; content: string }
   | { type: "OPEN_FILE"; path: string }
   | { type: "CLOSE_TAB"; path: string }
   | { type: "CREATE_FILE"; path: string; content: string }
@@ -155,6 +156,14 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         files: state.files.map((f) =>
           f.path === action.path ? { ...f, content: action.content } : f,
         ),
+      };
+    case "REPLACE_FILE":
+      return {
+        ...state,
+        files: state.files.map((f) =>
+          f.path === action.path ? { ...f, content: action.content } : f,
+        ),
+        filesRevision: state.filesRevision + 1,
       };
     case "OPEN_FILE":
       if (!state.files.some((f) => f.path === action.path)) return state;
@@ -357,6 +366,8 @@ function toSaveData(state: PlaygroundState): PlaygroundStateData {
 export interface PlaygroundActions {
   setProjectName: (name: string) => void;
   setFileContent: (path: string, content: string) => void;
+  /** Replaces a file's contents from outside the editor (the Agent). */
+  replaceFile: (path: string, content: string) => void;
   openFile: (path: string) => void;
   closeTab: (path: string) => void;
   /** Returns an error message, or null when the file was created. */
@@ -667,6 +678,7 @@ export function PlaygroundProvider({
   const actions: PlaygroundActions = {
     setProjectName: (name) => dispatch({ type: "SET_PROJECT_NAME", name }),
     setFileContent: (path, content) => dispatch({ type: "SET_FILE", path, content }),
+    replaceFile: (path, content) => dispatch({ type: "REPLACE_FILE", path, content }),
     openFile: (path) => dispatch({ type: "OPEN_FILE", path }),
     closeTab: (path) => dispatch({ type: "CLOSE_TAB", path }),
     createFile: (raw, content = "") => {
