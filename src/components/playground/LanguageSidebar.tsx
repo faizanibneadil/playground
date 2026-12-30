@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import {
   Tooltip,
@@ -37,7 +38,8 @@ const revealItem = (el: HTMLLIElement | null) => el?.scrollIntoView({ block: "ne
  * Slim icon strip linking to every language's playground. Hidden on phones
  * with CSS only, below the same 640px as the workspace's COMPACT_BELOW.
  */
-export function LanguageSidebar({ activeSlug }: { activeSlug: string }) {
+export function LanguageSidebar() {
+  const { language: activeSlug } = useParams<{ language: string }>();
   return (
     <nav
       aria-label="Languages"

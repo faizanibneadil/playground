@@ -7,7 +7,6 @@ import { hasTheoryContent } from "@/lib/theory";
 import { AiChatPanel, useAgentChat } from "./AiChatPanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
-import { LanguagesPanel } from "./LanguagesPanel";
 import { OutputPanel } from "./OutputPanel";
 import { ShortcutsPanel } from "./ShortcutsPanel";
 import { TheoryCard } from "./TheoryCard";
@@ -44,7 +43,6 @@ export function Playground() {
                 ? { label: "Preview", icon: Globe }
                 : { label: "Output", icon: SquareTerminal },
           }}
-          leading={<LanguagesPanel />}
           trailing={<ShortcutsPanel />}
         />
       </div>
