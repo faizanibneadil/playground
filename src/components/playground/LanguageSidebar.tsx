@@ -107,7 +107,7 @@ export function LanguageSidebar() {
         <button
           type="button"
           aria-label="Account"
-          className="flex size-9 items-center justify-center rounded-full border border-border bg-panel text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-9 items-center justify-center rounded-lg border border-border bg-panel text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <User className="size-4" />
         </button>
