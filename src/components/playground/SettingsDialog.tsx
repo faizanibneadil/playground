@@ -80,11 +80,11 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset aria-label={label} className="flex rounded-lg bg-muted p-1">
+    <fieldset aria-label={label} className="flex rounded-md bg-muted p-0.5">
       {options.map((o) => (
         <label
           key={o.value}
-          className="flex h-8 cursor-pointer items-center rounded-md px-3 text-[13px] font-medium text-muted-foreground has-checked:bg-panel has-checked:text-foreground has-checked:shadow-panel has-focus-visible:ring-2 has-focus-visible:ring-ring"
+          className="flex h-7 cursor-pointer items-center rounded-sm pointer-coarse:h-9 px-3 text-[13px] font-medium text-muted-foreground has-checked:bg-panel has-checked:text-foreground has-checked:shadow-panel has-focus-visible:ring-2 has-focus-visible:ring-ring"
         >
           <input
             type="radio"
@@ -151,7 +151,7 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
               >
                 <LayoutMap
                   layout={p.layout}
-                  className="h-18 w-full rounded-md bg-background p-1.5"
+                  className="h-18 w-full rounded-sm bg-background p-1.5"
                 />
                 {p.name}
               </button>
@@ -168,7 +168,7 @@ function EditorSection() {
   return (
     <>
       <Row title="Font size">
-        <div className="flex items-center rounded-lg bg-muted p-1">
+        <div className="flex items-center rounded-md bg-muted p-0.5">
           <Button
             variant="ghost"
             size="icon"
@@ -210,7 +210,7 @@ function ShortcutsSection() {
     <div className="grid gap-x-8 gap-y-5 py-3 sm:grid-cols-2">
       {SHORTCUT_GROUPS.map((group) => (
         <section key={group.title} aria-label={group.title}>
-          <h3 className="mb-1 text-sm font-semibold">{group.title}</h3>
+          <h3 className="mb-1 text-sm font-medium">{group.title}</h3>
           <dl>
             {group.items.map((s) => (
               <div
@@ -313,9 +313,9 @@ export function SettingsDialog() {
       <Dialog.Trigger
         aria-label="Settings"
         title="Settings"
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-panel/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors pointer-coarse:size-9 hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Settings className="size-4.5" />
+        <Settings className="size-4" />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
@@ -333,8 +333,8 @@ export function SettingsDialog() {
             orientation={wide ? "vertical" : "horizontal"}
             className="min-h-0 flex-1 flex-col gap-0 sm:flex-row"
           >
-            <div className="flex shrink-0 flex-col gap-3 bg-muted/60 p-3 sm:w-44">
-              <Dialog.Title className="px-2 pt-1 text-lg font-semibold tracking-tight">
+            <div className="flex shrink-0 flex-col gap-3 border-border bg-muted p-3 max-sm:border-b sm:border-r sm:w-44">
+              <Dialog.Title className="px-2 pt-1 text-base font-medium">
                 Settings
               </Dialog.Title>
               <TabsList className="grid h-auto! w-full grid-cols-4 gap-1 bg-transparent p-0 sm:grid-cols-1">
@@ -342,7 +342,7 @@ export function SettingsDialog() {
                   <TabsTrigger
                     key={id}
                     value={id}
-                    className="h-10 flex-none px-2 text-[13px] data-active:bg-panel data-active:text-foreground sm:justify-start sm:gap-2.5"
+                    className="h-8 flex-none px-2 text-[13px] pointer-coarse:h-10 data-active:bg-foreground/8 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/8 data-active:text-foreground sm:justify-start sm:gap-2.5"
                   >
                     <Icon className="max-sm:hidden" />
                     {label}

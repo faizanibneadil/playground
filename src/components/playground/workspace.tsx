@@ -383,7 +383,7 @@ function DropZones({ panel }: { panel: PanelId }) {
         >
           <div
             className={cn(
-              "flex size-full items-center justify-center rounded-lg border-2 border-dashed text-sm font-semibold transition-colors",
+              "flex size-full items-center justify-center rounded-xl border border-dashed text-sm font-medium transition-colors",
               over === dock
                 ? "border-primary bg-primary/85 text-primary-foreground"
                 : "border-primary/40 bg-background/80 text-muted-foreground",
@@ -450,7 +450,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
               data-panel={id}
               hidden={!area}
               style={{ gridArea: area ?? undefined }}
-              className="@container min-h-0 min-w-0 overflow-hidden rounded-lg bg-panel text-card-foreground shadow-panel"
+              className="@container min-h-0 min-w-0 overflow-hidden rounded-xl bg-panel text-card-foreground shadow-panel"
             >
               {panels[id]}
             </div>
@@ -469,9 +469,9 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
                 key={id}
                 type="button"
                 onClick={() => ws.open(id)}
-                className="flex h-11 items-center gap-2 rounded-lg bg-panel px-4 text-sm font-medium shadow-panel outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 items-center gap-2 rounded-md bg-panel px-3.5 text-sm font-medium shadow-panel outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Icon className="size-4 text-primary" />
+                <Icon className="size-4 text-muted-foreground" />
                 {label}
               </button>
             ))}

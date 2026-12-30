@@ -9,7 +9,7 @@ export function TerminalPanel() {
       <PanelHeader id="terminal" />
       <div className="min-h-0 flex-1 overflow-auto p-3 text-[13px] leading-relaxed text-muted-foreground">
         <p className="font-mono">
-          <span className="text-primary">$</span> coming soon
+          <span className="text-live">$</span> coming soon
         </p>
         <p className="mt-1.5 max-w-[48ch]">
           You can place and resize this panel now. Commands will work once the terminal is

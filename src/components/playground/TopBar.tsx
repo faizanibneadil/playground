@@ -45,13 +45,9 @@ function BarButton({
         aria-label={label}
         onClick={onClick}
         disabled={disabled || busy}
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-panel/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md pointer-coarse:size-9 text-muted-foreground outline-none transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
       >
-        {busy ? (
-          <Loader2 className="size-4.5 animate-spin" />
-        ) : (
-          <Icon className="size-4.5" />
-        )}
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
       </button>
     </span>
   );
@@ -67,16 +63,16 @@ function RunButton() {
       onClick={running ? runner?.stop : run}
       title={running ? "Stop" : `Run (${keys})`}
       className={cn(
-        "ml-1 flex h-9 w-20 shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-semibold outline-none transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "ml-1.5 flex h-8 w-18 shrink-0 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium pointer-coarse:h-9 outline-none transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         running
           ? "bg-destructive text-destructive-foreground"
           : "bg-run text-run-foreground",
       )}
     >
       {running ? (
-        <Square className="size-3.5 fill-current" />
+        <Square className="size-3 fill-current" />
       ) : (
-        <Play className="size-3.5 fill-current" />
+        <Play className="size-3 fill-current" />
       )}
       {running ? "Stop" : "Run"}
     </button>
@@ -125,7 +121,7 @@ export function TopBar() {
   const phone = mode === "pair";
 
   return (
-    <header className="flex h-(--topbar) shrink-0 items-center gap-1 px-2">
+    <header className="flex h-(--topbar) shrink-0 items-center gap-1 px-(--gutter)">
       <BrandMark className="mr-1 max-md:hidden" />
       <LanguagePicker />
       <div className={cn("min-w-0 flex-1", !phone && "max-md:invisible")}>

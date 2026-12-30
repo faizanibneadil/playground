@@ -74,7 +74,7 @@ const LONG_ENTRY_CHARS = 5000;
 
 const LEVEL_STYLES: Record<string, string> = {
   log: "text-foreground",
-  info: "text-primary",
+  info: "text-code-type",
   warn: "bg-warning/10 text-warning",
   error: "bg-destructive/10 text-destructive",
 };
@@ -799,7 +799,7 @@ export function OutputPanel() {
             aria-label="Page to preview"
             value={previewPage ?? ""}
             onChange={(e) => setPage(e.target.value)}
-            className="h-8 max-w-32 min-w-0 rounded-md bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-7 max-w-32 min-w-0 rounded-sm pointer-coarse:h-9 pointer-coarse:rounded-md bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {pages.map((pg) => (
               <option key={pg} value={pg}>
@@ -819,7 +819,7 @@ export function OutputPanel() {
           className={cn(
             PANEL_BUTTON,
             "w-auto gap-1.5 px-2 text-[13px] font-medium pointer-coarse:w-auto",
-            autoRun && "text-primary hover:text-primary",
+            autoRun && "text-live hover:text-live",
           )}
         >
           <Zap className={cn("size-4", autoRun && "fill-current")} />

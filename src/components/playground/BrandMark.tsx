@@ -1,12 +1,12 @@
 import { cn } from "@/lib/utils";
 
-/** The playground logo: "{}" on the brand colour. */
+/** The playground logo: "{}" on its own blue. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary font-mono text-sm font-bold text-primary-foreground",
+        "flex size-7 shrink-0 items-center justify-center rounded-md bg-linear-to-br from-[#2b7fff] to-[#1447e6] font-mono text-xs font-bold text-white",
         className,
       )}
     >

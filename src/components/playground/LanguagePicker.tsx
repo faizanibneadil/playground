@@ -19,7 +19,7 @@ export function LanguagePicker() {
       <PopoverTrigger
         aria-label={`Language: ${lang.name}. Change language`}
         title="Change language"
-        className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold outline-none transition-colors hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-panel"
+        className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/8"
       >
         <LanguageIcon {...lang} className="size-5 text-[10px]" />
         <span className="max-lg:hidden">{lang.name}</span>

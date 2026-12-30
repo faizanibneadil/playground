@@ -43,10 +43,10 @@ export function FileTabs() {
             key={path}
             data-active={isActive}
             className={cn(
-              "group relative flex h-8 items-center overflow-hidden rounded-md text-[13px] transition-colors",
+              "group relative flex h-7 items-center overflow-hidden rounded-sm pointer-coarse:h-9 pointer-coarse:rounded-md text-[13px] transition-colors",
               isActive
                 ? "min-w-24 shrink-[0.2] bg-accent font-medium text-foreground"
-                : "min-w-8 text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                : "min-w-7 text-muted-foreground hover:bg-accent/60 hover:text-foreground",
             )}
           >
             <button
@@ -58,7 +58,7 @@ export function FileTabs() {
               onAuxClick={(e) => {
                 if (e.button === 1) actions.closeTab(path);
               }}
-              className="flex h-full min-w-0 items-center gap-2 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="flex h-full min-w-0 items-center gap-1.5 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <LanguageIcon {...icon} className="size-4 text-[8px]" />
               <span
@@ -72,7 +72,7 @@ export function FileTabs() {
               aria-label={`Close ${basename(path)}`}
               onClick={() => actions.closeTab(path)}
               className={cn(
-                "mr-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground",
+                "mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm pointer-coarse:size-7 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground",
                 !isActive && "hidden group-hover:flex pointer-coarse:hidden",
               )}
             >

@@ -19,7 +19,7 @@ import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
 
 /** An icon button in a panel's header. */
 export const PANEL_BUTTON =
-  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9";
+  "flex size-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9 pointer-coarse:rounded-md";
 
 const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
   left: PanelLeft,
@@ -29,7 +29,7 @@ const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
 };
 
 const MENU_ITEM =
-  "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[13px] outline-none select-none data-highlighted:bg-accent";
+  "flex h-8 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-accent";
 
 /** Every panel's top row: its name (drag it to move the panel), the tabs of
  * the panels sharing its place, its own tools, then arrange and close. */
@@ -68,7 +68,7 @@ export function PanelHeader({
   }
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1">
+    <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1.5 pointer-coarse:h-11 pointer-coarse:px-1">
       <div className={cn("flex items-center gap-0.5", !lead && "min-w-0 flex-1")}>
         {/* A phone can't drag, and the open files already say "editor". */}
         {(phone && lead ? [] : tabs).map(({ id: tab, label: name, icon: Icon }) => {
@@ -83,7 +83,7 @@ export function PanelHeader({
               onPointerDown={(e) => startDrag(e, tab)}
               onClick={() => !active && ws.open(tab)}
               className={cn(
-                "flex h-8 min-w-8 items-center justify-center gap-2 rounded-md px-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                "flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-sm px-1.5 text-[13px] font-medium pointer-coarse:h-9 pointer-coarse:rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 !phone && "cursor-grab",
                 active
                   ? "text-foreground"
@@ -91,7 +91,7 @@ export function PanelHeader({
                 active && tabs.length > 1 && "bg-accent",
               )}
             >
-              <Icon className={cn("size-4 shrink-0", active && "text-primary")} />
+              <Icon className={"size-4 shrink-0 text-muted-foreground"} />
               {!lead && (
                 <span
                   className={cn(

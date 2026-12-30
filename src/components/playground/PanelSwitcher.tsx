@@ -37,10 +37,10 @@ export function PanelSwitcher() {
           title={on ? `Close ${label}` : `Open ${label}`}
           onClick={toggle}
           className={cn(
-            "relative flex h-8 min-w-9 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium outline-none min-[1360px]:px-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "relative flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium outline-none min-[1360px]:px-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring",
             on
-              ? "bg-panel text-primary shadow-panel"
-              : "text-muted-foreground hover:bg-panel/60 hover:text-foreground",
+              ? "bg-foreground/8 text-foreground"
+              : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
           )}
         >
           <Icon className="size-4" />
@@ -71,8 +71,8 @@ export function PanelDock() {
             on ? "text-primary" : "text-muted-foreground",
           )}
         >
-          <Icon className="size-5" strokeWidth={on ? 2.25 : 1.75} />
-          {on && <span className="text-[11px] leading-none font-semibold">{label}</span>}
+          <Icon className="size-5" strokeWidth={1.75} />
+          {on && <span className="text-[11px] leading-none font-medium">{label}</span>}
           {alert && <span className={cn(DOT, "right-[calc(50%-14px)]")} />}
         </button>
       ))}

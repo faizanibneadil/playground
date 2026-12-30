@@ -52,8 +52,8 @@ export const viewport: Viewport = {
   // The phone keyboard shrinks the page instead of covering the editor.
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#c9e3e1" },
-    { media: "(prefers-color-scheme: dark)", color: "#04171a" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f4ed" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1a19" },
   ],
 };
 

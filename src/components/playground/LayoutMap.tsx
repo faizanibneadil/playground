@@ -35,7 +35,7 @@ export function LayoutMap({
           style={{ gridArea: area }}
           className={cn(
             "rounded-[2px]",
-            id === "editor" ? "bg-primary" : "bg-muted-foreground/45",
+            id === "editor" ? "bg-muted-foreground" : "bg-muted-foreground/35",
           )}
         />
       ))}

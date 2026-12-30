@@ -90,7 +90,7 @@ function NameInput({
   return (
     <div style={{ paddingLeft: depth * INDENT + 8 }} className="py-0.5 pr-2">
       <div className="flex items-center gap-1.5">
-        <span className="w-3.5 shrink-0" />
+        <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
         {icon}
         <input
           ref={ref}
@@ -268,9 +268,9 @@ export function FileExplorer() {
           }}
           style={{ paddingLeft: depth * INDENT + 8 }}
           className={cn(
-            "flex h-8 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
+            "flex h-7 w-full items-center gap-1.5 rounded-sm pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
             "hover:bg-accent/70 focus-visible:bg-accent",
-            isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/80",
+            isActive ? "bg-accent text-foreground" : "text-foreground/80",
             isTarget && !isActive && "bg-accent/50",
           )}
         >
@@ -290,7 +290,7 @@ export function FileExplorer() {
             </>
           ) : (
             <>
-              <span className="w-3.5 shrink-0" />
+              <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
               <LanguageIcon {...iconForPath(node.path)} className="size-3.5 text-[8px]" />
             </>
           )}
@@ -307,7 +307,7 @@ export function FileExplorer() {
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -351,7 +351,11 @@ export function FileExplorer() {
             if (e.target === e.currentTarget) setSelectedFolder("");
           }}
         >
-          <ul>
+          <ul
+            // Without folders there is no arrow column to line up with.
+            data-flat={!tree.some((n) => n.type === "folder") || undefined}
+            className="group/tree"
+          >
             {renderDraftFor("", 0)}
             {tree.map((node) => renderNode(node, 0))}
           </ul>
