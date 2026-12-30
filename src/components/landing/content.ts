@@ -134,7 +134,7 @@ export const FEATURES: Feature[] = [
 export const STEPS = [
   {
     title: "Pick a language",
-    body: "Choose a language from the cards below, or from the languages sidebar on the left of the workspace. A ready-to-run starter project opens instantly.",
+    body: "Choose a language from the cards below. A ready-to-run starter project opens instantly, and you can switch language any time inside the playground.",
   },
   {
     title: "Write and run",
