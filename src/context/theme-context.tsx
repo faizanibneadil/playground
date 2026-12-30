@@ -78,11 +78,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }
 
   function toggleTheme() {
-    // Cross-fade surface colours for the explicit toggle only (never on
-    // first paint or system changes) — see `.theme-transition` in globals.css.
-    const root = document.documentElement;
-    root.classList.add("theme-transition");
-    window.setTimeout(() => root.classList.remove("theme-transition"), 260);
+    // No page-wide fade here: transitions on `*` start thousands of animations
+    // at once (Monaco renders a span per token) and freeze the page for seconds.
     setTheme(theme === "dark" ? "light" : "dark");
   }
 
