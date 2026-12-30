@@ -70,7 +70,7 @@ export default async function LanguagePage({
     ],
   };
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex min-w-0 flex-1 flex-col">
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: static build-time JSON, no user input.

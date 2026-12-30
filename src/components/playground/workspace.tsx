@@ -18,6 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { cn } from "@/lib/utils";
+import { LANGUAGE_SIDEBAR_WIDTH } from "./LanguageSidebar";
 
 /**
  * Horizontal workspace of panel cards.
@@ -170,14 +171,20 @@ const WORKSPACE_GUTTER = 16;
  * workspace snaps from panel to panel as you swipe. */
 const COMPACT_BELOW = 640;
 
-/** Width a panel can take on screen: the window minus the workspace gutter. */
-function useScreenWidth() {
+/** Width a panel can take on screen: the window minus the workspace gutter
+ * and, except on phones (where it is hidden), the languages sidebar. */
+const screenWidth = (windowWidth: number) =>
+  windowWidth -
+  WORKSPACE_GUTTER -
+  (windowWidth < COMPACT_BELOW ? 0 : LANGUAGE_SIDEBAR_WIDTH);
+
+function useWindowWidth() {
   return useSyncExternalStore(
     (onChange) => {
       window.addEventListener("resize", onChange);
       return () => window.removeEventListener("resize", onChange);
     },
-    () => window.innerWidth - WORKSPACE_GUTTER,
+    () => window.innerWidth,
     () => Number.POSITIVE_INFINITY,
   );
 }
@@ -241,7 +248,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Saving starts only once the stored layout has been applied, so the
   // defaults never overwrite it.
   const [restored, setRestored] = useState(false);
-  const screen = useScreenWidth();
+  const windowWidth = useWindowWidth();
+  const screen = screenWidth(windowWidth);
   // Width before maximizing, to restore on the second click.
   const beforeMaximize = useRef<Partial<Record<PanelId, number>>>({});
   const [locked, setLocked] = useState<PanelId | null>(null);
@@ -265,7 +273,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (stored) {
       // A screen-wide width is a full-screen state, not a size to restore:
       // panels start at their normal width again after a reload.
-      const fullScreen = window.innerWidth - WORKSPACE_GUTTER;
+      const fullScreen = screenWidth(window.innerWidth);
       const saved = Object.fromEntries(
         Object.entries(stored.widths).filter(([, w]) => (w ?? 0) < fullScreen - 1),
       );
@@ -347,7 +355,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   return (
     <WorkspaceContext value={value}>
       <WorkspaceLayoutContext
-        value={{ widths, setWidths, hidden, screen, locked: activeLock !== null }}
+        value={{
+          widths,
+          setWidths,
+          hidden,
+          screen,
+          compact: windowWidth < COMPACT_BELOW,
+          locked: activeLock !== null,
+        }}
       >
         {children}
       </WorkspaceLayoutContext>
@@ -360,6 +375,8 @@ const WorkspaceLayoutContext = createContext<{
   setWidths: React.Dispatch<React.SetStateAction<Record<PanelId, number>>>;
   hidden: Set<PanelId>;
   screen: number;
+  /** Phone layout (see COMPACT_BELOW). */
+  compact: boolean;
   /** A maximized panel is locked: the workspace doesn't scroll sideways. */
   locked: boolean;
 } | null>(null);
@@ -512,15 +529,12 @@ function useShiftWheelScroll(
 export function PanelRail({
   icon: Icon,
   iconClass,
-  badge,
   label,
   onOpen,
   railId,
 }: {
-  icon?: LucideIcon;
-  iconClass?: string;
-  /** Replaces the icon badge (e.g. the current language's icon). */
-  badge?: ReactNode;
+  icon: LucideIcon;
+  iconClass: string;
   label: string;
   onOpen: () => void;
   railId: string;
@@ -534,16 +548,14 @@ export function PanelRail({
       title={`Open ${label}`}
       className="mr-1.5 flex h-full w-10 shrink-0 flex-col items-center gap-3 rounded-xl border border-border bg-panel pt-2.5 text-foreground shadow-panel outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {badge ?? (
-        <span
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-md",
-            iconClass,
-          )}
-        >
-          {Icon && <Icon className="size-3.5" />}
-        </span>
-      )}
+      <span
+        className={cn(
+          "flex size-6 shrink-0 items-center justify-center rounded-md",
+          iconClass,
+        )}
+      >
+        <Icon className="size-3.5" />
+      </span>
       <span className="text-xs font-semibold whitespace-nowrap [writing-mode:vertical-rl]">
         {label}
       </span>
@@ -554,14 +566,11 @@ export function PanelRail({
 export function Workspace({
   panels,
   rails,
-  leading,
   trailing,
 }: {
   panels: Record<PanelId, ReactNode>;
   /** Per-project rail overrides (e.g. "Preview" with a globe vs "Output"). */
   rails?: Partial<Record<PanelId, { label?: string; icon?: LucideIcon }>>;
-  /** Fixed content before the first panel (the language list, when open). */
-  leading?: ReactNode;
   /** Fixed content after the last panel (the shortcuts strip): not a panel —
    * never resized, closed or toggled. */
   trailing?: ReactNode;
@@ -569,13 +578,12 @@ export function Workspace({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const layout = useContext(WorkspaceLayoutContext);
   if (!layout) throw new Error("Workspace must be used within a WorkspaceProvider");
-  const { widths, setWidths, hidden, screen, locked } = layout;
+  const { widths, setWidths, hidden, screen, compact, locked } = layout;
   useShiftWheelScroll(scrollerRef, locked);
   const { open } = useWorkspace();
   const visible = PANELS.filter((p) => !hidden.has(p.id));
   // The editor fills spare width; with it closed, the last open panel does.
   const filler = visible.find((p) => p.fill) ?? visible.at(-1);
-  const compact = screen + WORKSPACE_GUTTER < COMPACT_BELOW;
 
   return (
     <div
@@ -583,14 +591,15 @@ export function Workspace({
       data-workspace-scroller
       data-locked={locked || undefined}
       className={cn(
-        "min-h-0 flex-1 overflow-y-hidden px-2 pb-2",
+        // Its borders are also the edges of the bars around it. From 640px the
+        // left one sits on the sidebar's last pixel, so no width is lost.
+        "min-h-0 flex-1 overflow-y-hidden border-y border-border p-2 min-[640px]:-ml-px min-[640px]:rounded-l-xl min-[640px]:border-l",
         // Locked: the full-screen panel stays put; it still scrolls inside.
         locked ? "overflow-x-hidden" : "overflow-x-auto",
         compact && "snap-x snap-mandatory",
       )}
     >
       <div className="flex h-full min-w-full w-max">
-        {leading}
         {PANELS.map((spec) =>
           hidden.has(spec.id) ? (
             <PanelRail
