@@ -34,8 +34,7 @@ import {
   type TreeNode,
 } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { PanelClose } from "./PanelClose";
-import { ProjectNameField } from "./ProjectNameField";
+import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
 
 type Draft =
   | { kind: "new-file" | "new-folder"; parent: string }
@@ -121,7 +120,7 @@ function NameInput({
         />
       </div>
       {error && (
-        <p className="mt-1 pl-5 text-[11px] leading-tight text-destructive">{error}</p>
+        <p className="mt-1 pl-5 text-xs leading-tight text-destructive">{error}</p>
       )}
     </div>
   );
@@ -269,7 +268,7 @@ export function FileExplorer() {
           }}
           style={{ paddingLeft: depth * INDENT + 8 }}
           className={cn(
-            "flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-xs outline-none transition-colors",
+            "flex h-8 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
             "hover:bg-accent/70 focus-visible:bg-accent",
             isActive ? "bg-primary/10 font-medium text-foreground" : "text-foreground/80",
             isTarget && !isActive && "bg-accent/50",
@@ -295,7 +294,7 @@ export function FileExplorer() {
               <LanguageIcon {...iconForPath(node.path)} className="size-3.5 text-[8px]" />
             </>
           )}
-          <span className="truncate font-mono">{node.name}</span>
+          <span className="truncate">{node.name}</span>
         </button>
         {isFolder && isOpen && (
           <ul>
@@ -308,7 +307,7 @@ export function FileExplorer() {
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -318,30 +317,27 @@ export function FileExplorer() {
 
   return (
     <aside className="flex h-full flex-col bg-panel" aria-label="Files">
-      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border px-1.5">
-        <div className="flex min-w-0 flex-1 items-center">
-          <ProjectNameField />
-        </div>
+      <PanelHeader id="files">
         <button
           type="button"
           title="New file"
           aria-label="New file"
           onClick={() => startCreate("new-file", currentFolder())}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className={PANEL_BUTTON}
         >
-          <FilePlus className="size-3.5" />
+          <FilePlus className="size-4" />
         </button>
         <button
           type="button"
           title="New folder"
           aria-label="New folder"
           onClick={() => startCreate("new-folder", currentFolder())}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          // In a narrow panel it is still in the right-click menu.
+          className={cn(PANEL_BUTTON, "@max-[12rem]:hidden")}
         >
-          <FolderPlus className="size-3.5" />
+          <FolderPlus className="size-4" />
         </button>
-        <PanelClose id="files" />
-      </div>
+      </PanelHeader>
 
       <ContextMenu.Root>
         <ContextMenu.Trigger
@@ -359,13 +355,13 @@ export function FileExplorer() {
             {renderDraftFor("", 0)}
             {tree.map((node) => renderNode(node, 0))}
           </ul>
-          <p className="px-3 pt-3 text-[10px] leading-relaxed text-muted-foreground/70">
-            Right-click for more options
+          <p className="px-3 pt-3 text-xs leading-relaxed text-muted-foreground">
+            Right-click or hold a file to rename or delete it.
           </p>
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Positioner className="z-50 outline-none">
-            <ContextMenu.Popup className="min-w-44 rounded-xl border border-border bg-popover p-1 shadow-xl outline-none">
+            <ContextMenu.Popup className="min-w-44 rounded-lg bg-popover p-1 shadow-pop outline-none">
               <ContextMenu.Item
                 className={menuItem}
                 onClick={() => startCreate("new-file", targetFolder)}
@@ -394,7 +390,7 @@ export function FileExplorer() {
               >
                 <Pencil className="size-3.5 text-muted-foreground" />
                 Rename
-                <span className="ml-auto text-[10px] text-muted-foreground">F2</span>
+                <span className="ml-auto text-xs text-muted-foreground">F2</span>
               </ContextMenu.Item>
               <ContextMenu.Item
                 className={cn(menuItem, "text-destructive")}
@@ -403,7 +399,7 @@ export function FileExplorer() {
               >
                 <Trash2 className="size-3.5" />
                 Delete
-                <span className="ml-auto text-[10px] text-muted-foreground">Del</span>
+                <span className="ml-auto text-xs text-muted-foreground">Del</span>
               </ContextMenu.Item>
             </ContextMenu.Popup>
           </ContextMenu.Positioner>

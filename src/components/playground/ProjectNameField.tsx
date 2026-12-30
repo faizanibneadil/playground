@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderCode, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { usePlayground } from "@/context/playground-context";
@@ -54,7 +54,7 @@ export function ProjectNameField() {
         spellCheck={false}
         placeholder="project-name"
         maxLength={MAX_PROJECT_NAME_LENGTH}
-        className="h-7 w-full rounded-md bg-editor font-mono text-xs"
+        className="h-9 w-full rounded-lg bg-panel text-sm"
       />
     );
   }
@@ -68,13 +68,12 @@ export function ProjectNameField() {
       }}
       title="Click to rename this project"
       className={cn(
-        "group flex h-7 w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 font-mono text-xs font-semibold text-foreground outline-none",
-        "transition-colors hover:bg-accent focus-visible:bg-accent",
+        "group flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground outline-none",
+        "transition-colors hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
-      <FolderCode className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="truncate">{projectName}</span>
-      <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+      <Pencil className="max-md:hidden size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </button>
   );
 }

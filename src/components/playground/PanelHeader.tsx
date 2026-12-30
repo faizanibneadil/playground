@@ -1,0 +1,180 @@
+"use client";
+
+import { Menu } from "@base-ui/react/menu";
+import {
+  Check,
+  Ellipsis,
+  Maximize2,
+  Minimize2,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  Square,
+  X,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import type { DockId, PanelId } from "@/lib/layout";
+import { cn } from "@/lib/utils";
+import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
+
+/** An icon button in a panel's header. */
+export const PANEL_BUTTON =
+  "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9";
+
+const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
+  left: PanelLeft,
+  main: Square,
+  right: PanelRight,
+  bottom: PanelBottom,
+};
+
+const MENU_ITEM =
+  "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-[13px] outline-none select-none data-highlighted:bg-accent";
+
+/** Every panel's top row: its name (drag it to move the panel), the tabs of
+ * the panels sharing its place, its own tools, then arrange and close. */
+export function PanelHeader({
+  id,
+  lead,
+  children,
+}: {
+  id: PanelId;
+  /** Shown after the name and takes the free width (the editor's files). */
+  lead?: ReactNode;
+  /** The panel's own tools. */
+  children?: ReactNode;
+}) {
+  const ws = useWorkspace();
+  const tabs = useDockTabs(id);
+  const label = ws.panels.find((p) => p.id === id)?.label ?? id;
+  const phone = ws.mode === "pair";
+  const maximized = ws.maximized === id;
+
+  /** A press that moves is a drag; a press that doesn't selects the tab. */
+  function startDrag(e: React.PointerEvent, panel: PanelId) {
+    if (phone || e.button !== 0 || e.pointerType === "touch") return;
+    const { clientX, clientY } = e;
+    const move = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < 6) return;
+      stop();
+      ws.setDragging(panel);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  }
+
+  return (
+    <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1">
+      <div className={cn("flex items-center gap-0.5", !lead && "min-w-0 flex-1")}>
+        {/* A phone can't drag, and the open files already say "editor". */}
+        {(phone && lead ? [] : tabs).map(({ id: tab, label: name, icon: Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={tabs.length > 1 ? active : undefined}
+              aria-label={name}
+              title={phone ? name : `${name} (drag to move)`}
+              onPointerDown={(e) => startDrag(e, tab)}
+              onClick={() => !active && ws.open(tab)}
+              className={cn(
+                "flex h-8 min-w-8 items-center justify-center gap-2 rounded-md px-2 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                !phone && "cursor-grab",
+                active
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                active && tabs.length > 1 && "bg-accent",
+              )}
+            >
+              <Icon className={cn("size-4 shrink-0", active && "text-primary")} />
+              {!lead && (
+                <span
+                  className={cn(
+                    "truncate",
+                    // Icons alone when the panel is narrow.
+                    active ? "@max-[13rem]:hidden" : "@max-[26rem]:hidden",
+                  )}
+                >
+                  {name}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {lead}
+      {children}
+      {!phone && (
+        <Menu.Root>
+          <Menu.Trigger
+            aria-label={`Arrange ${label}`}
+            title="Move or maximize"
+            className={PANEL_BUTTON}
+          >
+            <Ellipsis className="size-4" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner align="end" sideOffset={4} className="z-50 outline-none">
+              <Menu.Popup className="min-w-48 rounded-lg bg-popover p-1 text-popover-foreground shadow-pop outline-none">
+                <Menu.Item className={MENU_ITEM} onClick={() => ws.toggleMaximize(id)}>
+                  {maximized ? (
+                    <Minimize2 className="size-4 text-muted-foreground" />
+                  ) : (
+                    <Maximize2 className="size-4 text-muted-foreground" />
+                  )}
+                  {maximized ? "Restore size" : "Fill the workspace"}
+                </Menu.Item>
+                <div className="my-1 h-px bg-border" />
+                {(Object.keys(DOCK_LABELS) as DockId[]).map((dock) => {
+                  const Icon = DOCK_ICONS[dock];
+                  const name =
+                    ws.mode === "stacked" && dock === "right"
+                      ? "middle"
+                      : DOCK_LABELS[dock].toLowerCase();
+                  return (
+                    <Menu.Item
+                      key={dock}
+                      className={MENU_ITEM}
+                      onClick={() => ws.move(id, dock)}
+                    >
+                      <Icon className="size-4 text-muted-foreground" />
+                      Move to {name}
+                      {ws.layout.dock[id] === dock && (
+                        <Check aria-label="Current place" className="ml-auto size-4" />
+                      )}
+                    </Menu.Item>
+                  );
+                })}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      {maximized && (
+        <button
+          type="button"
+          onClick={() => ws.toggleMaximize(id)}
+          aria-label="Restore size"
+          title="Restore size"
+          className={PANEL_BUTTON}
+        >
+          <Minimize2 className="size-4" />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => ws.close(id)}
+        aria-label={`Close ${label}`}
+        title={`Close ${label}`}
+        className={PANEL_BUTTON}
+      >
+        <X className="size-4" />
+      </button>
+    </header>
+  );
+}

@@ -1,7 +1,7 @@
 /**
  * Per-language copy for search engines and first-time visitors: the page's
  * H1, a short introduction and a few FAQs. Rendered on the server (see
- * components/playground/LanguageStatusBar) so it is in the static HTML of
+ * components/playground/PlaygroundPage) so it is in the static HTML of
  * /<language>/, and reused for that page's JSON-LD.
  */
 

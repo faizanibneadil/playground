@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { LanguageStatusBar } from "@/components/playground/LanguageStatusBar";
-import { Playground } from "@/components/playground/Playground";
-import { PlaygroundProvider } from "@/context/playground-context";
+import { PlaygroundPage } from "@/components/playground/PlaygroundPage";
 import { LANGUAGE_SEO } from "@/lib/language-seo";
 import { getLanguage, LANGUAGES } from "@/lib/languages";
 import { SITE_URL } from "@/lib/site";
@@ -42,7 +39,7 @@ export default async function LanguagePage({
   const lang = getLanguage(language);
   const seo = LANGUAGE_SEO[lang.slug];
   const url = `${SITE_URL}/${lang.slug}/`;
-  // Structured data built from the same copy the status bar shows.
+  // Structured data built from the same copy the page shows.
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -69,24 +66,5 @@ export default async function LanguagePage({
       },
     ],
   };
-  return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: static build-time JSON, no user input.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
-      <div className="min-h-0 flex-1">
-        <Suspense fallback={null}>
-          <PlaygroundProvider key={language} language={lang.slug}>
-            <Playground />
-          </PlaygroundProvider>
-        </Suspense>
-      </div>
-      {/* Server-rendered: the page's H1, intro and FAQ are in the static HTML. */}
-      <LanguageStatusBar seo={seo} />
-    </div>
-  );
+  return <PlaygroundPage language={lang.slug} seo={seo} jsonLd={jsonLd} />;
 }

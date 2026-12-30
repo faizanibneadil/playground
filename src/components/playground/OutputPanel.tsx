@@ -6,19 +6,16 @@ import {
   CircleAlert,
   CircleCheck,
   CircleX,
-  Globe,
   Info,
   Loader2,
   type LucideIcon,
-  Play,
   RotateCw,
   Square,
-  SquareTerminal,
-  Trash2,
   Zap,
 } from "lucide-react";
 import type { editor } from "monaco-editor";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
 import { basename, dirname, resolveRelative } from "@/lib/project-files";
 import type { PreviewStorage } from "@/lib/runtimes/console-bridge";
@@ -26,8 +23,8 @@ import { TIME_LIMITS_MS } from "@/lib/runtimes/limits";
 import type { OutputLine, RunResult, SqlResultSet } from "@/lib/runtimes/types";
 import { usePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { PanelClose } from "./PanelClose";
-import { PanelMaximize } from "./PanelMaximize";
+import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
+import { useWorkspace } from "./workspace";
 
 const AUTO_RUN_DEBOUNCE_MS = 500;
 const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]);
@@ -71,19 +68,13 @@ function stringRecord(value: unknown): Record<string, string> {
 /** Console entries longer than this are shortened, with a "Show more" button. */
 const LONG_ENTRY_CHARS = 5000;
 
-const TAB =
-  "relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
-const TAB_ACTIVE = "border-border bg-editor text-foreground shadow-xs";
-const TOOL =
-  "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
-
 /* ------------------------------------------------------------------ */
 /* Console (web/react)                                                 */
 /* ------------------------------------------------------------------ */
 
 const LEVEL_STYLES: Record<string, string> = {
   log: "text-foreground",
-  info: "text-css-accent",
+  info: "text-primary",
   warn: "bg-warning/10 text-warning",
   error: "bg-destructive/10 text-destructive",
 };
@@ -106,7 +97,7 @@ function ConsoleMessage({ message }: { message: string }) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="rounded px-1 font-sans text-[11px] font-medium text-primary underline-offset-2 hover:underline"
+        className="rounded px-1 font-sans text-xs font-medium text-primary underline-offset-2 hover:underline"
       >
         Show more ({(message.length - LONG_ENTRY_CHARS).toLocaleString()} characters)
       </button>
@@ -114,7 +105,13 @@ function ConsoleMessage({ message }: { message: string }) {
   );
 }
 
-function ConsoleView({ logs, dropped }: { logs: ConsoleLogEntry[]; dropped: number }) {
+export function ConsoleView({
+  logs,
+  dropped,
+}: {
+  logs: ConsoleLogEntry[];
+  dropped: number;
+}) {
   const ref = useRef<HTMLDivElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the newest entry on every new log.
   useEffect(() => {
@@ -122,14 +119,14 @@ function ConsoleView({ logs, dropped }: { logs: ConsoleLogEntry[]; dropped: numb
   }, [logs]);
 
   return (
-    <div ref={ref} className="h-full overflow-auto py-1 font-mono text-[12px] leading-5">
+    <div ref={ref} className="h-full overflow-auto py-1 font-mono text-[13px] leading-5">
       {logs.length === 0 && (
-        <p className="px-3 py-2 font-sans text-xs text-muted-foreground">
+        <p className="px-3 py-2 font-sans text-[13px] text-muted-foreground">
           console.log() output and errors from your page show up here.
         </p>
       )}
       {dropped > 0 && (
-        <p className="px-3 py-1 font-sans text-[11px] text-muted-foreground italic">
+        <p className="px-3 py-1 font-sans text-xs text-muted-foreground italic">
           {dropped.toLocaleString()} older message{dropped === 1 ? "" : "s"} hidden —
           showing the last {logs.length.toLocaleString()}.
         </p>
@@ -308,7 +305,7 @@ function ResultTable({ table }: { table: SqlResultSet }) {
     total > MAX_TABLE_ROWS ? table.values.slice(0, MAX_TABLE_ROWS) : table.values;
   return (
     <div className="my-2 overflow-auto rounded-lg border border-border">
-      <table className="w-full border-collapse font-mono text-[12px]">
+      <table className="w-full border-collapse font-mono text-[13px]">
         <thead>
           <tr>
             {table.columns.map((c, i) => (
@@ -345,7 +342,7 @@ function ResultTable({ table }: { table: SqlResultSet }) {
           ))}
         </tbody>
       </table>
-      <p className="border-t border-border px-2.5 py-1 text-[11px] text-muted-foreground">
+      <p className="border-t border-border px-2.5 py-1 text-xs text-muted-foreground">
         {total > MAX_TABLE_ROWS
           ? `Showing the first ${MAX_TABLE_ROWS.toLocaleString()} of ${total.toLocaleString()} rows`
           : `${total} row${total === 1 ? "" : "s"}`}
@@ -392,19 +389,19 @@ function ProgramOutput({
     <div className="flex h-full flex-col">
       <div
         ref={ref}
-        className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[12.5px] leading-5"
+        className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[13px] leading-5"
       >
         {items.length === 0 && !running && (
-          <div className="space-y-1.5 font-sans text-xs text-muted-foreground">
+          <div className="space-y-1.5 font-sans text-[13px] text-muted-foreground">
             <p>
               Press <span className="font-medium text-foreground">Run</span> (or {runKeys}
               ) to execute your code. Output shows up here.
             </p>
-            {hint && <p className="text-[11px]">{hint}</p>}
+            {hint && <p className="text-xs">{hint}</p>}
           </div>
         )}
         {dropped > 0 && (
-          <p className="mb-1 font-sans text-[11px] text-muted-foreground italic">
+          <p className="mb-1 font-sans text-xs text-muted-foreground italic">
             {dropped.toLocaleString()} earlier output line{dropped === 1 ? "" : "s"}{" "}
             hidden — showing the last {MAX_OUTPUT_ITEMS.toLocaleString()}.
           </p>
@@ -434,13 +431,13 @@ function ProgramOutput({
           </pre>
         )}
         {running && !onInput && (
-          <p className="mt-1 flex items-center gap-2 font-sans text-xs text-muted-foreground">
+          <p className="mt-1 flex items-center gap-2 font-sans text-[13px] text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin" /> {status ?? "Running…"}
           </p>
         )}
       </div>
       {result && !running && (
-        <div className="flex h-7 shrink-0 items-center gap-3 border-t border-border px-3 text-[11px] text-muted-foreground">
+        <div className="flex h-7 shrink-0 items-center gap-3 border-t border-border px-3 text-xs text-muted-foreground">
           {result.status === "success" ? (
             <span className="flex items-center gap-1.5 text-success">
               <CircleCheck className="size-3.5" /> Finished
@@ -457,133 +454,6 @@ function ProgramOutput({
           {result.timeMs > 0 && <span className="tabular-nums">{result.timeMs} ms</span>}
         </div>
       )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Preview / console splitter                                          */
-/* ------------------------------------------------------------------ */
-
-const MIN_RATIO = 0.15;
-const MAX_RATIO = 0.85;
-const clampRatio = (r: number) => Math.min(MAX_RATIO, Math.max(MIN_RATIO, r));
-
-/** Horizontal drag bar between the preview (top) and the console (bottom). */
-function SplitHandle({
-  containerRef,
-  ratio,
-  onChange,
-}: {
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  ratio: number;
-  onChange: (ratio: number) => void;
-}) {
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: an <hr> can't be focused/dragged; this is the ARIA window-splitter pattern.
-    <div
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize preview and console"
-      aria-valuemin={MIN_RATIO * 100}
-      aria-valuemax={MAX_RATIO * 100}
-      aria-valuenow={Math.round(ratio * 100)}
-      tabIndex={0}
-      className="relative h-1.5 shrink-0 cursor-row-resize touch-none border-y border-border bg-panel outline-none transition-colors hover:bg-primary/30 focus-visible:bg-primary/40"
-      onDoubleClick={() => onChange(0.6)}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          e.preventDefault();
-          onChange(clampRatio(ratio + (e.key === "ArrowDown" ? 0.05 : -0.05)));
-        }
-      }}
-      onPointerDown={(e) => {
-        const box = containerRef.current?.getBoundingClientRect();
-        if (e.button !== 0 || !box) return;
-        e.preventDefault();
-        const handle = e.currentTarget;
-        handle.setPointerCapture(e.pointerId);
-        document.body.style.cursor = "row-resize";
-        document.body.style.userSelect = "none";
-        // The preview iframe would swallow pointer events mid-drag.
-        document.body.classList.add("is-resizing");
-        const move = (ev: PointerEvent) =>
-          onChange(clampRatio((ev.clientY - box.top) / box.height));
-        const up = () => {
-          handle.removeEventListener("pointermove", move);
-          handle.removeEventListener("pointerup", up);
-          handle.removeEventListener("pointercancel", up);
-          document.body.style.cursor = "";
-          document.body.style.userSelect = "";
-          document.body.classList.remove("is-resizing");
-        };
-        handle.addEventListener("pointermove", move);
-        handle.addEventListener("pointerup", up);
-        handle.addEventListener("pointercancel", up);
-      }}
-    />
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Accordion section header (Preview / Console)                        */
-/* ------------------------------------------------------------------ */
-
-/** Agent-panel style header; clicking the title area opens/closes the section. */
-function SectionHeader({
-  icon: Icon,
-  iconClass,
-  title,
-  open,
-  onToggle,
-  controls,
-  badge,
-  className,
-  children,
-}: {
-  icon: LucideIcon;
-  iconClass: string;
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-  controls: string;
-  badge?: React.ReactNode;
-  className?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-11 shrink-0 items-center gap-1 border-border bg-panel pr-1.5",
-        className,
-      )}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={controls}
-        onClick={onToggle}
-        title={open ? `Hide ${title}` : `Show ${title}`}
-        className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      >
-        <ChevronRight
-          className={cn(
-            "size-3.5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90",
-          )}
-        />
-        <span
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-md",
-            iconClass,
-          )}
-        >
-          <Icon className="size-3.5" />
-        </span>
-        <span className="truncate text-xs font-semibold text-foreground">{title}</span>
-        {badge}
-      </button>
-      {children}
     </div>
   );
 }
@@ -657,22 +527,6 @@ export function OutputPanel() {
   // The HTML page shown in the preview (a picker appears with several pages).
   const [page, setPage] = useState<string | null>(null);
   const previewPage = page && pages.includes(page) ? page : (pages[0] ?? null);
-
-  // Preview and Console are accordion sections of this one panel. Either or
-  // both can be open, but never neither: closing one opens the other.
-  const [previewOpen, setPreviewOpen] = useState(true);
-  const [consoleOpen, setConsoleOpen] = useState(false);
-  function togglePreview() {
-    if (previewOpen && !consoleOpen) setConsoleOpen(true);
-    setPreviewOpen(!previewOpen);
-  }
-  function toggleConsole() {
-    if (consoleOpen && !previewOpen) setPreviewOpen(true);
-    setConsoleOpen(!consoleOpen);
-  }
-  /** Preview's share of the height while both sections are open. */
-  const [previewRatio, setPreviewRatio] = useState(0.6);
-  const splitRef = useRef<HTMLDivElement | null>(null);
 
   const rebuildPreview = useEffectEvent(async () => {
     if (!isPreview) return;
@@ -909,229 +763,109 @@ export function OutputPanel() {
     setResult({ status: "stopped", timeMs: 0 });
   }
 
+  // Run / Stop lives in the top bar; it follows this panel's program.
+  const { setRunner } = useWorkspace();
+  const onStop = useEffectEvent(() => void stop());
+  useEffect(() => {
+    setRunner(running ? { running, stop: () => onStop() } : null);
+  }, [running, setRunner]);
+
   // ---- render -----------------------------------------------------
-  const errorCount = state.logs.filter((l) => l.level === "error").length;
+  if (!isPreview) {
+    return (
+      <section className="flex h-full min-w-0 flex-col" aria-label="Output">
+        <PanelHeader id="output" />
+        <div className="min-h-0 flex-1">
+          <ProgramOutput
+            items={output.items}
+            dropped={output.dropped}
+            status={runStatus}
+            runKeys={runKeys}
+            hint={RUNTIME_HINTS[lang.runtime] ?? null}
+            running={running}
+            result={result}
+            onInput={inputSubmit}
+          />
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section
-      className="flex h-full min-w-0 flex-col bg-panel"
-      aria-label={isPreview ? "Preview" : "Output"}
-    >
-      {isPreview ? (
-        <div ref={splitRef} className="flex min-h-0 flex-1 flex-col">
-          <SectionHeader
-            icon={Globe}
-            iconClass="bg-primary/12 text-primary"
-            title="Preview"
-            open={previewOpen}
-            onToggle={togglePreview}
-            controls="preview-body"
-            className="border-b"
+    <section className="flex h-full min-w-0 flex-col" aria-label="Preview">
+      <PanelHeader id="output">
+        {pages.length > 1 && (
+          <select
+            aria-label="Page to preview"
+            value={previewPage ?? ""}
+            onChange={(e) => setPage(e.target.value)}
+            className="h-8 max-w-32 min-w-0 rounded-md bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {pages.length > 1 && (
-              <select
-                aria-label="Page to preview"
-                value={previewPage ?? ""}
-                onChange={(e) => setPage(e.target.value)}
-                className="h-7 max-w-32 rounded-md border border-border bg-panel px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {pages.map((pg) => (
-                  <option key={pg} value={pg}>
-                    {basename(pg)}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              type="button"
-              aria-pressed={autoRun}
-              onClick={() => setAutoRun((v) => !v)}
-              title={
-                autoRun
-                  ? "Live preview is on — updates as you type"
-                  : "Live preview is off"
-              }
-              className={cn(
-                TOOL,
-                autoRun ? "text-primary" : "text-muted-foreground",
-                "hover:bg-accent",
-              )}
-            >
-              <Zap className={cn("size-3.5", autoRun && "fill-current")} />
-              Live
-            </button>
-            <button
-              type="button"
-              onClick={() => void actions.refresh()}
-              title={`Refresh preview (${runKeys})`}
-              aria-label="Refresh preview"
-              className={cn(
-                TOOL,
-                "w-7 justify-center px-0 text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              <RotateCw className={cn("size-3.5", building && "animate-spin")} />
-            </button>
-            <PanelMaximize id="output" />
-            <PanelClose id="output" />
-          </SectionHeader>
-
-          {/* Stays mounted while collapsed, so the page keeps running and logging. */}
-          <div
-            id="preview-body"
-            className={cn("relative min-h-0 bg-white", !previewOpen && "hidden")}
-            style={{ flex: consoleOpen ? `${previewRatio} 1 0` : "1 1 0" }}
-          >
-            {hung ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-panel p-6 text-center">
-                <CircleAlert className="size-6 text-warning" />
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    The page stopped responding
-                  </p>
-                  <p className="mt-1 max-w-72 text-xs text-muted-foreground">
-                    A script is probably stuck in an endless loop (for example while
-                    (true) without a break), so the preview was stopped.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void actions.refresh()}
-                  className={cn(
-                    TOOL,
-                    "bg-primary px-3 text-primary-foreground shadow-sm hover:bg-primary/90",
-                  )}
-                >
-                  <RotateCw className="size-3.5" />
-                  Reload preview
-                </button>
-              </div>
-            ) : (
-              <iframe
-                key={srcDoc.key}
-                ref={iframeRef}
-                title="Live preview"
-                className="absolute inset-0 size-full border-0 bg-white"
-                sandbox="allow-scripts allow-modals allow-forms allow-popups"
-                srcDoc={srcDoc.html}
-              />
-            )}
-          </div>
-          {previewOpen && consoleOpen && (
-            <SplitHandle
-              containerRef={splitRef}
-              ratio={previewRatio}
-              onChange={setPreviewRatio}
-            />
+            {pages.map((pg) => (
+              <option key={pg} value={pg}>
+                {basename(pg)}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          type="button"
+          aria-label="Live preview"
+          aria-pressed={autoRun}
+          onClick={() => setAutoRun((v) => !v)}
+          title={
+            autoRun ? "Live preview is on: updates as you type" : "Live preview is off"
+          }
+          className={cn(
+            PANEL_BUTTON,
+            "w-auto gap-1.5 px-2 text-[13px] font-medium pointer-coarse:w-auto",
+            autoRun && "text-primary hover:text-primary",
           )}
+        >
+          <Zap className={cn("size-4", autoRun && "fill-current")} />
+          <span className="@max-[18rem]:hidden">Live</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void actions.refresh()}
+          title={`Refresh preview (${runKeys})`}
+          aria-label="Refresh preview"
+          // Run in the top bar does the same when there is no room here.
+          className={cn(PANEL_BUTTON, "@max-[18rem]:hidden")}
+        >
+          <RotateCw className={cn("size-4", building && "animate-spin")} />
+        </button>
+      </PanelHeader>
 
-          <SectionHeader
-            icon={SquareTerminal}
-            iconClass="bg-css-accent/12 text-css-accent"
-            title="Console"
-            open={consoleOpen}
-            onToggle={toggleConsole}
-            controls="console-body"
-            className={cn(
-              previewOpen && !consoleOpen && "border-t",
-              consoleOpen && "border-b",
-            )}
-            badge={
-              state.logs.length > 0 && (
-                <span
-                  className={cn(
-                    "rounded-4xl px-1.5 font-mono text-[10px] tabular-nums",
-                    errorCount > 0
-                      ? "bg-destructive/15 text-destructive"
-                      : "bg-accent text-muted-foreground",
-                  )}
-                >
-                  {state.logs.length}
-                </span>
-              )
-            }
-          >
-            <button
-              type="button"
-              className={cn(
-                TOOL,
-                "w-7 justify-center px-0 text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-              onClick={() => actions.clearLogs()}
-              disabled={state.logs.length === 0}
-              title="Clear console"
-              aria-label="Clear console"
-            >
-              <Trash2 className="size-3.5" />
-            </button>
-          </SectionHeader>
-          {consoleOpen && (
-            <div
-              id="console-body"
-              data-console-pane
-              className="relative min-h-0 bg-editor"
-              style={{ flex: previewOpen ? `${1 - previewRatio} 1 0` : "1 1 0" }}
-            >
-              <div className="absolute inset-0">
-                <ConsoleView logs={state.logs} dropped={state.logsDropped} />
-              </div>
+      <div className="relative min-h-0 flex-1 bg-white">
+        {hung ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-panel p-6 text-center">
+            <CircleAlert className="size-6 text-warning" />
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                The page stopped responding
+              </p>
+              <p className="mt-1 max-w-80 text-[13px] text-muted-foreground">
+                A script is probably stuck in an endless loop (for example while (true)
+                without a break), so the preview was stopped.
+              </p>
             </div>
-          )}
-        </div>
-      ) : (
-        <>
-          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1.5">
-            <div className="flex min-w-0 flex-1 items-center gap-1">
-              <span className={cn(TAB, TAB_ACTIVE)}>
-                <SquareTerminal className="size-3.5" />
-                Output
-              </span>
-            </div>
-            {running ? (
-              <button
-                type="button"
-                onClick={() => void stop()}
-                className={cn(
-                  TOOL,
-                  "bg-destructive px-3 text-destructive-foreground shadow-sm hover:bg-destructive/90",
-                )}
-              >
-                <Square className="size-3 fill-current" />
-                Stop
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void actions.refresh()}
-                title={`Run (${runKeys})`}
-                className={cn(
-                  TOOL,
-                  "bg-primary px-3 text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90",
-                )}
-              >
-                <Play className="size-3 fill-current" />
-                Run
-              </button>
-            )}
-            <PanelMaximize id="output" />
-            <PanelClose id="output" />
+            <Button onClick={() => void actions.refresh()}>
+              <RotateCw />
+              Reload preview
+            </Button>
           </div>
-          <div className="relative min-h-0 flex-1 bg-editor">
-            <div className="absolute inset-0">
-              <ProgramOutput
-                items={output.items}
-                dropped={output.dropped}
-                status={runStatus}
-                runKeys={runKeys}
-                hint={RUNTIME_HINTS[lang.runtime] ?? null}
-                running={running}
-                result={result}
-                onInput={inputSubmit}
-              />
-            </div>
-          </div>
-        </>
-      )}
+        ) : (
+          <iframe
+            key={srcDoc.key}
+            ref={iframeRef}
+            title="Live preview"
+            className="absolute inset-0 size-full border-0 bg-white"
+            sandbox="allow-scripts allow-modals allow-forms allow-popups"
+            srcDoc={srcDoc.html}
+          />
+        )}
+      </div>
     </section>
   );
 }

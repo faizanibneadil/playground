@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
-import { LandingTopBar } from "@/components/landing/LandingTopBar";
+import { BrandMark } from "@/components/playground/BrandMark";
 import { LANGUAGES } from "@/lib/languages";
 
 export const metadata: Metadata = {
@@ -13,16 +13,15 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="flex h-dvh flex-col overflow-auto bg-background text-foreground">
-      <LandingTopBar />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-6 px-6 py-12 text-center">
-        <p className="font-mono text-sm font-semibold text-primary">404</p>
+        <BrandMark className="size-12 text-xl" />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             This page doesn&apos;t exist
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             The link may be mistyped or out of date. Pick a playground to start coding, or
-            go back to the home page.
+            open the HTML editor.
           </p>
         </div>
         <nav
@@ -33,7 +32,7 @@ export default function NotFound() {
             <Link
               key={l.slug}
               href={`/${l.slug}/`}
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-panel px-3 py-2.5 text-left text-sm font-medium shadow-xs transition-colors hover:border-primary/40 hover:bg-accent"
+              className="flex items-center gap-2.5 rounded-xl bg-panel px-3 py-2.5 text-left text-sm font-medium shadow-panel transition-colors hover:bg-accent"
             >
               <LanguageIcon icon={l.icon} monogram={l.monogram} color={l.color} />
               {l.name}
@@ -44,7 +43,7 @@ export default function NotFound() {
           href="/"
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
         >
-          Go to the home page
+          Open the editor
         </Link>
       </main>
     </div>

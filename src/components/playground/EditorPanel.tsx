@@ -5,25 +5,21 @@ import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { monacoLanguageForPath } from "@/lib/languages";
-import { cn } from "@/lib/utils";
 import type { CodeEditorHandle } from "./CodeEditor";
 import { FileTabs } from "./FileTabs";
-import { PanelClose } from "./PanelClose";
-import { PanelMaximize } from "./PanelMaximize";
+import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
+import { useWorkspace } from "./workspace";
 
 // Monaco is the heaviest dependency here — loaded lazily,
 // client-side only.
 const CodeEditor = dynamic(() => import("./CodeEditor").then((mod) => mod.CodeEditor), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+    <div className="flex h-full items-center justify-center text-[13px] text-muted-foreground">
       Loading editor…
     </div>
   ),
 });
-
-const TOOL =
-  "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 /** Languages Monaco ships a built-in document formatter for. */
 const MONACO_FORMATTABLE = new Set([
@@ -38,6 +34,7 @@ const MONACO_FORMATTABLE = new Set([
 
 export function EditorPanel() {
   const { state, actions } = usePlayground();
+  const { fontSize, zoomFont, wordWrap, setWordWrap } = useWorkspace();
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const { activePath } = state;
   const canFormat = activePath
@@ -46,31 +43,30 @@ export function EditorPanel() {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
-      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border bg-panel pr-1.5">
-        {state.openTabs.length > 0 ? (
-          <FileTabs />
-        ) : (
-          <span className="min-w-0 flex-1 px-3 text-[11px] text-muted-foreground">
-            No file open
-          </span>
+      <PanelHeader
+        id="editor"
+        lead={
+          state.openTabs.length > 0 ? (
+            <FileTabs />
+          ) : (
+            <span className="min-w-0 flex-1 truncate px-2 text-[13px] text-muted-foreground">
+              No file open
+            </span>
+          )
+        }
+      >
+        {canFormat && (
+          <button
+            type="button"
+            className={PANEL_BUTTON}
+            onClick={() => void editorRef.current?.format()}
+            title="Format document (Shift+Alt+F)"
+            aria-label="Format document"
+          >
+            <Sparkles className="size-4" />
+          </button>
         )}
-        <button
-          type="button"
-          className={cn(TOOL, "w-7 justify-center px-0")}
-          onClick={() => void editorRef.current?.format()}
-          disabled={!canFormat}
-          title={
-            canFormat
-              ? "Format document (Shift+Alt+F)"
-              : "No built-in formatter for this file type"
-          }
-          aria-label="Format document"
-        >
-          <Sparkles className="size-3.5" />
-        </button>
-        <PanelMaximize id="editor" />
-        <PanelClose id="editor" />
-      </div>
+      </PanelHeader>
 
       <div className="relative min-h-0 flex-1">
         {activePath ? (
@@ -80,11 +76,15 @@ export function EditorPanel() {
               files={state.files}
               filesRevision={state.filesRevision}
               activePath={activePath}
+              fontSize={fontSize}
+              onZoom={zoomFont}
+              wordWrap={wordWrap}
+              onWordWrap={setWordWrap}
               onChange={(path, value) => actions.setFileContent(path, value)}
             />
           </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-muted-foreground">
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-[13px] text-muted-foreground">
             <FileCode2 className="size-6 opacity-50" />
             Open a file from the Files panel
           </div>

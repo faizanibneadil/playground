@@ -1,67 +1,60 @@
 "use client";
 
-import { Globe, SquareTerminal } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { hasTheoryContent } from "@/lib/theory";
 import { AiChatPanel, useAgentChat } from "./AiChatPanel";
+import { ConsolePanel } from "./ConsolePanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
 import { OutputPanel } from "./OutputPanel";
-import { ShortcutsPanel } from "./ShortcutsPanel";
+import { PanelDock } from "./PanelSwitcher";
+import { TerminalPanel } from "./TerminalPanel";
 import { TheoryCard } from "./TheoryCard";
 import { TopBar } from "./TopBar";
 import { useWorkspace, Workspace, WorkspaceProvider } from "./workspace";
 
-/**
- * Layout: top bar, then a horizontally scrollable row of panel cards —
- * Files | Editor | Preview/Output | AI Chat | Theory. Each card can be
- * resized (the workspace grows and scrolls rather than squeezing the
- * others) and closed; a closed panel stays in place as a slim rail (icon +
- * vertical label) that opens it again on click.
- */
+/** One screen: top bar, then the panels the user has open (see lib/layout),
+ * and on phones the panel switches along the bottom. */
 export function Playground() {
-  const { lang } = usePlayground();
   const agentChat = useAgentChat();
-
   return (
     <WorkspaceProvider>
-      <div className="flex h-full flex-col bg-background">
+      <div className="flex h-dvh flex-col bg-background">
         <TopBar />
         <Workspace
           panels={{
             files: <FileExplorer />,
             editor: <EditorPanel />,
             output: <OutputPanel />,
+            console: <ConsolePanel />,
+            terminal: <TerminalPanel />,
             ai: <AiChatPanel chat={agentChat} />,
             theory: <TheoryCard />,
           }}
-          rails={{
-            // Same icon the open panel's header shows.
-            output:
-              lang.runtime === "web" || lang.runtime === "react"
-                ? { label: "Preview", icon: Globe }
-                : { label: "Output", icon: SquareTerminal },
-          }}
-          trailing={<ShortcutsPanel />}
         />
+        <PhoneDock />
       </div>
       <Shortcuts />
     </WorkspaceProvider>
   );
 }
 
-function Shortcuts() {
-  const { state, actions } = usePlayground();
-  const { open } = useWorkspace();
+function PhoneDock() {
+  return useWorkspace().mode === "pair" ? <PanelDock /> : null;
+}
 
-  const run = useEffectEvent(() => void actions.refresh());
+function Shortcuts() {
+  const { state } = usePlayground();
+  const { open, run } = useWorkspace();
+
+  const onRun = useEffectEvent(run);
   useEffect(() => {
     // Ctrl/Cmd + Enter runs the code from anywhere (Monaco included).
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
-        run();
+        onRun();
       }
     };
     window.addEventListener("keydown", onKey, true);

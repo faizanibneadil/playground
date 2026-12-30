@@ -29,8 +29,7 @@ import {
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { PanelClose } from "./PanelClose";
-import { PanelMaximize } from "./PanelMaximize";
+import { PanelHeader } from "./PanelHeader";
 
 /** A file change the assistant proposed; the student applies or undoes it. */
 interface FileChange {
@@ -188,18 +187,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
 
   return (
     <section className="flex h-full flex-col" aria-label="Agent">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3">
-        <span className="flex size-6 items-center justify-center rounded-md bg-primary/12 text-primary">
-          <Bot className="size-3.5" />
-        </span>
-        <span className="text-xs font-semibold text-foreground">Agent</span>
-        <span className="ml-1 rounded-4xl border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-          Beta
-        </span>
-        <span className="flex-1" />
-        <PanelMaximize id="ai" />
-        <PanelClose id="ai" />
-      </div>
+      <PanelHeader id="ai" />
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-auto">
         {messages.length === 0 ? (
@@ -209,7 +197,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                 <Bot className="size-5" />
               </span>
               <h2 className="text-sm font-semibold text-foreground">How can I help?</h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
                 Attach one file and say what you need. If the file should change, you'll
                 see the changes first and choose whether to apply them.
               </p>
@@ -221,7 +209,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                   type="button"
                   onClick={() => void send(prompt)}
                   disabled={!canSend}
-                  className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-xs text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  className="flex items-center gap-2.5 rounded-lg border border-border bg-editor px-3 py-2 text-left text-[13px] text-foreground outline-none transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                 >
                   <Icon className="size-3.5 text-muted-foreground" />
                   {label}
@@ -241,14 +229,14 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               >
                 <div
                   className={cn(
-                    "min-w-0 max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed",
+                    "min-w-0 max-w-[88%] rounded-2xl px-3 py-2 text-[13px] leading-relaxed",
                     m.role === "user"
                       ? "rounded-br-md bg-primary text-primary-foreground"
                       : "rounded-bl-md border border-border bg-editor text-foreground",
                   )}
                 >
                   {m.role === "assistant" && (
-                    <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                    <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                       <Bot className="size-3.5 text-primary" /> Agent
                     </p>
                   )}
@@ -261,7 +249,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                     {m.text}
                   </p>
                   {m.file && (
-                    <span className="mt-1.5 inline-block rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px]">
+                    <span className="mt-1.5 inline-block rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-xs">
                       {m.file}
                     </span>
                   )}
@@ -272,7 +260,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
             {sending && (
               <li
                 role="status"
-                className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-editor px-3 py-2 text-xs text-foreground"
+                className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-editor px-3 py-2 text-[13px] text-foreground"
               >
                 <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
                 {cooldown > 0
@@ -294,7 +282,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
       >
         <div className="flex flex-wrap items-center gap-1 px-2 pt-2">
           {attached && (
-            <span className="flex min-w-0 items-center gap-1 rounded-md border border-border bg-panel py-0.5 pr-1.5 pl-1.5 font-mono text-[10px] text-foreground">
+            <span className="flex min-w-0 items-center gap-1 rounded-md border border-border bg-panel py-0.5 pr-1.5 pl-1.5 font-mono text-xs text-foreground">
               <LanguageIcon
                 {...iconForPath(attached.path)}
                 className="size-3 text-[7px]"
@@ -312,7 +300,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               )}
             </span>
           )}
-          <label className="relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground">
+          <label className="relative flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
             <Paperclip className="size-3" />
             {attached ? "Change file" : "Attach"}
             <select
@@ -346,14 +334,14 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
               : "Fix the error in this file…"
           }
           aria-label="Message the AI assistant"
-          className="block w-full resize-none bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
+          className="block w-full resize-none bg-transparent px-3 py-2 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60"
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           {cooldown > 0 && !sending && (
             <span
               role="timer"
               title={`The free AI takes one message every ${COOLDOWN_SECONDS} seconds`}
-              className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary tabular-nums"
+              className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary tabular-nums"
             >
               <Clock className="size-3" />
               Next message in {Math.floor(cooldown / 60)}:
@@ -370,7 +358,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
           </button>
         </div>
       </form>
-      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-[10px] text-muted-foreground">
+      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-xs text-muted-foreground">
         Your code goes to Pollinations AI. Don't share passwords.
       </p>
     </section>
@@ -393,10 +381,7 @@ function ChangeReview({ change }: { change: FileChange }) {
   return (
     <div className="mt-2 flex flex-col gap-2">
       <CodeBlock size="sm">
-        <CodeBlockContent
-          className="max-h-72 text-[11px]"
-          aria-label={`Changes to ${path}`}
-        >
+        <CodeBlockContent className="max-h-72 text-xs" aria-label={`Changes to ${path}`}>
           {diffLines(before, after).map((line, index) => (
             <CodeBlockLine
               // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of lines.
@@ -412,7 +397,7 @@ function ChangeReview({ change }: { change: FileChange }) {
       <div className="flex flex-wrap items-center gap-2">
         {applied ? (
           <>
-            <span className="flex items-center gap-1 text-[11px] font-medium text-success">
+            <span className="flex items-center gap-1 text-xs font-medium text-success">
               <Check className="size-3.5" /> Applied to {basename(path)}
             </span>
             <Button size="xs" variant="outline" onClick={() => replace(before)}>
@@ -424,7 +409,7 @@ function ChangeReview({ change }: { change: FileChange }) {
             <Check /> Apply to {basename(path)}
           </Button>
         ) : (
-          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <RotateCw className="size-3 shrink-0" />
             {current === undefined
               ? "This file was renamed or deleted."

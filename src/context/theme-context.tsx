@@ -10,13 +10,14 @@ import {
 import { THEME_STORAGE_KEY } from "@/lib/theme-init-script";
 
 export type Theme = "light" | "dark";
-type ThemePreference = Theme | "system";
+export type ThemePreference = Theme | "system";
 
 interface ThemeContextValue {
   /** The theme actually applied right now. */
   theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
+  /** What the user picked; "system" follows the device. */
+  preference: ThemePreference;
+  setTheme: (theme: ThemePreference) => void;
 }
 
 // Change to "dark" for a hard dark default instead of following the system.
@@ -68,7 +69,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyThemeClass(theme);
   }, [theme]);
 
-  function setTheme(next: Theme) {
+  // No page-wide fade here: transitions on `*` start thousands of animations
+  // at once (Monaco renders a span per token) and freeze the page for seconds.
+  function setTheme(next: ThemePreference) {
     setPreference(next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -77,13 +80,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function toggleTheme() {
-    // No page-wide fade here: transitions on `*` start thousands of animations
-    // at once (Monaco renders a span per token) and freeze the page for seconds.
-    setTheme(theme === "dark" ? "light" : "dark");
-  }
-
-  return <ThemeContext value={{ theme, toggleTheme, setTheme }}>{children}</ThemeContext>;
+  return <ThemeContext value={{ theme, preference, setTheme }}>{children}</ThemeContext>;
 }
 
 export function useTheme() {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DESCRIPTION, FAQ, SITE_NAME } from "@/components/landing/content";
-import { LandingPage } from "@/components/landing/LandingPage";
+import { PlaygroundPage } from "@/components/playground/PlaygroundPage";
+import { LANGUAGE_SEO } from "@/lib/language-seo";
 import { LANGUAGES } from "@/lib/languages";
 import { SITE_URL } from "@/lib/site";
 
@@ -43,18 +44,14 @@ const JSON_LD = {
   ],
 };
 
-/** "/" is the initial state: no language selected, no panels — the landing page. */
+/** "/" opens the HTML editor straight away. Old links with ?playgroundId or
+ * ?shortURL land here too, and move to their own language once loaded. */
 export default function Home() {
   return (
-    <>
-      <script
-        type="application/ld+json"
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: static build-time JSON, no user input.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c"),
-        }}
-      />
-      <LandingPage />
-    </>
+    <PlaygroundPage
+      language="html"
+      seo={{ ...LANGUAGE_SEO.html, h1: SITE_NAME, intro: DESCRIPTION, faq: FAQ }}
+      jsonLd={JSON_LD}
+    />
   );
 }

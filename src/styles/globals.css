@@ -6,106 +6,90 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ---------------------------------------------------------------------
- * Design tokens — shadcn/ui preset b1Q5GC (nova · neutral · blue · radius 0).
- *
- * The values below come from the preset as-is. The project's own tokens
- * (`--panel`, `--editor`, the language accents, the brand gradient…) are
- * derived from those preset tokens, so the whole app follows the theme and
- * light / dark only redefine the preset values.
+ * Design tokens: "Lagoon". A petrol-tinted canvas with quiet sheets on it.
+ * Petrol (primary) marks what is selected; marigold (run) is only for Run.
  * ------------------------------------------------------------------- */
 :root {
-  --radius: 0.45rem;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.147 0.004 49.25);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.147 0.004 49.25);
-  --primary: oklch(0.555 0.163 48.998);
-  --primary-foreground: oklch(0.987 0.022 95.277);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0.001 106.424);
-  --muted-foreground: oklch(0.553 0.013 58.071);
-  --accent: oklch(0.97 0.001 106.424);
-  --accent-foreground: oklch(0.216 0.006 56.043);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.923 0.003 48.717);
-  --input: oklch(0.923 0.003 48.717);
-  --ring: oklch(0.709 0.01 56.259);
-  --chart-1: oklch(0.869 0.005 56.366);
-  --chart-2: oklch(0.553 0.013 58.071);
-  --chart-3: oklch(0.444 0.011 73.639);
-  --chart-4: oklch(0.374 0.01 67.558);
-  --chart-5: oklch(0.268 0.007 34.298);
-  --sidebar: oklch(0.985 0.001 106.423);
-  --sidebar-foreground: oklch(0.147 0.004 49.25);
-  --sidebar-primary: oklch(0.666 0.179 58.318);
-  --sidebar-primary-foreground: oklch(0.987 0.022 95.277);
-  --sidebar-accent: oklch(0.97 0.001 106.424);
-  --sidebar-accent-foreground: oklch(0.216 0.006 56.043);
-  --sidebar-border: oklch(0.923 0.003 48.717);
-  --sidebar-ring: oklch(0.709 0.01 56.259);
+  --topbar: 48px;
+  /* Space around and between panels. The dividers live in it. */
+  --gutter: 6px;
+  --radius: 0.625rem;
 
-  /* Status colors: the preset has none, so they are defined here. */
-  --success: oklch(0.6 0.15 150);
-  --warning: oklch(0.7 0.16 70);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.147 0.004 49.25);
+  --background: oklch(0.905 0.028 192);
+  --foreground: oklch(0.25 0.045 205);
+  --card: oklch(0.993 0.004 192);
+  --popover: oklch(0.993 0.004 192);
+  --muted: oklch(0.945 0.014 192);
+  --muted-foreground: oklch(0.46 0.04 202);
+  --accent: oklch(0.935 0.022 192);
+  --primary: oklch(0.47 0.085 200);
+  --primary-foreground: oklch(0.985 0.012 192);
+  --run: oklch(0.82 0.16 80);
+  --run-foreground: oklch(0.28 0.06 70);
+  --destructive: oklch(0.54 0.2 25);
+  --success: oklch(0.5 0.12 155);
+  --warning: oklch(0.52 0.12 65);
+  --border: oklch(0.89 0.02 195);
+  --input: oklch(0.8 0.03 195);
+  --ring: oklch(0.55 0.1 200);
+  --scrim: oklch(0.25 0.045 205 / 45%);
+
+  /* Code colours, read by lib/monaco/theme. */
+  --code-keyword: oklch(0.47 0.1 200);
+  --code-string: oklch(0.5 0.12 50);
+  --code-number: oklch(0.5 0.17 350);
+  --code-type: oklch(0.47 0.14 260);
+  --code-attribute: oklch(0.47 0.14 300);
+  --code-comment: oklch(0.54 0.03 200);
+
+  --panel-shadow: 0 1px 2px oklch(0.25 0.045 205 / 10%);
+  --pop-shadow:
+    0 0 0 1px oklch(0.25 0.045 205 / 8%), 0 12px 32px oklch(0.25 0.045 205 / 22%);
 }
 
 .dark {
-  --background: oklch(0.147 0.004 49.25);
-  --foreground: oklch(0.985 0.001 106.423);
-  --card: oklch(0.216 0.006 56.043);
-  --card-foreground: oklch(0.985 0.001 106.423);
-  --popover: oklch(0.216 0.006 56.043);
-  --popover-foreground: oklch(0.985 0.001 106.423);
-  --primary: oklch(0.473 0.137 46.201);
-  --primary-foreground: oklch(0.987 0.022 95.277);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.268 0.007 34.298);
-  --muted-foreground: oklch(0.709 0.01 56.259);
-  --accent: oklch(0.268 0.007 34.298);
-  --accent-foreground: oklch(0.985 0.001 106.423);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.553 0.013 58.071);
-  --chart-1: oklch(0.869 0.005 56.366);
-  --chart-2: oklch(0.553 0.013 58.071);
-  --chart-3: oklch(0.444 0.011 73.639);
-  --chart-4: oklch(0.374 0.01 67.558);
-  --chart-5: oklch(0.268 0.007 34.298);
-  --sidebar: oklch(0.216 0.006 56.043);
-  --sidebar-foreground: oklch(0.985 0.001 106.423);
-  --sidebar-primary: oklch(0.769 0.188 70.08);
-  --sidebar-primary-foreground: oklch(0.279 0.077 45.635);
-  --sidebar-accent: oklch(0.268 0.007 34.298);
-  --sidebar-accent-foreground: oklch(0.985 0.001 106.423);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.553 0.013 58.071);
+  --background: oklch(0.175 0.028 208);
+  --foreground: oklch(0.95 0.012 192);
+  --card: oklch(0.235 0.032 206);
+  --popover: oklch(0.275 0.036 206);
+  --muted: oklch(0.275 0.034 206);
+  --muted-foreground: oklch(0.755 0.03 198);
+  --accent: oklch(0.31 0.04 205);
+  --primary: oklch(0.82 0.1 188);
+  --primary-foreground: oklch(0.22 0.04 205);
+  --destructive: oklch(0.73 0.16 22);
+  --success: oklch(0.8 0.14 155);
+  --warning: oklch(0.84 0.13 82);
+  --border: oklch(0.32 0.034 206);
+  --input: oklch(0.42 0.04 205);
+  --ring: oklch(0.72 0.1 190);
+  --scrim: oklch(0.1 0.02 208 / 65%);
 
-  --success: oklch(0.74 0.16 150);
-  --warning: oklch(0.82 0.15 80);
+  --code-keyword: oklch(0.82 0.1 188);
+  --code-string: oklch(0.84 0.11 82);
+  --code-number: oklch(0.79 0.12 350);
+  --code-type: oklch(0.8 0.09 250);
+  --code-attribute: oklch(0.81 0.09 300);
+  --code-comment: oklch(0.66 0.035 200);
+
+  --panel-shadow: 0 1px 2px oklch(0.1 0.02 208 / 30%);
+  --pop-shadow:
+    0 0 0 1px oklch(1 0 0 / 8%), 0 12px 32px oklch(0.08 0.02 208 / 60%);
 }
 
-/* Project tokens, derived from the preset (same for light and dark). */
+/* The names shadcn/ui and BlockNote expect, derived from the tokens above. */
 :root {
-  --destructive-foreground: var(--primary-foreground);
-
-  /* Canvas + panels: panels and the code surface are cards on the canvas. */
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --destructive-foreground: var(--card);
   --panel: var(--card);
   --editor: var(--card);
   --editor-gutter: var(--card);
   --editor-line: var(--muted);
-
-  /* Accents for language / status chrome. */
-  --html-accent: var(--primary);
-  --css-accent: var(--sidebar-primary);
-  --js-accent: var(--warning);
-
-  --panel-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
-  --brand-gradient: linear-gradient(135deg, var(--sidebar-primary), var(--primary));
+  --css-accent: var(--primary);
 }
 
 @theme inline {
@@ -128,30 +112,25 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 
   --color-editor: var(--editor);
   --color-editor-gutter: var(--editor-gutter);
   --color-panel: var(--panel);
   --color-editor-line: var(--editor-line);
-  --color-html-accent: var(--html-accent);
   --color-css-accent: var(--css-accent);
-  --color-js-accent: var(--js-accent);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-run: var(--run);
+  --color-run-foreground: var(--run-foreground);
+  --color-scrim: var(--scrim);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-type: var(--code-type);
+  --color-code-attribute: var(--code-attribute);
+  --color-code-comment: var(--code-comment);
   --shadow-panel: var(--panel-shadow);
+  --shadow-pop: var(--pop-shadow);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -161,12 +140,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* UI font: IBM Plex Sans (self-hosted, see app/layout.tsx). */
-  --font-sans: var(--font-sans);
+  /* Both self-hosted, see app/layout.tsx. */
+  --font-sans: "Instrument Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  /* VS Code's default macOS editor font (Menlo). Elsewhere it falls back to
-     DejaVu Mono (self-hosted) — the open-source font Menlo is based on. */
-  --font-mono: Menlo, Monaco, "DejaVu Mono", "Courier New", monospace;
+  --font-mono: "JetBrains Mono", Menlo, Monaco, monospace;
   /* Theory notes fonts — not used by the rest of the app chrome. */
   --font-oxanium: "Oxanium", "Segoe UI", ui-sans-serif, sans-serif;
   --font-instrument-sans: "Instrument Sans", "Segoe UI", ui-sans-serif,
@@ -195,7 +172,6 @@ body {
 body {
   background: var(--color-background);
   color: var(--color-foreground);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 ::-webkit-scrollbar {
@@ -216,43 +192,68 @@ body {
   background-clip: padding-box;
 }
 
-/* CodeMirror sizing/host resets so the editor fills its pane cleanly */
-.cm-editor-host,
-.cm-editor-host .cm-editor {
-  height: 100%;
-}
-.cm-editor-host .cm-scroller {
-  font-family: var(--font-mono), ui-monospace, monospace !important;
-}
-.cm-editor-host .cm-editor.cm-focused {
-  outline: none;
-}
-
-/* Workspace resize handles (see Workspace.tsx).
- * The gap between two panel cards is the drag target — no grip is drawn;
- * an accent hairline fades in on hover, keyboard focus or while dragging. */
-.resize-handle {
+/* The space between two panels is the drag target. A short grip marks it on
+ * touch screens; elsewhere it appears on hover, focus and while dragging. */
+.divider {
   position: relative;
+  z-index: 1;
   outline: none;
+  touch-action: none;
+  cursor: col-resize;
 }
-.resize-handle::after {
+.divider[data-axis="y"] {
+  cursor: row-resize;
+}
+/* A wider target than the gap itself. */
+.divider::before {
   content: "";
   position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: 50%;
-  width: 2px;
+  inset: 0 -3px;
+}
+.divider[data-axis="y"]::before {
+  inset: -3px 0;
+}
+.divider::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3px;
+  height: 40px;
   border-radius: 9999px;
   background: var(--color-primary);
   opacity: 0;
-  transform: translateX(-50%) scaleY(0.6);
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: opacity 150ms ease-out;
 }
-.resize-handle:hover::after,
-.resize-handle:focus-visible::after,
-.resize-handle[data-dragging="true"]::after {
-  opacity: 0.85;
-  transform: translateX(-50%) scaleY(1);
+.divider[data-axis="y"]::after {
+  width: 40px;
+  height: 3px;
+}
+.divider:is(:hover, :focus-visible, [data-dragging="true"])::after {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  :root {
+    --gutter: 10px;
+  }
+  .divider::before {
+    inset: 0 -7px;
+  }
+  .divider[data-axis="y"]::before {
+    inset: -7px 0;
+  }
+  .divider::after {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 /* While dragging a resize handle, iframes (the preview) must not swallow
@@ -314,22 +315,4 @@ body.is-resizing iframe {
 }
 .theory-notes .bn-container {
   flex: 1 1 auto;
-}
-
-/* Landing page (initial state) — soft brand glow + faint grid behind the hero. */
-.landing-glow {
-  background:
-    radial-gradient(60% 50% at 50% 0%, color-mix(in oklab, var(--primary) 18%, transparent), transparent 70%),
-    radial-gradient(40% 35% at 85% 30%, color-mix(in oklab, var(--css-accent) 12%, transparent), transparent 70%);
-}
-.landing-grid {
-  background-image:
-    linear-gradient(to right, var(--border) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(70% 60% at 50% 0%, black, transparent 75%);
-  opacity: 0.6;
-}
-.landing {
-  scroll-behavior: smooth;
 }

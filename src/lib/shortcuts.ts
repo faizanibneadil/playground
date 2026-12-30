@@ -39,10 +39,6 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { action: "Reset", keys: ["mod", "0"] },
     ],
   },
-  {
-    title: "Workspace",
-    items: [{ action: "Scroll panels sideways", keys: ["shift", "wheel"] }],
-  },
 ];
 
 const LABELS: Record<Platform, Record<string, string>> = {

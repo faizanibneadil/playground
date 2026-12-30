@@ -4,10 +4,10 @@ import Editor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { useTheme } from "@/context/theme-context";
-import { fontZoomStep, useFontZoom } from "@/hooks/use-font-zoom";
+import { fontZoomStep } from "@/hooks/use-font-zoom";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
-import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE, lineHeightFor } from "@/lib/monaco/font";
+import { EDITOR_FONT_FAMILY, lineHeightFor } from "@/lib/monaco/font";
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,10 @@ interface CodeEditorProps {
   filesRevision: number;
   activePath: string;
   onChange: (path: string, value: string) => void;
+  fontSize: number;
+  onZoom: (step: 1 | -1 | 0) => void;
+  wordWrap: boolean;
+  onWordWrap: (on: boolean) => void;
   readOnly?: boolean;
   className?: string;
 }
@@ -35,7 +39,18 @@ const uriFor = (path: string) => `file:///${path}`;
 
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
   function CodeEditor(
-    { files, filesRevision, activePath, onChange, readOnly = false, className },
+    {
+      files,
+      filesRevision,
+      activePath,
+      onChange,
+      fontSize,
+      onZoom,
+      wordWrap,
+      onWordWrap,
+      readOnly = false,
+      className,
+    },
     ref,
   ) {
     const { theme } = useTheme();
@@ -48,12 +63,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     const filesRef = useRef(files);
     filesRef.current = files;
 
-    const { size: fontSize, zoom } = useFontZoom({
-      storageKey: "playground:editor-font-size",
-      defaultSize: EDITOR_FONT_SIZE,
-    });
-    const zoomRef = useRef(zoom);
-    zoomRef.current = zoom;
+    const zoomRef = useRef(onZoom);
+    zoomRef.current = onZoom;
+    const wrapRef = useRef({ wordWrap, onWordWrap });
+    wrapRef.current = { wordWrap, onWordWrap };
+    const themeRef = useRef(theme);
+    themeRef.current = theme;
 
     const active = files.find((f) => f.path === activePath);
     const language = monacoLanguageForPath(activePath);
@@ -137,7 +152,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         defaultValue={active?.content ?? ""}
         theme="app"
         loading={
-          <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+          <div className="flex h-full items-center justify-center text-[13px] text-muted-foreground">
             Loading editor…
           </div>
         }
@@ -156,8 +171,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           fixedOverflowWidgets: true,
           tabSize: 2,
           insertSpaces: true,
-          // wordWrap is set once in onMount, not here — these options are
-          // re-applied on re-render and would undo Alt+Z.
+          wordWrap: wordWrap ? "on" : "off",
           readOnly,
           bracketPairColorization: { enabled: true },
           renderLineHighlight: "all",
@@ -190,7 +204,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           formatOnType: language === "html",
         }}
         beforeMount={(monaco) => {
-          applyMonacoTheme(monaco, theme);
+          // The theme may have changed while Monaco was loading.
+          applyMonacoTheme(monaco, themeRef.current);
           const ts = monaco.languages.typescript;
           const compilerOptions = {
             target: ts.ScriptTarget.ES2020,
@@ -239,10 +254,6 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             () => void editorInstance.getAction("editor.action.formatDocument")?.run(),
           );
 
-          // Word wrap starts off (VS Code's default); Alt+Z toggles it below.
-          // Set once here, not in `options`, which re-apply on re-render.
-          editorInstance.updateOptions({ wordWrap: "off" });
-
           // Font zoom while the editor has focus — see use-font-zoom.ts.
           editorInstance.onKeyDown((e) => {
             const step = fontZoomStep(e.browserEvent);
@@ -258,10 +269,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             id: "editor.action.toggleWordWrap",
             label: "View: Toggle Word Wrap",
             keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyZ],
-            run: (ed) => {
-              const wrapped = ed.getOption(monaco.editor.EditorOption.wordWrap) !== "off";
-              ed.updateOptions({ wordWrap: wrapped ? "off" : "on" });
-            },
+            run: () => wrapRef.current.onWordWrap(!wrapRef.current.wordWrap),
           });
 
           // The self-hosted fallback font may finish loading after Monaco
