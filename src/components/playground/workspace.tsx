@@ -362,7 +362,7 @@ function DropZones({ panel }: { panel: PanelId }) {
     <div
       ref={ref}
       className="fixed inset-0 z-50 cursor-grabbing"
-      style={{ inset: "var(--topbar) var(--gutter) var(--gutter)" }}
+      style={{ inset: "var(--topbar) 0 0" }}
       onPointerMove={(e) => setOver(dockAt(e))}
       onPointerUp={(e) => {
         const dock = dockAt(e);
@@ -383,7 +383,7 @@ function DropZones({ panel }: { panel: PanelId }) {
         >
           <div
             className={cn(
-              "flex size-full items-center justify-center rounded-xl border border-dashed text-sm font-medium transition-colors",
+              "flex size-full items-center justify-center border border-dashed text-sm font-medium transition-colors",
               over === dock
                 ? "border-primary bg-primary/85 text-primary-foreground"
                 : "border-primary/40 bg-background/80 text-muted-foreground",
@@ -433,7 +433,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
     <main
       ref={gridRef}
       aria-label="Workspace"
-      className="relative grid min-h-0 flex-1 px-(--gutter) pb-(--gutter)"
+      className="relative grid min-h-0 flex-1 border-t border-border"
       style={{ gridTemplateColumns: columns, gridTemplateRows: rows }}
     >
       {ids
@@ -450,7 +450,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
               data-panel={id}
               hidden={!area}
               style={{ gridArea: area ?? undefined }}
-              className="@container min-h-0 min-w-0 overflow-hidden rounded-xl bg-panel text-card-foreground shadow-panel"
+              className="@container min-h-0 min-w-0 overflow-hidden bg-panel text-card-foreground"
             >
               {panels[id]}
             </div>
@@ -459,7 +459,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
       {!maximized &&
         dividers.map((d) => <DividerHandle key={d.key} divider={d} gridRef={gridRef} />)}
       {!visible && !maximized && (
-        <div className="col-span-full row-span-full flex flex-col items-center justify-center gap-4 self-center text-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-4 text-center">
           <p className="text-sm text-muted-foreground">
             All panels are closed. Pick one to start.
           </p>

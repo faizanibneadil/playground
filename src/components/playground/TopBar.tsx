@@ -121,7 +121,7 @@ export function TopBar() {
   const phone = mode === "pair";
 
   return (
-    <header className="flex h-(--topbar) shrink-0 items-center gap-1 px-(--gutter)">
+    <header className="flex h-(--topbar) shrink-0 items-center gap-1 px-2">
       <BrandMark className="mr-1 max-md:hidden" />
       <LanguagePicker />
       <div className={cn("min-w-0 flex-1", !phone && "max-md:invisible")}>

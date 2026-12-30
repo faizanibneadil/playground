@@ -13,8 +13,8 @@
  * ------------------------------------------------------------------- */
 :root {
   --topbar: 48px;
-  /* Space around and between panels. The dividers live in it. */
-  --gutter: 8px;
+  /* The line between two panels. The dividers live in it. */
+  --gutter: 1px;
 
   --background: #f5f4ed;
   --foreground: #141413;
@@ -136,7 +136,6 @@
   --shadow-panel: var(--panel-shadow);
   --shadow-pop: var(--pop-shadow);
 
-  /* Panels are xl, controls inside them sm: 12px less the 6px inset. */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
@@ -197,58 +196,42 @@ body {
   background-clip: padding-box;
 }
 
-/* The space between two panels is the drag target. A short grip marks it on
- * touch screens; elsewhere it appears on hover, focus and while dragging. */
+/* The line between two panels is the drag target. It has no visible handle:
+ * the cursor tells, and the line darkens while it is dragged or focused. */
 .divider {
   position: relative;
   z-index: 1;
   outline: none;
   touch-action: none;
   cursor: col-resize;
+  background: var(--color-border);
 }
 .divider[data-axis="y"] {
   cursor: row-resize;
 }
-/* A wider target than the gap itself. */
+/* A wider target than the line itself. */
 .divider::before {
   content: "";
   position: absolute;
-  inset: 0 -3px;
+  inset: 0 -4px;
 }
 .divider[data-axis="y"]::before {
-  inset: -3px 0;
+  inset: -4px 0;
 }
-.divider::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 3px;
-  height: 40px;
-  border-radius: 9999px;
+.divider[data-dragging="true"] {
   background: var(--color-muted-foreground);
-  opacity: 0;
-  transition: opacity 150ms ease-out;
 }
-.divider[data-axis="y"]::after {
-  width: 40px;
-  height: 3px;
-}
-.divider:is(:hover, :focus-visible, [data-dragging="true"])::after {
-  opacity: 1;
+.divider:focus-visible {
+  background: var(--color-ring);
+  box-shadow: 0 0 0 1px var(--color-ring);
 }
 @media (pointer: coarse) {
-  :root {
-    --gutter: 12px;
-  }
   .divider::before {
-    inset: 0 -7px;
+    inset: 0 -10px;
   }
+  /* Mostly above the line: below it are the next panel's buttons. */
   .divider[data-axis="y"]::before {
-    inset: -7px 0;
-  }
-  .divider::after {
-    opacity: 0.45;
+    inset: -16px 0 -4px;
   }
 }
 

@@ -57,7 +57,7 @@ export function PanelDock() {
   return (
     <fieldset
       aria-label="Panels"
-      className="flex shrink-0 justify-center px-1 pb-[env(safe-area-inset-bottom)]"
+      className="flex shrink-0 justify-center border-t border-border px-1 pb-[env(safe-area-inset-bottom)]"
     >
       {useToggles().map(({ id, label, icon: Icon, on, alert, toggle }) => (
         <button

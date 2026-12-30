@@ -120,7 +120,7 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
       {mode === "pair" ? (
         <Row
           title="Panels"
-          hint="Tap an icon at the bottom to show or hide a panel. Two fit at a time. Drag the bar between them to resize."
+          hint="Tap an icon at the bottom to show or hide a panel. Two fit at a time. Drag the line between them to resize."
         >
           <Button
             variant="outline"
@@ -136,7 +136,8 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
         <div className="py-3">
           <p className="text-sm font-medium">Arrangement</p>
           <p className="text-[13px] text-muted-foreground">
-            Start from one of these, then drag panel names and dividers to make it yours.
+            Start from one of these, then drag panel names and the lines between panels to
+            make it yours.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PRESETS.map((p) => (
