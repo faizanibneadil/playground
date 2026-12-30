@@ -261,17 +261,6 @@ body.is-resizing iframe {
   pointer-events: none;
 }
 
-/* Theme switch: briefly animate surface colours only (not layout), so a
- * toggle cross-fades instead of snapping. Toggled from theme-context. */
-html.theme-transition,
-html.theme-transition *,
-html.theme-transition *::before,
-html.theme-transition *::after {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow, opacity, transform, rotate, scale !important;
-  transition-duration: 220ms !important;
-  transition-timing-function: ease !important;
-}
-
 /* Monaco: let the editor sit flush on the panel surface. */
 .monaco-editor,
 .monaco-editor .margin,
