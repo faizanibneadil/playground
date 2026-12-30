@@ -9,7 +9,7 @@ import { BrandMark } from "./BrandMark";
 const ITEM =
   "flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring";
 
-/** The playground logo: in the languages sidebar and the landing top bar. */
+/** The playground logo in the landing top bar. */
 export function BrandBox() {
   return (
     <span
