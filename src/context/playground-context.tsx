@@ -427,6 +427,8 @@ export function PlaygroundProvider({
   const baseline = useRef<string | null>(null);
   /** False when the browser refused the last draft — then leaving warns. */
   const draftStored = useRef(true);
+  /** False once the user has moved on, e.g. to another language. */
+  const mounted = useRef(false);
 
   /** Restores the draft for this project (if any) and starts keeping one. */
   function startDrafts(playgroundId: string | null, loaded: string) {
@@ -481,6 +483,7 @@ export function PlaygroundProvider({
   // couldn't store it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: storeDraft only reads refs; listeners are added once.
   useEffect(() => {
+    mounted.current = true;
     const onHide = () => storeDraft();
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       storeDraft();
@@ -492,14 +495,21 @@ export function PlaygroundProvider({
       window.removeEventListener("pagehide", onHide);
       window.removeEventListener("beforeunload", onBeforeUnload);
       storeDraft();
+      mounted.current = false;
     };
   }, []);
+
+  /** The only way this file changes the URL: a request that finishes after the
+   * user has left must not pull them back here. */
+  function replaceUrl(url: string) {
+    if (mounted.current) router.replace(url, { scroll: false });
+  }
 
   function setRecordQueryParams(id: string, shortURL: string) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("playgroundId", id);
     params.set("shortURL", shortURL);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    replaceUrl(`${pathname}?${params.toString()}`);
   }
 
   function clearRecordQueryParams() {
@@ -507,7 +517,7 @@ export function PlaygroundProvider({
     params.delete("playgroundId");
     params.delete("shortURL");
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    replaceUrl(query ? `${pathname}?${query}` : pathname);
   }
 
   function applyRecordMeta(record: UrlRecord) {
@@ -543,8 +553,7 @@ export function PlaygroundProvider({
         const params = new URLSearchParams(searchParams.toString());
         params.set("playgroundId", record.id);
         params.set("shortURL", record.shortURL);
-        const path = `/${payload.language}/`;
-        router.replace(`${path}?${params.toString()}`, { scroll: false });
+        replaceUrl(`/${payload.language}/?${params.toString()}`);
       })
       .catch((err) => {
         dispatch({ type: "SET_ACTION_ERROR", message: errorMessage(err) });
@@ -593,9 +602,12 @@ export function PlaygroundProvider({
         shortURL,
       );
       applyRecordMeta(record);
-      // Saved: the record now holds this work, so the draft can go.
+      // Saved: the record now holds this work, so the draft can go, unless
+      // it already has newer edits.
       baseline.current = workSnapshot(current);
-      clearDraft(draftKey(current.language, playgroundId));
+      const key = draftKey(current.language, playgroundId);
+      const draft = readDraft(key);
+      if (draft && workSnapshot(draft) === baseline.current) clearDraft(key);
       dispatch({ type: "SET_NOTICE", message: "Saved" });
       return true;
     } catch (err) {
