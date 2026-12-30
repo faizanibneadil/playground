@@ -288,7 +288,7 @@ function Languages() {
       id="languages"
       eyebrow="Languages"
       title="Six languages, one playground"
-      intro="Each language opens a ready-to-run starter project with its own runtime. Pick one — you can switch to another one any time inside the playground."
+      intro="Each language opens a ready-to-run starter project with its own runtime. Pick one — you can switch any time."
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {LANGUAGES.map((l) => {

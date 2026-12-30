@@ -51,8 +51,7 @@ export function TopNav({ beforeLeave }: { beforeLeave?: () => boolean }) {
   return (
     <nav
       aria-label="Main"
-      // Items that don't fit wrap out of sight instead of being cut in half.
-      className="flex h-8 min-w-0 flex-wrap items-center gap-0.5 overflow-hidden"
+      className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
     >
       <Link
         href="/"

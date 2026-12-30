@@ -17,7 +17,6 @@ import { usePlayground } from "@/context/playground-context";
 import { draftsAvailable } from "@/lib/drafts";
 import { hasTheoryContent } from "@/lib/theory";
 import { cn } from "@/lib/utils";
-import { LanguageMenu } from "./LanguageMenu";
 import { ThemeToggle } from "./ThemeToggle";
 import { BrandBox, TopNav } from "./TopNav";
 
@@ -171,7 +170,6 @@ export function TopBar() {
       <BrandBox />
       <TopNav beforeLeave={confirmLeave} />
       <span className="flex-1" />
-      <LanguageMenu lang={lang} />
 
       <div className={GROUP}>
         {isReadOnly && (

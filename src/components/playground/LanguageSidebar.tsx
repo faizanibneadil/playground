@@ -31,22 +31,13 @@ function canSwitchLanguage(target: LanguageDef, activeSlug: string): boolean {
   );
 }
 
-/** What every link to a language's playground shares, here and in LanguageMenu. */
-export const languageLinkProps = (target: LanguageDef, activeSlug: string) => ({
-  href: `/${target.slug}/`,
-  "aria-current": target.slug === activeSlug ? ("page" as const) : undefined,
-  onNavigate: (e: { preventDefault: () => void }) => {
-    if (!canSwitchLanguage(target, activeSlug)) e.preventDefault();
-  },
-});
-
 /** Ref for the active item: brings it into view when the list overflows. */
 const revealItem = (el: HTMLLIElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 /**
  * Slim icon strip linking to every language's playground. Hidden on phones
- * with CSS only, below the same 640px as the workspace's COMPACT_BELOW;
- * LanguageMenu takes over there.
+ * with CSS only, below the same 640px as the workspace's COMPACT_BELOW.
+ * People there switch from the home page.
  */
 export function LanguageSidebar() {
   const { language: activeSlug } = useParams<{ language: string }>();
@@ -70,8 +61,12 @@ export function LanguageSidebar() {
                   <TooltipTrigger
                     render={
                       <Link
-                        {...languageLinkProps(l, activeSlug)}
+                        href={`/${l.slug}/`}
                         aria-label={l.name}
+                        aria-current={active ? "page" : undefined}
+                        onNavigate={(e) => {
+                          if (!canSwitchLanguage(l, activeSlug)) e.preventDefault();
+                        }}
                         className={cn(
                           // Inset ring: the scroller would clip an outer one.
                           "flex size-9 items-center justify-center rounded-lg border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
