@@ -1,5 +1,6 @@
 "use client";
 
+import { User } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
@@ -12,8 +13,9 @@ import {
 import { draftsAvailable } from "@/lib/drafts";
 import { LANGUAGES, type LanguageDef } from "@/lib/languages";
 import { cn } from "@/lib/utils";
+import { BrandBox } from "./TopNav";
 
-/** Width in px, border included. The workspace subtracts it from the window. */
+/** Width in px. The workspace subtracts it from the window. */
 export const LANGUAGE_SIDEBAR_WIDTH = 48;
 
 /**
@@ -35,64 +37,81 @@ function canSwitchLanguage(target: LanguageDef, activeSlug: string): boolean {
 const revealItem = (el: HTMLLIElement | null) => el?.scrollIntoView({ block: "nearest" });
 
 /**
- * Slim icon strip linking to every language's playground. Hidden on phones
- * with CSS only, below the same 640px as the workspace's COMPACT_BELOW.
+ * Slim strip with the logo, an icon linking to every language's playground,
+ * and the account button. Hidden on phones with CSS only, below the same
+ * 640px as the workspace's COMPACT_BELOW.
  * People there switch from the home page.
  */
 export function LanguageSidebar() {
   const { language: activeSlug } = useParams<{ language: string }>();
   return (
-    <nav
-      aria-label="Languages"
+    <aside
       style={{ width: LANGUAGE_SIDEBAR_WIDTH }}
-      className="hidden h-full shrink-0 flex-col border-r border-border bg-background min-[640px]:flex"
+      className="hidden h-full shrink-0 flex-col bg-background min-[640px]:flex"
     >
+      {/* As tall as the top bar beside it. */}
+      <div className="flex h-14 shrink-0 items-center justify-center">
+        <BrandBox />
+      </div>
       <TooltipProvider>
-        <ul className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-2 [scrollbar-width:thin]">
-          {LANGUAGES.map((l) => {
-            const active = l.slug === activeSlug;
-            return (
-              <li
-                key={l.slug}
-                ref={active ? revealItem : undefined}
-                className="shrink-0 scroll-my-2"
-              >
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Link
-                        href={`/${l.slug}/`}
-                        aria-label={l.name}
-                        aria-current={active ? "page" : undefined}
-                        onNavigate={(e) => {
-                          if (!canSwitchLanguage(l, activeSlug)) e.preventDefault();
-                        }}
-                        className={cn(
-                          // Inset ring: the scroller would clip an outer one.
-                          "flex size-9 items-center justify-center rounded-lg border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                          active
-                            ? "border-primary/40 bg-primary/10"
-                            : "border-transparent hover:bg-accent",
-                        )}
-                      >
-                        <LanguageIcon
-                          icon={l.icon}
-                          monogram={l.monogram}
-                          color={l.color}
-                          className="size-5 text-[10px]"
-                        />
-                      </Link>
-                    }
-                  />
-                  <TooltipContent side="right" sideOffset={8}>
-                    {l.name}
-                  </TooltipContent>
-                </Tooltip>
-              </li>
-            );
-          })}
-        </ul>
+        <nav aria-label="Languages" className="flex min-h-0 flex-1 flex-col">
+          {/* Centred, or scrolling from the top once the icons don't fit. */}
+          <ul className="flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-1 overflow-x-hidden overflow-y-auto py-2 [scrollbar-width:thin]">
+            {LANGUAGES.map((l) => {
+              const active = l.slug === activeSlug;
+              return (
+                <li
+                  key={l.slug}
+                  ref={active ? revealItem : undefined}
+                  className="shrink-0 scroll-my-2"
+                >
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Link
+                          href={`/${l.slug}/`}
+                          aria-label={l.name}
+                          aria-current={active ? "page" : undefined}
+                          onNavigate={(e) => {
+                            if (!canSwitchLanguage(l, activeSlug)) e.preventDefault();
+                          }}
+                          className={cn(
+                            // Inset ring: the scroller would clip an outer one.
+                            "flex size-9 items-center justify-center rounded-lg border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                            active
+                              ? "border-primary/40 bg-primary/10"
+                              : "border-transparent hover:bg-accent",
+                          )}
+                        >
+                          <LanguageIcon
+                            icon={l.icon}
+                            monogram={l.monogram}
+                            color={l.color}
+                            className="size-5 text-[10px]"
+                          />
+                        </Link>
+                      }
+                    />
+                    <TooltipContent side="right" sideOffset={8}>
+                      {l.name}
+                    </TooltipContent>
+                  </Tooltip>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       </TooltipProvider>
-    </nav>
+      <div className="flex h-14 shrink-0 items-center justify-center">
+        {/* Placeholder until accounts exist: does nothing yet. */}
+        <button
+          type="button"
+          aria-label="Account"
+          className="flex size-9 items-center justify-center rounded-full border border-border bg-panel text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <User className="size-4" />
+        </button>
+      </div>
+    </aside>
   );
 }

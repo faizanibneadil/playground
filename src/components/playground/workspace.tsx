@@ -591,7 +591,9 @@ export function Workspace({
       data-workspace-scroller
       data-locked={locked || undefined}
       className={cn(
-        "min-h-0 flex-1 overflow-y-hidden px-2 pb-2",
+        // Its borders are also the edges of the bars around it. From 640px the
+        // left one sits on the sidebar's last pixel, so no width is lost.
+        "min-h-0 flex-1 overflow-y-hidden border-y border-border p-2 min-[640px]:-ml-px min-[640px]:rounded-l-xl min-[640px]:border-l",
         // Locked: the full-screen panel stays put; it still scrolls inside.
         locked ? "overflow-x-hidden" : "overflow-x-auto",
         compact && "snap-x snap-mandatory",

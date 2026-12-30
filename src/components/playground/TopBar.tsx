@@ -18,7 +18,7 @@ import { draftsAvailable } from "@/lib/drafts";
 import { hasTheoryContent } from "@/lib/theory";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
-import { BrandBox, TopNav } from "./TopNav";
+import { TopNav } from "./TopNav";
 
 /** An icon button inside a rounded toolbar group. */
 const CELL =
@@ -167,7 +167,6 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 bg-background px-2">
-      <BrandBox />
       <TopNav beforeLeave={confirmLeave} />
       <span className="flex-1" />
 
