@@ -4,6 +4,8 @@ import {
   arrange,
   closePanel,
   DEFAULT_LAYOUT,
+  dockOf,
+  inDock,
   movePanel,
   openPanel,
   PANEL_IDS,
@@ -20,7 +22,7 @@ test("every combination of open panels fills the screen", () => {
       // One track per axis takes the rest, so nothing overflows or is left empty.
       assert.equal(columns.split("1fr").length, 2, `${mode} ${open} cols ${columns}`);
       assert.equal(rows.split("1fr").length, 2, `${mode} ${open} rows ${rows}`);
-      const docks = new Set(open.map((id) => DEFAULT_LAYOUT.dock[id]));
+      const docks = new Set(open.map((id) => dockOf(DEFAULT_LAYOUT, id, mode)));
       assert.equal(Object.keys(areas).length, docks.size);
     }
   }
@@ -28,10 +30,36 @@ test("every combination of open panels fills the screen", () => {
 
 test("moving a panel opens it in front of its new dock", () => {
   const l = movePanel(DEFAULT_LAYOUT, "console", "right");
-  assert.equal(arrange(l, "columns", PANEL_IDS).areas.console, "1 / 5");
+  assert.equal(arrange(l, "columns", PANEL_IDS).areas.console, "1 / 5 / 6 / auto");
   assert.equal(arrange(l, "columns", PANEL_IDS).areas.output, undefined);
   const closed = closePanel(l, "console", "columns");
-  assert.equal(arrange(closed, "columns", PANEL_IDS).areas.output, "1 / 5");
+  assert.equal(arrange(closed, "columns", PANEL_IDS).areas.output, "1 / 5 / 6 / auto");
+});
+
+test("main and right split on their own, terminal and console underneath", () => {
+  const at = (mainBelow, rightBelow) =>
+    arrange(
+      { ...DEFAULT_LAYOUT, size: { ...DEFAULT_LAYOUT.size, mainBelow, rightBelow } },
+      "columns",
+      PANEL_IDS,
+    ).areas;
+  assert.deepEqual(
+    [at(0.3, 0.3).terminal, at(0.3, 0.3).console],
+    ["3 / 3 / 6 / auto", "3 / 5 / 6 / auto"],
+  );
+  assert.deepEqual(
+    [at(0.5, 0.3).terminal, at(0.5, 0.3).console, at(0.5, 0.3).output],
+    ["3 / 3 / 6 / auto", "5 / 5 / 6 / auto", "1 / 5 / 4 / auto"],
+  );
+});
+
+test("a panel moved to another one's dock joins it as a tab", () => {
+  const l = movePanel(DEFAULT_LAYOUT, "terminal", DEFAULT_LAYOUT.dock.console);
+  assert.deepEqual(inDock(l, "rightBelow", PANEL_IDS, "columns"), [
+    "console",
+    "terminal",
+  ]);
+  assert.equal(arrange(l, "columns", PANEL_IDS).areas.editor, "1 / 3 / 6 / auto");
 });
 
 test("phones show at most two panels and keep the editor on top", () => {

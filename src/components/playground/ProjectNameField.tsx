@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 const MAX_PROJECT_NAME_LENGTH = 100;
 
-export function ProjectNameField() {
+export function ProjectNameField({ className }: { className?: string }) {
   const { state, actions } = usePlayground();
   const projectName = state.projectName;
 
@@ -54,7 +54,10 @@ export function ProjectNameField() {
         spellCheck={false}
         placeholder="project-name"
         maxLength={MAX_PROJECT_NAME_LENGTH}
-        className="h-8 w-full rounded-md bg-panel text-[13px] pointer-coarse:h-9"
+        className={cn(
+          "h-8 w-full rounded-md bg-panel text-[13px] pointer-coarse:h-9",
+          className,
+        )}
       />
     );
   }
@@ -68,12 +71,13 @@ export function ProjectNameField() {
       }}
       title="Click to rename this project"
       className={cn(
-        "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground pointer-coarse:h-9 outline-none",
+        "group relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground pointer-coarse:h-9 outline-none",
         "transition-colors hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-ring",
+        className,
       )}
     >
       <span className="truncate">{projectName}</span>
-      <Pencil className="max-md:hidden size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+      <Pencil className="absolute right-2 max-md:hidden size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
     </button>
   );
 }

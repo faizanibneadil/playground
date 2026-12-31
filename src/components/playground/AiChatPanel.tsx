@@ -358,9 +358,6 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
           </button>
         </div>
       </form>
-      <p className="mx-auto w-full max-w-[37em] shrink-0 px-3 pb-2 text-xs text-muted-foreground">
-        Your code goes to Pollinations AI. Don't share passwords.
-      </p>
     </section>
   );
 }

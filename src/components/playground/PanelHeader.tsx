@@ -13,7 +13,8 @@ import {
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { DockId, PanelId } from "@/lib/layout";
+import { usePlayground } from "@/context/playground-context";
+import { DOCK_IDS, type DockId, dockOf, type PanelId } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
 
@@ -24,6 +25,8 @@ export const PANEL_BUTTON =
 const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
   left: PanelLeft,
   main: Square,
+  mainBelow: PanelBottom,
+  rightBelow: PanelBottom,
   right: PanelRight,
   bottom: PanelBottom,
 };
@@ -46,13 +49,15 @@ export function PanelHeader({
 }) {
   const ws = useWorkspace();
   const tabs = useDockTabs(id);
+  const { state } = usePlayground();
+  const hasErrors = state.logs.some((l) => l.level === "error");
   const label = ws.panels.find((p) => p.id === id)?.label ?? id;
   const phone = ws.mode === "pair";
   const maximized = ws.maximized === id;
 
   /** A press that moves is a drag; a press that doesn't selects the tab. */
   function startDrag(e: React.PointerEvent, panel: PanelId) {
-    if (phone || e.button !== 0 || e.pointerType === "touch") return;
+    if (phone || e.button !== 0) return;
     const { clientX, clientY } = e;
     const move = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < 6) return;
@@ -62,14 +67,21 @@ export function PanelHeader({
     const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
   }
 
   return (
     <header className="flex h-10 shrink-0 items-center gap-0.5 border-b border-border px-1.5 pointer-coarse:h-11 pointer-coarse:px-1">
-      <div className={cn("flex items-center gap-0.5", !lead && "min-w-0 flex-1")}>
+      <div
+        className={cn(
+          "flex items-center gap-0.5",
+          !lead && "min-w-0 flex-1 overflow-hidden",
+        )}
+      >
         {/* A phone can't drag, and the open files already say "editor". */}
         {(phone && lead ? [] : tabs).map(({ id: tab, label: name, icon: Icon }) => {
           const active = tab === id;
@@ -78,13 +90,15 @@ export function PanelHeader({
               key={tab}
               type="button"
               aria-pressed={tabs.length > 1 ? active : undefined}
-              aria-label={name}
-              title={phone ? name : `${name} (drag to move)`}
+              aria-label={
+                tab === "console" && hasErrors && !active ? `${name}, has errors` : name
+              }
+              title={phone ? name : `${name} (drag onto another panel to join it)`}
               onPointerDown={(e) => startDrag(e, tab)}
               onClick={() => !active && ws.open(tab)}
               className={cn(
-                "flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-sm px-1.5 text-[13px] font-medium pointer-coarse:h-9 pointer-coarse:rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                !phone && "cursor-grab",
+                "relative flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-sm px-1.5 text-[13px] font-medium pointer-coarse:h-9 pointer-coarse:rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                !phone && "cursor-grab touch-none",
                 active
                   ? "text-foreground"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -92,16 +106,23 @@ export function PanelHeader({
               )}
             >
               <Icon className={"size-4 shrink-0 text-muted-foreground"} />
-              {!lead && (
+              {(!lead || tabs.length > 1) && (
                 <span
                   className={cn(
                     "truncate",
                     // Icons alone when the panel is narrow.
-                    active ? "@max-[13rem]:hidden" : "@max-[26rem]:hidden",
+                    lead
+                      ? "@max-[36rem]:hidden"
+                      : active
+                        ? "@max-[13rem]:hidden"
+                        : "@max-[26rem]:hidden",
                   )}
                 >
                   {name}
                 </span>
+              )}
+              {tab === "console" && hasErrors && !active && (
+                <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-destructive" />
               )}
             </button>
           );
@@ -130,7 +151,25 @@ export function PanelHeader({
                   {maximized ? "Restore size" : "Fill the workspace"}
                 </Menu.Item>
                 <div className="my-1 h-px bg-border" />
-                {(Object.keys(DOCK_LABELS) as DockId[]).map((dock) => {
+                {/* A narrow header can't show this many tabs. */}
+                {tabs.length > 3 && (
+                  <>
+                    {tabs.map(({ id: tab, label: name, icon: Icon }) => (
+                      <Menu.Item
+                        key={tab}
+                        className={MENU_ITEM}
+                        onClick={() => ws.open(tab)}
+                      >
+                        <Icon className="size-4 text-muted-foreground" />
+                        Show {name}
+                      </Menu.Item>
+                    ))}
+                    <div className="my-1 h-px bg-border" />
+                  </>
+                )}
+                {DOCK_IDS.filter(
+                  (d) => ws.mode === "columns" || !d.endsWith("Below"),
+                ).map((dock) => {
                   const Icon = DOCK_ICONS[dock];
                   const name =
                     ws.mode === "stacked" && dock === "right"
@@ -144,7 +183,7 @@ export function PanelHeader({
                     >
                       <Icon className="size-4 text-muted-foreground" />
                       Move to {name}
-                      {ws.layout.dock[id] === dock && (
+                      {dockOf(ws.layout, id, ws.mode) === dock && (
                         <Check aria-label="Current place" className="ml-auto size-4" />
                       )}
                     </Menu.Item>

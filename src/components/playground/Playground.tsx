@@ -8,7 +8,7 @@ import { ConsolePanel } from "./ConsolePanel";
 import { EditorPanel } from "./EditorPanel";
 import { FileExplorer } from "./FileExplorer";
 import { OutputPanel } from "./OutputPanel";
-import { PanelDock } from "./PanelSwitcher";
+import { PanelDock } from "./PanelDock";
 import { TerminalPanel } from "./TerminalPanel";
 import { TheoryCard } from "./TheoryCard";
 import { TopBar } from "./TopBar";

@@ -18,7 +18,6 @@ import { usePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./BrandMark";
 import { LanguagePicker } from "./LanguagePicker";
-import { PanelSwitcher } from "./PanelSwitcher";
 import { ProjectNameField } from "./ProjectNameField";
 import { SettingsDialog } from "./SettingsDialog";
 import { useWorkspace } from "./workspace";
@@ -117,20 +116,20 @@ function Toast() {
 
 export function TopBar() {
   const { state, actions, isReadOnly } = usePlayground();
-  const { mode } = useWorkspace();
-  const phone = mode === "pair";
 
   return (
-    <header className="flex h-(--topbar) shrink-0 items-center gap-1 px-2">
-      <BrandMark className="mr-1 max-md:hidden" />
-      <LanguagePicker />
-      <div className={cn("min-w-0 flex-1", !phone && "max-md:invisible")}>
-        <div className="max-w-60 max-[359px]:hidden">
-          <ProjectNameField />
+    // The name is centred on the screen, or in what is left where that is less.
+    <header className="grid h-(--topbar) shrink-0 grid-cols-[1fr_minmax(0,15rem)_1fr] items-center gap-1 px-2">
+      <div className="flex items-center gap-1">
+        <BrandMark className="mr-1 max-md:hidden" />
+        <LanguagePicker />
+      </div>
+      <div className="min-w-0">
+        <div className="max-[359px]:hidden">
+          <ProjectNameField className="justify-center px-2 text-center md:px-7" />
         </div>
       </div>
-      {!phone && <PanelSwitcher />}
-      <div className={cn("flex items-center justify-end", !phone && "md:flex-1")}>
+      <div className="flex items-center justify-end">
         {isReadOnly ? (
           <BarButton
             label="New playground"

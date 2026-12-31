@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   Minus,
   Mouse,
+  PanelsTopLeft,
   Plus,
   RotateCcw,
   Settings,
@@ -42,6 +43,7 @@ import { useWorkspace } from "./workspace";
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "layout", label: "Layout", icon: LayoutDashboard },
+  { id: "panels", label: "Panels", icon: PanelsTopLeft },
   { id: "editor", label: "Editor", icon: Code2 },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { id: "project", label: "Project", icon: FolderCode },
@@ -58,7 +60,7 @@ function Row({
 }) {
   return (
     <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border py-3 last:border-b-0">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 basis-32">
         <p className="text-sm font-medium">{title}</p>
         {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
       </div>
@@ -136,8 +138,8 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
         <div className="py-3">
           <p className="text-sm font-medium">Arrangement</p>
           <p className="text-[13px] text-muted-foreground">
-            Start from one of these, then drag panel names and the lines between panels to
-            make it yours.
+            Start from one of these. Drag a panel by its name onto another one to join
+            them as tabs, and drag the lines between panels to make it yours.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PRESETS.map((p) => (
@@ -160,6 +162,28 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+function PanelsSection() {
+  const { mode, panels, isOpen, open, close } = useWorkspace();
+  return (
+    <>
+      {mode === "pair" && (
+        <p className="pt-3 text-[13px] text-muted-foreground">
+          Two panels fit on this screen. Turning on a third replaces one of them.
+        </p>
+      )}
+      {panels.map(({ id, label, about }) => (
+        <Row key={id} title={label} hint={about}>
+          <Switch
+            aria-label={label}
+            checked={isOpen(id)}
+            onCheckedChange={(on) => (on ? open(id) : close(id))}
+          />
+        </Row>
+      ))}
     </>
   );
 }
@@ -325,7 +349,7 @@ export function SettingsDialog() {
             "fixed z-50 flex flex-col overflow-hidden bg-popover text-popover-foreground shadow-pop outline-none transition-[transform,opacity] duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0",
             // A sheet from the bottom on phones, a centred window otherwise.
             "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] max-sm:data-ending-style:translate-y-8 max-sm:data-starting-style:translate-y-8",
-            "sm:inset-0 sm:m-auto sm:h-[min(30rem,calc(100dvh-2rem))] sm:w-[min(46rem,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0 sm:data-ending-style:scale-[0.98] sm:data-starting-style:scale-[0.98]",
+            "sm:inset-0 sm:m-auto sm:h-[min(36rem,calc(100dvh-2rem))] sm:w-[min(46rem,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0 sm:data-ending-style:scale-[0.98] sm:data-starting-style:scale-[0.98]",
           )}
         >
           <Tabs
@@ -338,12 +362,12 @@ export function SettingsDialog() {
               <Dialog.Title className="px-2 pt-1 text-base font-medium">
                 Settings
               </Dialog.Title>
-              <TabsList className="grid h-auto! w-full grid-cols-4 gap-1 bg-transparent p-0 sm:grid-cols-1">
+              <TabsList className="grid h-auto! w-full grid-cols-5 gap-1 bg-transparent p-0 sm:grid-cols-1">
                 {SECTIONS.map(({ id, label, icon: Icon }) => (
                   <TabsTrigger
                     key={id}
                     value={id}
-                    className="h-8 flex-none px-2 text-[13px] pointer-coarse:h-10 data-active:bg-foreground/8 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/8 data-active:text-foreground sm:justify-start sm:gap-2.5"
+                    className="h-8 flex-none px-1 sm:px-2 text-[13px] pointer-coarse:h-10 data-active:bg-foreground/8 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/8 data-active:text-foreground sm:justify-start sm:gap-2.5"
                   >
                     <Icon className="max-sm:hidden" />
                     {label}
@@ -364,6 +388,9 @@ export function SettingsDialog() {
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2 sm:pr-14">
               <TabsContent value="layout">
                 <LayoutSection onDone={done} />
+              </TabsContent>
+              <TabsContent value="panels">
+                <PanelsSection />
               </TabsContent>
               <TabsContent value="editor">
                 <EditorSection />

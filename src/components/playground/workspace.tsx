@@ -15,6 +15,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,7 +28,9 @@ import {
   closePanel,
   DEFAULT_LAYOUT,
   type Divider,
+  DOCK_IDS,
   type DockId,
+  dockOf,
   frontOf,
   inDock,
   type Layout,
@@ -41,25 +44,39 @@ import {
   sanitizeLayout,
 } from "@/lib/layout";
 import { EDITOR_FONT_SIZE } from "@/lib/monaco/font";
-import { cn } from "@/lib/utils";
 
 export interface PanelInfo {
   id: PanelId;
   label: string;
+  /** What it is for, shown in Settings. */
+  about: string;
   icon: LucideIcon;
 }
 
 const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
-  files: { label: "Files", icon: FolderTree },
-  editor: { label: "Editor", icon: Code2 },
-  output: { label: "Preview", icon: MonitorPlay },
-  console: { label: "Console", icon: TextQuote },
-  terminal: { label: "Terminal", icon: SquareTerminal },
-  ai: { label: "Agent", icon: Bot },
-  theory: { label: "Theory", icon: BookOpen },
+  files: { label: "Files", about: "The project's files and folders.", icon: FolderTree },
+  editor: { label: "Editor", about: "Where you write the code.", icon: Code2 },
+  output: { label: "Preview", about: "The result of your code.", icon: MonitorPlay },
+  console: {
+    label: "Console",
+    about: "Messages and errors from your page.",
+    icon: TextQuote,
+  },
+  terminal: {
+    label: "Terminal",
+    about: "For commands. Coming soon.",
+    icon: SquareTerminal,
+  },
+  ai: {
+    label: "Agent",
+    about:
+      "An AI helper that can edit a file. Your code is sent to Pollinations AI, so leave out passwords.",
+    icon: Bot,
+  },
+  theory: { label: "Theory", about: "Lesson notes next to the code.", icon: BookOpen },
 };
 
-const STORAGE_KEY = "playground:v2:layout";
+const STORAGE_KEY = "playground:v2:docks";
 const WRAP_KEY = "playground:v2:word-wrap";
 
 function readJson(key: string): unknown {
@@ -96,6 +113,8 @@ interface WorkspaceContextValue {
   dragging: PanelId | null;
   setDragging: (id: PanelId | null) => void;
   isVisible: (id: PanelId) => boolean;
+  /** Switched on, though maybe behind another tab. */
+  isOpen: (id: PanelId) => boolean;
   open: (id: PanelId) => void;
   close: (id: PanelId) => void;
   move: (id: PanelId, dock: DockId) => void;
@@ -179,7 +198,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (maximized) return maximized === id;
     return mode === "pair"
       ? layout.pair.includes(id)
-      : frontOf(layout, layout.dock[id], ids) === id;
+      : frontOf(layout, dockOf(layout, id, mode), ids, mode) === id;
   }
   function open(id: PanelId) {
     setMaximized(null);
@@ -195,6 +214,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     dragging,
     setDragging,
     isVisible,
+    isOpen: (id) => (mode === "pair" ? layout.pair : layout.open).includes(id),
     open,
     close: (id) => {
       setMaximized(null);
@@ -202,7 +222,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     move: (id, dock) => {
       setMaximized(null);
-      setLayout((l) => movePanel(l, id, dock));
+      setLayout((l) => movePanel(l, id, dock, mode));
     },
     toggleMaximize: (id) => setMaximized((m) => (m === id ? null : id)),
     resize: ({ key }, share) =>
@@ -265,6 +285,7 @@ function DividerHandle({
       aria-valuenow={Math.round(layout.size[key] * 100)}
       tabIndex={0}
       data-axis={axis}
+      data-divider={key}
       data-dragging={active}
       style={{ gridArea: divider.area }}
       className="divider"
@@ -312,87 +333,168 @@ export const DOCK_LABELS: Record<DockId, string> = {
   left: "Left",
   main: "Center",
   right: "Right",
+  mainBelow: "Below center",
+  rightBelow: "Below right",
   bottom: "Bottom",
 };
 
-/** Drop targets in % of the workspace: [left, top, width, height]. */
-const ZONES: Record<"columns" | "stacked", Record<DockId, number[]>> = {
-  columns: {
-    left: [0, 0, 22, 100],
-    main: [22, 0, 40, 68],
-    right: [62, 0, 38, 68],
-    bottom: [22, 68, 78, 32],
-  },
-  stacked: {
-    left: [0, 0, 25, 100],
-    main: [25, 0, 75, 40],
-    right: [25, 40, 75, 32],
-    bottom: [25, 72, 75, 28],
-  },
-};
+interface Drop {
+  dock: DockId;
+  /** The panel it joins as a tab, if that place is taken. */
+  joins?: PanelId;
+  box: { left: number; top: number; width: number; height: number };
+}
 
-function DropZones({ panel }: { panel: PanelId }) {
-  const { mode, move, setDragging } = useWorkspace();
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [over, setOver] = useState<DockId | null>(null);
-  const zones = Object.entries(ZONES[mode === "stacked" ? "stacked" : "columns"]) as [
-    DockId,
-    number[],
-  ][];
+/** Where a panel let go at x, y lands: on a panel it becomes a tab there; near
+ * an edge that has nothing beyond it, it gets that place to itself. */
+function dropAt(
+  grid: HTMLElement,
+  x: number,
+  y: number,
+  dragged: PanelId,
+  layout: Layout,
+  mode: LayoutMode,
+  available: PanelId[],
+): Drop | null {
+  const hit = [...grid.querySelectorAll<HTMLElement>("[data-panel]:not([hidden])")].find(
+    (el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    },
+  );
+  if (!hit) return null;
+  const over = hit.dataset.panel as PanelId;
+  const free = (dock: DockId) => !inDock(layout, dock, available, mode).length;
+  const dock = dockOf(layout, over, mode);
+  if (over === dragged && inDock(layout, dock, available, mode).length === 1) return null;
 
-  function dockAt(e: React.PointerEvent): DockId | null {
-    const box = ref.current?.getBoundingClientRect();
-    if (!box) return null;
-    const x = ((e.clientX - box.left) / box.width) * 100;
-    const y = ((e.clientY - box.top) / box.height) * 100;
-    const hit = zones.find(
-      ([, [l, t, w, h]]) => x >= l && x < l + w && y >= t && y < t + h,
-    );
-    return hit?.[0] ?? null;
+  const all = grid.getBoundingClientRect();
+  const r = hit.getBoundingClientRect();
+  const { left, top, width, height } = r;
+  const fx = (x - left) / width;
+  const fy = (y - top) / height;
+  const columns = mode === "columns";
+  const lower = { left, top: top + height * 0.65, width, height: height * 0.35 };
+  const upper = { left, top, width, height: height * 0.35 };
+
+  if (free("left") && x < all.left + 48)
+    return {
+      dock: "left",
+      box: { left: all.left, top: all.top, width: all.width * 0.2, height: all.height },
+    };
+  if (dock === "left" && fx > 0.7 && DOCK_IDS.every((d) => d === "left" || free(d)))
+    return {
+      dock: "main",
+      box: { left: left + width * 0.3, top, width: width * 0.7, height },
+    };
+  if (free("bottom") && dock !== "left" && y > all.bottom - 32) {
+    const h = all.height * 0.28;
+    // Beside the left dock, under everything else.
+    const from = free("left")
+      ? all.left
+      : (grid.querySelector("[data-divider=left]")?.getBoundingClientRect().right ??
+        all.left);
+    return {
+      dock: "bottom",
+      box: { left: from, top: all.bottom - h, width: all.right - from, height: h },
+    };
   }
+  if (columns) {
+    if ((dock === "main" || dock === "mainBelow") && fx > 0.8)
+      if (free("right") && free("rightBelow"))
+        return {
+          dock: "right",
+          box: {
+            left: left + width * 0.6,
+            top: all.top,
+            width: width * 0.4,
+            height: all.height,
+          },
+        };
+    if ((dock === "right" || dock === "rightBelow") && fx < 0.2)
+      if (free("main") && free("mainBelow"))
+        return {
+          dock: "main",
+          box: { left, top: all.top, width: width * 0.4, height: all.height },
+        };
+    if (dock === "main" && fy > 0.7 && free("mainBelow"))
+      return { dock: "mainBelow", box: lower };
+    if (dock === "right" && fy > 0.7 && free("rightBelow"))
+      return { dock: "rightBelow", box: lower };
+    if (dock === "mainBelow" && fy < 0.3 && free("main"))
+      return { dock: "main", box: upper };
+    if (dock === "rightBelow" && fy < 0.3 && free("right"))
+      return { dock: "right", box: upper };
+  } else {
+    if (dock === "main" && fy > 0.7 && free("right"))
+      return { dock: "right", box: lower };
+    if (dock === "right" && fy < 0.3 && free("main")) return { dock: "main", box: upper };
+  }
+  if (over === dragged || dockOf(layout, dragged, mode) === dock) return null;
+  return { dock: layout.dock[over], joins: over, box: { left, top, width, height } };
+}
 
-  // Escape calls the drag off.
+function DropZones({
+  panel,
+  gridRef,
+}: {
+  panel: PanelId;
+  gridRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const { mode, layout, panels, move, setDragging } = useWorkspace();
+  const [drop, setDrop] = useState<Drop | null>(null);
+
+  const find = (e: PointerEvent) =>
+    gridRef.current &&
+    dropAt(
+      gridRef.current,
+      e.clientX,
+      e.clientY,
+      panel,
+      layout,
+      mode,
+      panels.map((p) => p.id),
+    );
+  const onMove = useEffectEvent((e: PointerEvent) => setDrop(find(e)));
+  const onUp = useEffectEvent((e: PointerEvent) => {
+    const at = find(e);
+    if (at) move(panel, at.dock);
+    setDragging(null);
+  });
+  const cancel = useEffectEvent(() => setDragging(null));
+
+  // On the window: a finger's events keep going to the tab it started on.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDragging(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setDragging]);
+    const move = (e: PointerEvent) => onMove(e);
+    const up = (e: PointerEvent) => onUp(e);
+    const stop = () => cancel();
+    // Escape calls the drag off.
+    const key = (e: KeyboardEvent) => e.key === "Escape" && cancel();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
 
+  const name = (id: PanelId) => panels.find((p) => p.id === id)?.label;
   return (
-    <div
-      ref={ref}
-      className="fixed inset-0 z-50 cursor-grabbing"
-      style={{ inset: "var(--topbar) 0 0" }}
-      onPointerMove={(e) => setOver(dockAt(e))}
-      onPointerUp={(e) => {
-        const dock = dockAt(e);
-        if (dock) move(panel, dock);
-        setDragging(null);
-      }}
-    >
-      {zones.map(([dock, [left, top, width, height]]) => (
+    <div className="fixed inset-0 z-50 cursor-grabbing">
+      {drop && (
         <div
-          key={dock}
-          style={{
-            left: `${left}%`,
-            top: `${top}%`,
-            width: `${width}%`,
-            height: `${height}%`,
-          }}
-          className="absolute p-1"
+          style={drop.box}
+          className="absolute flex items-center justify-center border-2 border-primary bg-background/80 p-2 text-center text-sm font-medium"
         >
-          <div
-            className={cn(
-              "flex size-full items-center justify-center border border-dashed text-sm font-medium transition-colors",
-              over === dock
-                ? "border-primary bg-primary/85 text-primary-foreground"
-                : "border-primary/40 bg-background/80 text-muted-foreground",
-            )}
-          >
-            {mode === "stacked" && dock === "right" ? "Middle" : DOCK_LABELS[dock]}
-          </div>
+          {drop.joins
+            ? `Add ${name(panel)} as a tab with ${name(drop.joins)}`
+            : `${name(panel)}: ${mode === "stacked" && drop.dock === "right" ? "Middle" : DOCK_LABELS[drop.dock]}`}
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -463,8 +565,8 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
           <p className="text-sm text-muted-foreground">
             All panels are closed. Pick one to start.
           </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {ws.panels.slice(0, 3).map(({ id, label, icon: Icon }) => (
+          <div className="flex max-w-lg flex-wrap justify-center gap-2">
+            {ws.panels.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -478,7 +580,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
           </div>
         </div>
       )}
-      {dragging && <DropZones panel={dragging} />}
+      {dragging && <DropZones panel={dragging} gridRef={gridRef} />}
     </main>
   );
 }
@@ -490,8 +592,9 @@ export function useDockTabs(id: PanelId): PanelInfo[] {
   if (mode === "pair" || maximized) return self;
   const ids = inDock(
     layout,
-    layout.dock[id],
+    dockOf(layout, id, mode),
     panels.map((p) => p.id),
+    mode,
   );
   return ids.includes(id) ? panels.filter((p) => ids.includes(p.id)) : self;
 }
