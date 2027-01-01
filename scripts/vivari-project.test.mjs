@@ -5,6 +5,7 @@ import { isSynced, Project } from "../src/lib/vivari/project.ts";
 /** An in-memory stand-in for the VM's file system. */
 function fakeVm(initial) {
   const disk = new Map(Object.entries(initial));
+  const dirs = new Set();
   const events = [];
   let wake = () => {};
   const emit = (path) => {
@@ -12,7 +13,11 @@ function fakeVm(initial) {
     wake();
   };
   const fs = {
-    mkdir: async () => {},
+    mkdir: async (p) => {
+      if (p === "/p") return;
+      dirs.add(p);
+      emit(p);
+    },
     writeFile: async (p, c) => {
       disk.set(p, c);
       emit(p);
@@ -21,10 +26,11 @@ function fakeVm(initial) {
       const inside = [...disk.keys()].filter((k) => k === p || k.startsWith(`${p}/`));
       if (!recursive && inside.length) throw new Error("ENOTEMPTY");
       for (const k of inside) disk.delete(k);
+      for (const d of dirs) if (d === p || d.startsWith(`${p}/`)) dirs.delete(d);
       emit(p);
     },
     stat: async (p) => {
-      const isDir = [...disk.keys()].some((k) => k.startsWith(`${p}/`));
+      const isDir = dirs.has(p) || [...disk.keys()].some((k) => k.startsWith(`${p}/`));
       if (!isDir && !disk.has(p)) throw new Error("ENOENT");
       return { size: disk.get(p)?.length ?? 0, isDirectory: () => isDir };
     },
@@ -61,13 +67,13 @@ function fakeVm(initial) {
       contents: new TextEncoder().encode(c),
     })),
   });
-  return { disk, vm: { fs, export: files } };
+  return { disk, dirs, vm: { fs, export: files } };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 450));
 
 async function setup(initial, editorFiles) {
-  const { disk, vm } = fakeVm(initial);
+  const { disk, dirs, vm } = fakeVm(initial);
   const editor = new Map(Object.entries(editorFiles));
   const reports = [];
   const project = new Project(
@@ -77,7 +83,7 @@ async function setup(initial, editorFiles) {
     (changes) => reports.push(...changes),
   );
   await project.open();
-  return { disk, vm, editor, reports, project };
+  return { disk, dirs, vm, editor, reports, project };
 }
 
 test("opening writes the editor's files and removes stale ones, not tool output", async () => {
@@ -116,6 +122,23 @@ test("changes made in the VM are reported once, deleted folders file by file", a
     { path: "src/x.js", content: null },
     { path: "src/y.js", content: null },
   ]);
+  t.project.close();
+});
+
+test("empty folders go both ways", async () => {
+  const t = await setup({}, { "a.js": "1", "mine/": "" });
+  assert.deepEqual([...t.dirs], ["/p/mine"]);
+  await settle();
+  await t.vm.fs.mkdir("/p/theirs");
+  await settle();
+  assert.deepEqual(t.reports, [{ path: "theirs/", content: "" }]);
+  t.editor.delete("mine/");
+  t.editor.set("theirs/", "");
+  await t.project.push();
+  assert.deepEqual([...t.dirs], ["/p/theirs"]);
+  await t.vm.fs.rm("/p/theirs");
+  await settle();
+  assert.deepEqual(t.reports.at(-1), { path: "theirs/", content: null });
   t.project.close();
 });
 

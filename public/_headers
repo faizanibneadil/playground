@@ -4,6 +4,6 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
 
-# One of these starts with every command. An hour, then checked in the background.
+# One of these starts with every command. prepare-vivari.mjs puts a hash in the path.
 /assets/*
-  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+  Cache-Control: public, max-age=31536000, immutable

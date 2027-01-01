@@ -71,8 +71,9 @@ export function TerminalPanel() {
   const session = useRef<Session | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const files = useRef(state.files);
-  files.current = state.files;
+  const { files, folders } = state;
+  const project = useRef({ files, folders });
+  project.current = { files, folders };
 
   const open = useEffectEvent(async (el: HTMLElement, signal: AbortSignal) => {
     const [{ Terminal }, { FitAddon }] = await Promise.all([
@@ -106,7 +107,10 @@ export function TerminalPanel() {
       lang,
       runKeys: mac ? "⌘ + Enter" : "Ctrl + Enter",
       size: { cols: xterm.cols, rows: xterm.rows },
-      files: () => files.current,
+      files: () => [
+        ...project.current.files,
+        ...project.current.folders.map((f) => ({ path: `${f}/`, content: "" })),
+      ],
       onDisk: (changes) => actions.syncFromDisk(changes),
       onOutput: (text) => xterm.write(text),
       // After what is already queued, so the prompt's line is the one kept.
@@ -138,7 +142,7 @@ export function TerminalPanel() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the files are the trigger; the session reads them itself.
   useEffect(() => {
     session.current?.filesChanged();
-  }, [state.files]);
+  }, [files, folders]);
 
   const onRun = useEffectEvent(() => {
     void session.current?.run();

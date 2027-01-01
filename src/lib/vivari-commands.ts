@@ -171,6 +171,7 @@ for (const { text, line } of split(sql)) {
     const columns = stmt.columns().map((c) => c.name);
     if (columns.length) {
       stmt.setReturnArrays(true);
+      stmt.setReadBigInts(true);
       const rows = stmt.all();
       console.log(table(columns, rows));
       console.log(rows.length + (rows.length === 1 ? " row" : " rows") + "\n");

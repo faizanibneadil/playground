@@ -89,7 +89,8 @@ export function buildTree(files: ProjectFile[], folders: string[]): TreeNode[] {
   return root.children;
 }
 
-/** A file changed inside the VM; null means it was deleted. */
+/** A file changed inside the VM; null means it was deleted. A path that ends in "/" is
+ * an empty folder. */
 export interface DiskChange {
   path: string;
   content: string | null;
@@ -103,10 +104,24 @@ export function applyDiskChanges(
   const contents = new Map(files.map((f) => [f.path, f.content]));
   let changed = false;
   for (const { path, content } of changes) {
+    if (path.endsWith("/")) continue;
     if ((contents.get(path) ?? null) === content) continue;
     changed = true;
     if (content === null) contents.delete(path);
     else contents.set(path, content);
   }
   return changed ? [...contents].map(([path, content]) => ({ path, content })) : files;
+}
+
+/** The explicit folders after the same changes; the same array when nothing differs. */
+export function applyDiskFolders(folders: string[], changes: DiskChange[]): string[] {
+  const next = new Set(folders);
+  for (const { path, content } of changes) {
+    if (!path.endsWith("/")) continue;
+    if (content === null) next.delete(path.slice(0, -1));
+    else next.add(path.slice(0, -1));
+  }
+  return next.size === folders.length && folders.every((f) => next.has(f))
+    ? folders
+    : [...next];
 }

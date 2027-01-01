@@ -22,6 +22,7 @@ import {
 import { getLanguage, type LanguageDef, type ProjectFile } from "@/lib/languages";
 import {
   applyDiskChanges,
+  applyDiskFolders,
   type DiskChange,
   dirname,
   isInside,
@@ -213,12 +214,15 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
       };
     case "SYNC_FROM_DISK": {
       const files = applyDiskChanges(state.files, action.changes);
-      if (files === state.files) return state;
+      const folders = applyDiskFolders(state.folders, action.changes);
+      if (files === state.files)
+        return folders === state.folders ? state : { ...state, folders };
       const exists = (path: string | null) => files.some((f) => f.path === path);
       const openTabs = state.openTabs.filter(exists);
       return {
         ...state,
         files,
+        folders,
         openTabs,
         activePath: exists(state.activePath) ? state.activePath : (openTabs[0] ?? null),
         filesRevision: state.filesRevision + 1,

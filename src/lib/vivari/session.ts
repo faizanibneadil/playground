@@ -39,7 +39,7 @@ interface SessionOptions {
   /** "⌘ + Enter" or "Ctrl + Enter". */
   runKeys: string;
   size: { cols: number; rows: number };
-  /** The editor's files right now. */
+  /** The editor's files right now, and its empty folders (see Project). */
   files: () => ProjectFile[];
   onDisk: (changes: DiskChange[]) => void;
   onOutput: (text: string) => void;
@@ -69,6 +69,10 @@ export class Session {
   /** Counts launches: an older one stops where it is. */
   private launches = 0;
   private atPrompt: (() => void)[] = [];
+  /** The folder the prompt names.
+   * shortcut: a folder inside the project with the project's own name looks the same;
+   * ask the shell for its whole path if that turns out to matter. */
+  private folder = "";
   private writeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly o: SessionOptions) {
@@ -145,7 +149,9 @@ export class Session {
     }
     onOutput(text);
     // The prompt itself: now the terminal is ready for the next command.
-    if (text.endsWith("$\x1b[0m ")) for (const go of this.atPrompt.splice(0)) go();
+    if (!text.endsWith("$\x1b[0m ")) return;
+    this.folder = text.slice(text.lastIndexOf("\x1b[36m") + 5, -6);
+    for (const go of this.atPrompt.splice(0)) go();
   }
 
   private setBusy(busy: boolean) {
@@ -224,6 +230,8 @@ export class Session {
     if (this.web) setStatus({ phase: "installing" });
     await this.project?.push();
     await this.interrupt();
+    // After a cd in the terminal.
+    if (!outdated() && this.folder !== lang.slug) await this.command("cd ~");
     if (outdated()) return;
     onClear();
     if (await this.needsInstall()) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyDiskChanges } from "../src/lib/project-files.ts";
+import { applyDiskChanges, applyDiskFolders } from "../src/lib/project-files.ts";
 
 const files = [
   { path: "main.py", content: "print(1)" },
@@ -28,4 +28,13 @@ test("changes nothing when the project already has the same contents", () => {
     { path: "gone.txt", content: null },
   ];
   assert.equal(applyDiskChanges(files, same), files);
+});
+
+test("empty folders made and removed inside the VM", () => {
+  const folders = ["a", "b"];
+  const change = (path, content) => [{ path, content }];
+  assert.deepEqual(applyDiskFolders(folders, change("c/", "")), ["a", "b", "c"]);
+  assert.deepEqual(applyDiskFolders(folders, change("a/", null)), ["b"]);
+  assert.equal(applyDiskFolders(folders, change("a/", "")), folders);
+  assert.equal(applyDiskChanges(files, change("c/", "")), files);
 });

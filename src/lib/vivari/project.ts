@@ -26,7 +26,7 @@ const SKIP_DIRS = new Set([
   ".vercel",
 ]);
 const SKIP_FILES =
-  /^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|.*\.(pyc|tsbuildinfo)|.*\.timestamp-.*)$/;
+  /^(\..*_history|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|.*\.(pyc|tsbuildinfo)|.*\.timestamp-.*)$/;
 /** Bigger files stay in the VM: the editor and the draft could not hold them. */
 const MAX_BYTES = 512 * 1024;
 const PULL_MS = 300;
@@ -48,6 +48,10 @@ function textOf(bytes: Uint8Array): string | null {
     return null;
   }
 }
+
+/** An empty folder goes through here as a file with no text, named with a slash at the
+ * end. */
+const isFolder = (path: string) => path.endsWith("/");
 
 /** Keeps a project's directory in the VM and the editor's files the same, in both
  * directions. All disk access goes through one queue, so a read never sees half of
@@ -103,10 +107,12 @@ export class Project {
     return this.enqueue(async () => {
       const files = new Map(this.files().map((f) => [f.path, f.content]));
       for (const path of this.seen.keys())
-        if (!files.has(path) && this.disk.delete(path)) await this.remove(path);
+        if (!files.has(path) && this.disk.delete(path))
+          await this.remove(path, [...files.keys()]);
       for (const [path, content] of files) {
         if (this.seen.get(path) === content || this.disk.get(path) === content) continue;
-        await this.vm.fs.writeFile(`${this.dir}/${path}`, content);
+        if (isFolder(path)) await this.vm.fs.mkdir(`${this.dir}/${path.slice(0, -1)}`);
+        else await this.vm.fs.writeFile(`${this.dir}/${path}`, content);
         this.disk.set(path, content);
       }
       this.seen = files;
@@ -119,10 +125,11 @@ export class Project {
     return done;
   }
 
-  /** Removes a file and the folders it leaves empty. */
-  private async remove(path: string) {
-    await this.vm.fs.rm(`${this.dir}/${path}`);
+  /** Removes a file and the folders it leaves empty, but for those `kept` needs. */
+  private async remove(path: string, kept: string[]) {
+    if (!isFolder(path)) await this.vm.fs.rm(`${this.dir}/${path}`);
     for (let i = path.lastIndexOf("/"); i > 0; i = path.lastIndexOf("/", i - 1)) {
+      if (kept.some((k) => k.startsWith(path.slice(0, i + 1)))) return;
       try {
         await this.vm.fs.rm(`${this.dir}/${path.slice(0, i)}`, { recursive: false });
       } catch {
@@ -170,8 +177,13 @@ export class Project {
     try {
       const stat = await fs.stat(abs);
       if (stat.isDirectory()) {
-        for (const name of await fs.readdir(abs))
+        const names = await fs.readdir(abs);
+        for (const name of names)
           if (isSynced(name)) await this.read(`${path}/${name}`, changes);
+        if (!names.length && !this.disk.has(`${path}/`)) {
+          this.disk.set(`${path}/`, "");
+          changes.push({ path: `${path}/`, content: "" });
+        }
         return;
       }
       const text = stat.size > MAX_BYTES ? null : textOf(await fs.readFile(abs));
@@ -185,6 +197,9 @@ export class Project {
         this.disk.delete(p);
         changes.push({ path: p, content: null });
       }
+      // The folder it was in may be empty now.
+      const parent = path.lastIndexOf("/");
+      if (parent > 0) await this.read(path.slice(0, parent), changes);
     }
   }
 }

@@ -19,6 +19,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { KERNEL, SERVICE_WORKER, WORKER } from "./vivari-patches.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pub = path.join(root, "public");
@@ -28,7 +29,8 @@ const read = (...p) => readFileSync(path.join(...p), "utf8");
 
 /** Replaces text that must be there: a new upstream version fails the build here. */
 function patch(source, from, to) {
-  if (!source.includes(from)) throw new Error(`prepare-vivari: not found: ${from}`);
+  const count = source.split(from).length - 1;
+  if (count !== 1) throw new Error(`prepare-vivari: found ${count} times: ${from}`);
   return source.replace(from, () => to);
 }
 
@@ -42,66 +44,36 @@ mkdirSync(path.join(vendor, "vivari"));
 const vivari = path.join(pkg("@vivari/core"), "dist");
 cpSync(path.join(vivari, "assets"), path.join(pub, "assets"), { recursive: true });
 rmSync(path.join(pub, "assets", "sw.js"));
-// Three upstream bugs. The file's name has no hash of these changes, which is why
-// public/_headers does not cache it for good.
-const worker = path.join(
-  pub,
-  "assets",
-  readdirSync(path.join(pub, "assets")).find((f) => f.startsWith("process-worker-")),
-);
-const anchor = `\tconst notImplemented = (name) => () => {\n\t\tthrow new Error("child_process."`;
-const promisify = `\tfor (const fn of [exec, execFile]) fn[Symbol.for("nodejs.util.promisify.custom")] = (...args) => {
-\t\tlet child;
-\t\tconst promise = new Promise((resolve, reject) => {
-\t\t\tchild = fn(...args, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }));
-\t\t});
-\t\treturn Object.assign(promise, { child });
-\t};
-`;
-// 1. util.promisify(execFile) gives a string, not { stdout, stderr }, and Next.js
-// can't find its compiler.
-const fixed = patch(read(worker), anchor, promisify + anchor);
-// 2. Python's input() took every key for a whole line. It now reads like the >>> prompt:
-// shows what is typed and waits for Enter.
-const stdin = `\t\t\tstdin: () => {
-\t\t\t\tconst chunk = read();
-\t\t\t\treturn chunk == null || chunk === "" ? null : chunk;
-\t\t\t},`;
-const lines = `\t\t\tstdin: () => {
-\t\t\t\tconst line = readLine();
-\t\t\t\treturn line === null ? null : line + "\\n";
-\t\t\t},`;
-const quiet = `\tpyodide.runPython("import asyncio as _a; _a.get_event_loop()._system_exit_handler = lambda code: None; _a.get_event_loop()._keyboard_interrupt_handler = lambda: None; del _a");
-`;
-const reader = `\tconst readLine = makeLineReader(read, process.env.VV_TTY === "1" ? (text) => process.stderr.write(text) : null);
-\ttry {
-\t\tpyodide.setStdin({
-`;
-// 3. A Python error came with Pyodide's own frames above the user's and a JavaScript stack
-// below the message. sys.exit() and Ctrl+C printed the same once more, from its event loop.
-const message = "\tconst msg = e && e.message || String(e);\n\tconst last = msg";
-const ownFrames = `\tconst msg = (e && e.message || String(e))
-\t\t.replace(/\\n\\n    at [\\s\\S]*$/, "\\n")
-\t\t.replace(/^  File "[^"]*\\/_pyodide\\/.*\\n(?:    .*\\n)*/gm, "");
-\tconst last = msg`;
-writeFileSync(
-  worker,
-  patch(
-    patch(fixed, `\ttry {\n\t\tpyodide.setStdin({\n${stdin}`, quiet + reader + lines),
-    message,
-    ownFrames,
-  ),
-);
-cpSync(path.join(vivari, "index.js"), path.join(vendor, "vivari", "index.js"));
-// Previewed pages may show images from other sites. "require-corp" blocks most of
-// them; "credentialless" doesn't, but Safari would refuse the whole page with it.
+const patchAll = (source, pairs) => pairs.reduce((s, [a, b]) => patch(s, a, b), source);
+const assets = path.join(pub, "assets");
+for (const [name, pairs] of [
+  ["process-worker-", WORKER],
+  ["kernel-worker-", KERNEL],
+]) {
+  const file = path.join(
+    assets,
+    readdirSync(assets).find((f) => f.startsWith(name)),
+  );
+  writeFileSync(file, patchAll(read(file), pairs));
+}
 writeFileSync(
   path.join(pub, "sw.js"),
-  patch(
-    read(vivari, "assets", "sw.js"),
-    'respHeaders.set("Cross-Origin-Embedder-Policy", "require-corp");',
-    'respHeaders.set("Cross-Origin-Embedder-Policy", / Chrome\\//.test(navigator.userAgent) ? "credentialless" : "require-corp");',
-  ),
+  patchAll(read(vivari, "assets", "sw.js"), SERVICE_WORKER),
+);
+// The names don't tell our changes, so the folder does: browsers keep these for good.
+const hash = createHash("sha256");
+for (const f of readdirSync(assets).sort()) hash.update(read(assets, f));
+const folder = `/assets/${hash.digest("hex").slice(0, 8)}/`;
+const moved = (source) => source.replaceAll('"/assets/', `"${folder}`);
+for (const f of readdirSync(assets)) {
+  const source = moved(read(assets, f));
+  rmSync(path.join(assets, f));
+  mkdirSync(path.join(pub, folder), { recursive: true });
+  writeFileSync(path.join(pub, folder, f), source);
+}
+writeFileSync(
+  path.join(vendor, "vivari", "index.js"),
+  patch(read(vivari, "index.js"), '"/assets/', `"${folder}`),
 );
 
 // --- npm, in Vivari's archive format: u32le header length, header, all files ----
