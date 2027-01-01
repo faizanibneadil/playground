@@ -289,6 +289,8 @@ interface PlaygroundContextValue {
 
 const PlaygroundContext = createContext<PlaygroundContextValue | null>(null);
 
+/** Characters; files over this are left out of a draft that doesn't fit. */
+const BIG_FILE = 50_000;
 const INVALID_NAME = /[<>:"|?*]/;
 
 export function PlaygroundProvider({
@@ -308,17 +310,26 @@ export function PlaygroundProvider({
   const baseline = useRef<string | null>(null);
   /** False when the browser refused the last draft — then leaving warns. */
   const draftStored = useRef(true);
+  /** The work and the draft's savedAt when this tab last loaded or stored it. */
+  const last = useRef({ work: "", savedAt: 0 });
 
   function storeDraft() {
     const s = stateRef.current;
     if (baseline.current === null) return;
     const key = draftKey(s.language);
-    if (workSnapshot(s) === baseline.current) {
+    const work = workSnapshot(s);
+    // Nothing new here, and another tab has stored newer work: that stays.
+    if (work === last.current.work) {
+      const savedAt = readDraft(key)?.savedAt ?? 0;
+      if (savedAt !== last.current.savedAt) return;
+    }
+    if (work === baseline.current) {
       clearDraft(key);
       draftStored.current = true;
+      last.current = { work, savedAt: 0 };
       return;
     }
-    const stored = writeDraft(key, {
+    const draft = {
       projectName: s.projectName,
       files: s.files,
       folders: s.folders,
@@ -326,8 +337,17 @@ export function PlaygroundProvider({
       openTabs: s.openTabs,
       activePath: s.activePath,
       savedAt: Date.now(),
-    });
-    if (draftStored.current && !stored)
+    };
+    // With no room for everything, big files (mostly what programs wrote) are left to
+    // the VM's disk, which gives them back on opening.
+    const stored =
+      writeDraft(key, draft) ||
+      writeDraft(key, {
+        ...draft,
+        files: draft.files.filter((f) => f.content.length <= BIG_FILE),
+      });
+    if (stored) last.current = { work, savedAt: draft.savedAt };
+    else
       dispatch({
         type: "SET_NOTICE",
         message: "Your browser's storage is full: changes are no longer saved here",
@@ -374,6 +394,10 @@ export function PlaygroundProvider({
   useLayoutEffect(() => {
     baseline.current = workSnapshot(initialState(language));
     const draft = readDraft(draftKey(language));
+    last.current = {
+      work: draft ? workSnapshot(draft) : baseline.current,
+      savedAt: draft?.savedAt ?? 0,
+    };
     if (draft && workSnapshot(draft) !== baseline.current) {
       dispatch({ type: "RESTORE_DRAFT", draft });
       dispatch({ type: "SET_NOTICE", message: "Restored your last work" });

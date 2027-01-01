@@ -119,7 +119,10 @@ export class Project {
       if (!isSynced(path)) continue;
       const mine = draft.get(path);
       const text = textOf(contents, mine);
-      if (text === null || (mine === undefined && !this.fits(path, text))) {
+      if (
+        text === null ||
+        (mine === undefined && !this.fits(path, text, new Map([...draft, ...this.disk])))
+      ) {
         this.vmOnly.add(path);
         if (mine === undefined) continue;
         this.seen.set(path, mine);
@@ -184,10 +187,10 @@ export class Project {
 
   /** Whether the editor has room for this text. A file it already shows may grow
    * further, so that it does not vanish because others took the room. */
-  private fits(path: string, text: string): boolean {
+  private fits(path: string, text: string, held = this.disk): boolean {
     let total = text.length;
-    for (const [p, t] of this.disk) if (p !== path) total += t.length;
-    return total <= MAX_TOTAL * (this.disk.has(path) ? 2 : 1);
+    for (const [p, t] of held) if (p !== path) total += t.length;
+    return total <= MAX_TOTAL * (held.has(path) ? 2 : 1);
   }
 
   private enqueue(work: () => Promise<void>): Promise<void> {

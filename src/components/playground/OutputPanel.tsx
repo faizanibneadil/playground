@@ -207,7 +207,8 @@ export function OutputPanel() {
       next.search = [next.search.slice(1), now.search.slice(1)].filter(Boolean).join("&");
       next.hash = now.hash;
     }
-    el.src = next.href;
+    // Unlike setting src, this adds no step to the history that Back would stop at.
+    el.contentWindow?.location.replace(next.href);
   });
   useEffect(() => {
     const el = frame.current;
