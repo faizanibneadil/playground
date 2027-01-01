@@ -112,7 +112,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     useEffect(() => {
       const monaco = monacoRef.current;
       if (!monaco) return;
-      const wanted = new Set(files.map((f) => uriFor(f.path)));
+      const wanted = new Set(
+        // Parsed, because Monaco encodes names like "[id].js" or "+page.svelte".
+        files.map((f) => monaco.Uri.parse(uriFor(f.path)).toString()),
+      );
       for (const file of files) {
         const uri = monaco.Uri.parse(uriFor(file.path));
         if (!monaco.editor.getModel(uri))
@@ -224,6 +227,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             allowNonTsExtensions: true,
             esModuleInterop: true,
             allowImportingTsExtensions: true,
+            experimentalDecorators: true,
             lib: ["esnext", "dom", "dom.iterable"],
           };
           ts.javascriptDefaults.setCompilerOptions(compilerOptions);
@@ -236,7 +240,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
             diagnosticCodesToIgnore: [2307, 2503, 2688, 2792, 2875, 7016],
           });
           ts.typescriptDefaults.addExtraLib(
-            `declare var process: any, Buffer: any, require: any, global: any;
+            `declare var process: any, Bun: any, Buffer: any, require: any, global: any;
 declare var __dirname: string, __filename: string;
 interface ImportMeta { [key: string]: any }`,
             "ts:node-globals.d.ts",
