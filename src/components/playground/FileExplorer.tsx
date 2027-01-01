@@ -88,7 +88,7 @@ function NameInput({
   }
 
   return (
-    <div style={{ paddingLeft: depth * INDENT + 8 }} className="py-0.5 pr-2">
+    <div style={{ paddingLeft: depth * INDENT + 12 }} className="py-0.5 pr-2">
       <div className="flex items-center gap-1.5">
         <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
         {icon}
@@ -266,11 +266,11 @@ export function FileExplorer() {
               setPendingDelete({ path: node.path, type: node.type });
             }
           }}
-          style={{ paddingLeft: depth * INDENT + 8 }}
+          style={{ paddingLeft: depth * INDENT + 12 }}
           className={cn(
-            "flex h-7 w-full items-center gap-1.5 rounded-sm pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
-            "hover:bg-accent/70 focus-visible:bg-accent",
-            isActive ? "bg-accent text-foreground" : "text-foreground/80",
+            "flex h-5.5 w-full items-center gap-1.5 pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
+            "hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+            isActive ? "bg-accent text-foreground" : "text-foreground",
             isTarget && !isActive && "bg-accent/50",
           )}
         >
@@ -291,7 +291,7 @@ export function FileExplorer() {
           ) : (
             <>
               <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
-              <LanguageIcon {...iconForPath(node.path)} className="size-3.5 text-[8px]" />
+              <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
             </>
           )}
           <span className="truncate">{node.name}</span>
@@ -307,7 +307,7 @@ export function FileExplorer() {
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-accent data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground data-[highlighted]:[&_svg]:text-primary-foreground data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -316,7 +316,7 @@ export function FileExplorer() {
         : "";
 
   return (
-    <aside className="flex h-full flex-col bg-panel" aria-label="Files">
+    <aside className="flex h-full flex-col" aria-label="Files">
       <PanelHeader id="files">
         <button
           type="button"
@@ -341,7 +341,7 @@ export function FileExplorer() {
 
       <ContextMenu.Root>
         <ContextMenu.Trigger
-          className="min-h-0 flex-1 overflow-auto p-1.5"
+          className="min-h-0 flex-1 overflow-auto pb-1.5"
           onContextMenu={(e) => {
             // Right-click on empty space targets the project root.
             if (e.target === e.currentTarget) setMenuTarget({ path: "", type: "root" });
@@ -365,7 +365,7 @@ export function FileExplorer() {
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Positioner className="z-50 outline-none">
-            <ContextMenu.Popup className="min-w-44 rounded-lg bg-popover p-1 shadow-pop outline-none">
+            <ContextMenu.Popup className="min-w-44 rounded-xl bg-popover p-1 shadow-pop outline-none">
               <ContextMenu.Item
                 className={menuItem}
                 onClick={() => startCreate("new-file", targetFolder)}

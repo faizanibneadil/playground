@@ -44,7 +44,7 @@ function BarButton({
         aria-label={label}
         onClick={onClick}
         disabled={disabled || busy}
-        className="flex size-8 shrink-0 items-center justify-center rounded-md pointer-coarse:size-9 text-muted-foreground outline-none transition-colors hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
+        className="flex size-7 shrink-0 items-center justify-center rounded-md pointer-coarse:size-9 text-muted-foreground outline-none transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45"
       >
         {busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
       </button>
@@ -62,10 +62,10 @@ function RunButton() {
       onClick={running ? runner?.stop : run}
       title={running ? "Stop" : `Run (${keys})`}
       className={cn(
-        "ml-1.5 flex h-8 w-18 shrink-0 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium pointer-coarse:h-9 outline-none transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "ml-1.5 flex h-6.5 w-16 shrink-0 items-center justify-center gap-1.5 rounded-md text-[13px] pointer-coarse:h-9 outline-none transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         running
           ? "bg-destructive text-destructive-foreground"
-          : "bg-run text-run-foreground",
+          : "bg-primary text-primary-foreground",
       )}
     >
       {running ? (

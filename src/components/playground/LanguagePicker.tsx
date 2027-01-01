@@ -19,9 +19,9 @@ export function LanguagePicker() {
       <PopoverTrigger
         aria-label={`Language: ${lang.name}. Change language`}
         title="Change language"
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/8"
+        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/10"
       >
-        <LanguageIcon {...lang} className="size-5 text-[10px]" />
+        <LanguageIcon {...lang} className="size-4.5 text-[9px]" />
         <span className="max-lg:hidden">{lang.name}</span>
         <ChevronDown className="size-4 text-muted-foreground" />
       </PopoverTrigger>
@@ -52,13 +52,13 @@ export function LanguagePicker() {
                     e.preventDefault();
                 }}
                 className={cn(
-                  "flex h-11 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex h-8 pointer-coarse:h-11 items-center gap-2.5 rounded-md px-2 text-[13px] outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
                   active && "bg-accent",
                 )}
               >
                 <LanguageIcon {...l} className="size-5 text-[10px]" />
                 <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                {active && <Check className="size-4 shrink-0 text-primary" />}
+                {active && <Check className="size-4 shrink-0 text-link" />}
               </Link>
             );
           })}

@@ -193,7 +193,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
         {messages.length === 0 ? (
           <div className="mx-auto flex min-h-full w-full max-w-[37em] flex-col justify-end gap-4 p-4">
             <div>
-              <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-primary shadow-xs">
+              <span className="mb-3 flex size-10 items-center justify-center rounded-xl border border-border bg-editor text-link shadow-xs">
                 <Bot className="size-5" />
               </span>
               <h2 className="text-sm font-semibold text-foreground">How can I help?</h2>
@@ -237,7 +237,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                 >
                   {m.role === "assistant" && (
                     <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                      <Bot className="size-3.5 text-primary" /> Agent
+                      <Bot className="size-3.5 text-link" /> Agent
                     </p>
                   )}
                   <p
@@ -262,7 +262,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
                 role="status"
                 className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-border bg-editor px-3 py-2 text-[13px] text-foreground"
               >
-                <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+                <LoaderCircle className="size-4 shrink-0 animate-spin text-link" />
                 {cooldown > 0
                   ? `The free AI service is busy. Trying again in ${cooldown} seconds, no need to resend.`
                   : "Working on your file. The free service can take up to a minute and a half."}
@@ -341,7 +341,7 @@ export function AiChatPanel({ chat }: { chat: AgentChat }) {
             <span
               role="timer"
               title={`The free AI takes one message every ${COOLDOWN_SECONDS} seconds`}
-              className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary tabular-nums"
+              className="flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-link tabular-nums"
             >
               <Clock className="size-3" />
               Next message in {Math.floor(cooldown / 60)}:

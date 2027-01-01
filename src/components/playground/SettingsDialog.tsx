@@ -154,7 +154,7 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
               >
                 <LayoutMap
                   layout={p.layout}
-                  className="h-18 w-full rounded-sm bg-background p-1.5"
+                  className="h-18 w-full rounded-sm border border-border bg-background p-1.5"
                 />
                 {p.name}
               </button>
@@ -338,7 +338,7 @@ export function SettingsDialog() {
       <Dialog.Trigger
         aria-label="Settings"
         title="Settings"
-        className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors pointer-coarse:size-9 hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors pointer-coarse:size-9 hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Settings className="size-4" />
       </Dialog.Trigger>

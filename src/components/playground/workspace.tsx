@@ -44,6 +44,7 @@ import {
   sanitizeLayout,
 } from "@/lib/layout";
 import { EDITOR_FONT_SIZE } from "@/lib/monaco/font";
+import { cn } from "@/lib/utils";
 
 export interface PanelInfo {
   id: PanelId;
@@ -75,6 +76,9 @@ const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
   },
   theory: { label: "Theory", about: "Lesson notes next to the code.", icon: BookOpen },
 };
+
+/** In the side bar's colour, as in VS Code; the others look like the editor. */
+const SIDE_PANELS: PanelId[] = ["files", "console", "terminal", "ai"];
 
 const STORAGE_KEY = "playground:v2:docks";
 const WRAP_KEY = "playground:v2:word-wrap";
@@ -552,7 +556,12 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
               data-panel={id}
               hidden={!area}
               style={{ gridArea: area ?? undefined }}
-              className="@container min-h-0 min-w-0 overflow-hidden bg-panel text-card-foreground"
+              className={cn(
+                "@container min-h-0 min-w-0 overflow-hidden bg-(--surface) text-card-foreground",
+                SIDE_PANELS.includes(id)
+                  ? "[--surface:var(--background)]"
+                  : "[--surface:var(--card)]",
+              )}
             >
               {panels[id]}
             </div>
@@ -571,7 +580,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
                 key={id}
                 type="button"
                 onClick={() => ws.open(id)}
-                className="flex h-10 items-center gap-2 rounded-md bg-panel px-3.5 text-sm font-medium shadow-panel outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-10 items-center gap-2 rounded-md bg-panel px-3.5 text-[13px] shadow-panel outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Icon className="size-4 text-muted-foreground" />
                 {label}

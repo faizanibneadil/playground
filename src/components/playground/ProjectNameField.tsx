@@ -55,7 +55,7 @@ export function ProjectNameField({ className }: { className?: string }) {
         placeholder="project-name"
         maxLength={MAX_PROJECT_NAME_LENGTH}
         className={cn(
-          "h-8 w-full rounded-md bg-panel text-[13px] pointer-coarse:h-9",
+          "h-7 w-full rounded-md bg-panel text-[13px] pointer-coarse:h-9",
           className,
         )}
       />
@@ -71,8 +71,8 @@ export function ProjectNameField({ className }: { className?: string }) {
       }}
       title="Click to rename this project"
       className={cn(
-        "group relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground pointer-coarse:h-9 outline-none",
-        "transition-colors hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-ring",
+        "group relative flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground pointer-coarse:h-9 outline-none",
+        "transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

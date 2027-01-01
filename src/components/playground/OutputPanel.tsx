@@ -97,7 +97,7 @@ function ConsoleMessage({ message }: { message: string }) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="rounded px-1 font-sans text-xs font-medium text-primary underline-offset-2 hover:underline"
+        className="rounded px-1 font-sans text-xs font-medium text-link underline-offset-2 hover:underline"
       >
         Show more ({(message.length - LONG_ENTRY_CHARS).toLocaleString()} characters)
       </button>
@@ -246,7 +246,7 @@ const STREAM_STYLES: Record<OutputLine["stream"], string> = {
   stderr: "text-destructive",
   info: "text-success",
   system: "text-muted-foreground italic",
-  stdin: "text-primary",
+  stdin: "text-link",
   warn: "text-warning",
 };
 
@@ -290,7 +290,7 @@ function InputPrompt({ onSubmit }: { onSubmit: (value: string) => void }) {
       spellCheck={false}
       autoComplete="off"
       aria-label="Program input — type a line and press Enter"
-      className="inline-block min-w-[12ch] max-w-full rounded-sm bg-primary/10 px-0.5 align-baseline font-mono text-primary caret-primary outline-none [field-sizing:content]"
+      className="inline-block min-w-[12ch] max-w-full rounded-sm bg-primary/10 px-0.5 align-baseline font-mono text-link caret-primary outline-none [field-sizing:content]"
     />
   );
 }
@@ -799,7 +799,7 @@ export function OutputPanel() {
             aria-label="Page to preview"
             value={previewPage ?? ""}
             onChange={(e) => setPage(e.target.value)}
-            className="h-7 max-w-32 min-w-0 rounded-sm pointer-coarse:h-9 pointer-coarse:rounded-md bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-6 max-w-32 min-w-0 rounded-md pointer-coarse:h-9 bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {pages.map((pg) => (
               <option key={pg} value={pg}>
@@ -818,8 +818,8 @@ export function OutputPanel() {
           }
           className={cn(
             PANEL_BUTTON,
-            "w-auto gap-1.5 px-2 text-[13px] font-medium pointer-coarse:w-auto",
-            autoRun && "text-live hover:text-live",
+            "w-auto gap-1.5 px-1.5 text-[13px] pointer-coarse:w-auto",
+            autoRun && "text-link hover:text-link",
           )}
         >
           <Zap className={cn("size-4", autoRun && "fill-current")} />

@@ -7,6 +7,7 @@ import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
+import { TAB, TAB_ACTIVE, TAB_INACTIVE } from "./PanelHeader";
 
 /** Open-file tabs, shown in the Editor panel header. Like browser tabs, they
  * shrink to their icons instead of scrolling. */
@@ -33,7 +34,7 @@ export function FileTabs() {
       ref={scrollRef}
       role="tablist"
       aria-label="Open files"
-      className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-hidden"
+      className="flex h-full min-w-0 flex-1 items-center overflow-hidden"
     >
       {state.openTabs.map((path) => {
         const isActive = path === state.activePath;
@@ -43,10 +44,11 @@ export function FileTabs() {
             key={path}
             data-active={isActive}
             className={cn(
-              "group relative flex h-7 items-center overflow-hidden rounded-sm pointer-coarse:h-9 pointer-coarse:rounded-md text-[13px] transition-colors",
+              TAB,
+              "group overflow-hidden",
               isActive
-                ? "min-w-24 shrink-[0.2] bg-accent font-medium text-foreground"
-                : "min-w-7 text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                ? cn(TAB_ACTIVE, "min-w-24 shrink-[0.2]")
+                : cn(TAB_INACTIVE, "min-w-9"),
             )}
           >
             <button
@@ -58,7 +60,7 @@ export function FileTabs() {
               onAuxClick={(e) => {
                 if (e.button === 1) actions.closeTab(path);
               }}
-              className="flex h-full min-w-0 items-center gap-1.5 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              className="flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <LanguageIcon {...icon} className="size-4 text-[8px]" />
               <span
@@ -72,11 +74,11 @@ export function FileTabs() {
               aria-label={`Close ${basename(path)}`}
               onClick={() => actions.closeTab(path)}
               className={cn(
-                "mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm pointer-coarse:size-7 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground",
+                "mr-1 flex size-5 shrink-0 items-center justify-center rounded-md pointer-coarse:size-7 outline-none hover:bg-foreground/10",
                 !isActive && "hidden group-hover:flex pointer-coarse:hidden",
               )}
             >
-              <X className="size-3" />
+              <X className="size-3.5" />
             </button>
           </div>
         );

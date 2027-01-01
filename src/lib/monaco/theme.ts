@@ -38,28 +38,15 @@ function resolveCssVar(name: string): string {
   }
 }
 
-/** Which Monaco tokens each --code-* colour is for. Some names repeat with a
- * language suffix because Monaco's own rules for those are more specific. */
+/** VS Code's colours where Monaco's built-in themes, which are VS Code's older
+ * ones, differ. Everything else is inherited from those. */
 const CODE_COLORS: [string, string[]][] = [
-  [
-    "--code-keyword",
-    ["keyword", "tag", "metatag", "metatag.html", "metatag.content.html", "keyword.json"],
-  ],
-  [
-    "--code-string",
-    [
-      "string",
-      "attribute.value",
-      "attribute.value.html",
-      "string.key.json",
-      "string.value.json",
-      "string.sql",
-    ],
-  ],
-  ["--code-number", ["number", "attribute.value.number", "attribute.value.unit"]],
-  ["--code-type", ["type", "type.identifier", "predefined", "predefined.sql"]],
-  ["--code-attribute", ["attribute.name", "variable.predefined"]],
+  ["--foreground", ["", "operator.sql"]],
   ["--code-comment", ["comment"]],
+  ["--code-number", ["number"]],
+  ["--code-type", ["type", "type.identifier"]],
+  ["--code-string", ["string.sql"]],
+  ["--code-function", ["predefined.sql"]],
 ];
 
 /** Defines/redefines a single "app" Monaco theme from the app's current
@@ -77,14 +64,10 @@ export function applyMonacoTheme(monaco: Monaco, mode: "dark" | "light") {
     }),
     colors: {
       "editor.background": resolveCssVar("--color-editor"),
+      "editor.foreground": resolveCssVar("--foreground"),
       "editorGutter.background": resolveCssVar("--color-editor-gutter"),
-      "editorLineNumber.foreground": resolveCssVar("--color-muted-foreground"),
-      "editorLineNumber.activeForeground": resolveCssVar("--color-foreground"),
-      "editor.lineHighlightBackground": resolveCssVar("--color-editor-line"),
-      "editor.lineHighlightBorder": "#00000000",
-      "editorBracketHighlight.foreground1": resolveCssVar("--code-type"),
-      "editorBracketHighlight.foreground2": resolveCssVar("--code-attribute"),
-      "editorBracketHighlight.foreground3": resolveCssVar("--code-number"),
+      "editorLineNumber.foreground": resolveCssVar("--code-line-number"),
+      "editorLineNumber.activeForeground": resolveCssVar("--code-line-number-active"),
       "editorWidget.background": resolveCssVar("--color-popover"),
       "editorWidget.border": resolveCssVar("--color-border"),
       "editorHoverWidget.background": resolveCssVar("--color-popover"),

@@ -6,78 +6,72 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ---------------------------------------------------------------------
- * Design tokens, after Claude's published interface tokens:
- * https://claude.com/docs/connectors/building/mcp-apps/design-guidelines.md
- * Warm neutrals and hairline edges. Ink (primary) marks what is selected;
- * clay (run) is the only accent: Run and what is live.
+ * Design tokens: VS Code's own "Light Modern" and "Dark Modern" themes
+ * (microsoft/vscode, extensions/theme-defaults). Names on the right are
+ * the theme keys each value comes from.
  * ------------------------------------------------------------------- */
 :root {
-  --topbar: 48px;
+  --topbar: 40px;
   /* The line between two panels. The dividers live in it. */
   --gutter: 1px;
 
-  --background: #f5f4ed;
-  --foreground: #141413;
-  --card: #ffffff;
+  --background: #f8f8f8; /* sideBar, panel, titleBar, tab.inactive */
+  --foreground: #3b3b3b;
+  --card: #ffffff; /* editor, tab.active */
   --popover: #ffffff;
-  --muted: #f5f4ed;
-  /* A shade under Claude's #73726c, which misses AA on the canvas. */
-  --muted-foreground: #696862;
-  --accent: #f0eee6;
-  --primary: #141413;
-  --primary-foreground: #faf9f5;
-  --run: #bc5836;
-  --run-foreground: #ffffff;
-  --live: #bc5836;
-  --destructive: #a73d39;
-  --success: #437426;
-  --warning: #805c1f;
-  --border: rgb(31 30 29 / 15%);
-  --input: rgb(31 30 29 / 30%);
-  --ring: #3266ad;
-  --scrim: rgb(20 20 19 / 40%);
+  --muted: #f8f8f8;
+  --muted-foreground: #616161; /* tab.inactiveForeground */
+  --accent: #e8e8e8; /* list.activeSelection */
+  --primary: #005fb8; /* button, tab.activeBorderTop */
+  --primary-foreground: #ffffff;
+  --link: #005fb8; /* textLink */
+  --destructive: #b01011; /* list.errorForeground */
+  --success: #007100;
+  --warning: #855f00; /* list.warningForeground */
+  --border: #e5e5e5;
+  --input: #cecece;
+  --ring: #005fb8; /* focusBorder */
+  --scrim: rgb(0 0 0 / 30%);
 
-  /* Code colours, read by lib/monaco/theme. */
-  --code-keyword: #b04a28;
-  --code-string: #437426;
-  --code-number: #805c1f;
-  --code-type: #3266ad;
-  --code-attribute: #6b4fa0;
-  --code-comment: #73726c;
-  --code-line: #faf9f5;
+  /* Light+ and Dark+ code colours. Monaco's own themes have the rest. */
+  --code-comment: #008000;
+  --code-number: #098658;
+  --code-type: #267f99;
+  --code-string: #a31515;
+  --code-function: #795e26;
+  --code-line-number: #6e7681;
+  --code-line-number-active: #171184;
 
-  --panel-shadow: 0 0 0 1px var(--border);
-  --pop-shadow: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 10%);
+  --panel-shadow: 0 0 0 1px var(--input);
+  --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 16%);
 }
 
 .dark {
-  --background: #1a1a19;
-  --foreground: #faf9f5;
-  --card: #262624;
-  --popover: #30302e;
-  --muted: #1f1e1d;
-  --muted-foreground: #a8a69d;
-  --accent: #3d3d3a;
-  --primary: #faf9f5;
-  --primary-foreground: #141413;
-  --live: #e08a6d;
-  --destructive: #ee8884;
-  --success: #7ab948;
-  --warning: #d1a041;
-  --border: rgb(222 220 209 / 15%);
-  --input: rgb(222 220 209 / 30%);
-  --ring: #80aadd;
-  --scrim: rgb(0 0 0 / 55%);
+  --background: #181818;
+  --foreground: #cccccc;
+  --card: #1f1f1f;
+  --popover: #1f1f1f;
+  --muted: #181818;
+  --muted-foreground: #9d9d9d;
+  --accent: #37373d; /* list.inactiveSelection */
+  --primary: #0078d4;
+  --link: #4daafc;
+  --destructive: #f88070;
+  --success: #73c991;
+  --warning: #cca700;
+  --border: #2b2b2b;
+  --input: #454545; /* menu.border */
+  --ring: #0078d4;
+  --scrim: rgb(0 0 0 / 50%);
 
-  --code-keyword: #e08a6d;
-  --code-string: #9cc46b;
-  --code-number: #d1a041;
-  --code-type: #80aadd;
-  --code-attribute: #b9a3e3;
-  --code-comment: #9c9a92;
-  --code-line: #2c2c2a;
+  --code-comment: #6a9955;
+  --code-number: #b5cea8;
+  --code-type: #4ec9b0;
+  --code-string: #ce9178;
+  --code-function: #dcdcaa;
+  --code-line-number-active: #cccccc;
 
-  --pop-shadow: 0 0 0 1px var(--border), 0 8px 24px rgb(0 0 0 / 40%);
+  --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 36%);
 }
 
 /* The names shadcn/ui and BlockNote expect, derived from the tokens above. */
@@ -91,7 +85,6 @@
   --panel: var(--card);
   --editor: var(--card);
   --editor-gutter: var(--card);
-  --editor-line: var(--code-line);
   --css-accent: var(--primary);
 }
 
@@ -119,33 +112,26 @@
   --color-editor: var(--editor);
   --color-editor-gutter: var(--editor-gutter);
   --color-panel: var(--panel);
-  --color-editor-line: var(--editor-line);
   --color-css-accent: var(--css-accent);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --color-run: var(--run);
-  --color-live: var(--live);
-  --color-run-foreground: var(--run-foreground);
+  --color-link: var(--link);
   --color-scrim: var(--scrim);
-  --color-code-keyword: var(--code-keyword);
-  --color-code-string: var(--code-string);
-  --color-code-number: var(--code-number);
   --color-code-type: var(--code-type);
-  --color-code-attribute: var(--code-attribute);
-  --color-code-comment: var(--code-comment);
   --shadow-panel: var(--panel-shadow);
   --shadow-pop: var(--pop-shadow);
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-3xl: 20px;
-  --radius-4xl: 24px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+  --radius-4xl: 8px;
 
-  /* Both self-hosted, see app/layout.tsx. */
-  --font-sans: "Instrument Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  /* VS Code's interface font is the system's own. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui,
+    "Ubuntu", "Droid Sans", sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "JetBrains Mono", Menlo, Monaco, monospace;
   /* Theory notes fonts — not used by the rest of the app chrome. */
@@ -219,13 +205,16 @@ body {
   inset: -4px 0;
 }
 .divider[data-dragging="true"] {
-  background: var(--color-muted-foreground);
+  background: var(--color-ring);
 }
 .divider:focus-visible {
   background: var(--color-ring);
   box-shadow: 0 0 0 1px var(--color-ring);
 }
 @media (pointer: coarse) {
+  :root {
+    --topbar: 48px;
+  }
   .divider::before {
     inset: 0 -10px;
   }
