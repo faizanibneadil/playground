@@ -83,8 +83,9 @@ export function userStack(stack) {
     .split("\n")
     .filter(
       (l) =>
-        !/^\s+at .*(\/assets\/.*process-worker-|file:\/\/\/bin\/\w+\.js:)/.test(l) &&
-        l.trim() !== "at eval (<anonymous>)",
+        !/^\s+at .*(\/assets\/.*process-worker-|\/vendor\/pyodide\/|file:\/\/\/bin\/\w+\.js:)/.test(
+          l,
+        ) && l.trim() !== "at eval (<anonymous>)",
     )
     .map((l) =>
       l

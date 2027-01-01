@@ -6,6 +6,14 @@
   window.chobitsu = { setOnMessage() {}, sendRawMessage() {} };
   if (window.parent === window) return;
 
+  // The address the page's own server knows: a router would take /preview/<port>/ for a
+  // part of the route. Vivari's worker remembers the port (scripts/vivari-patches.mjs).
+  if (!window.__vvKeepPrefix) {
+    const path = location.pathname.replace(/^\/preview\/\d+(?=\/)/, "");
+    const { origin, search, hash } = location;
+    history.replaceState(history.state, "", origin + path + search + hash);
+  }
+
   const MAX_ITEMS = 100;
   const MAX_DEPTH = 2;
   const MAX_CHARS = 100_000;
@@ -21,19 +29,17 @@
       if (el.localName === "script") lines += el.textContent.split("\n").length - 1;
     return lines;
   }
-  /** "http://host/preview/5173/src/App.jsx?t=1:3:5" → "src/App.jsx:3:5" */
+  const OWN_URL = new RegExp(
+    `(?:${location.origin}(?:/preview/\\d+)?|/preview/\\d+)/([^\\s?:)]*)(\\?[^\\s:)]*)?(:\\d+)?`,
+    "g",
+  );
+  /** "http://host/src/App.jsx?t=1:3:5" → "src/App.jsx:3:5" */
   const clean = (text) =>
-    text
-      .replaceAll(location.origin, "")
-      .replace(
-        /\/preview\/\d+\/([^\s?:]*)(\?[^\s:)]*)?(:\d+)?/g,
-        (_, file, _query, line) => {
-          const page = file === "" || file.endsWith(".html");
-          const at =
-            line && page ? `:${Math.max(1, line.slice(1) - extraLines())}` : line;
-          return (file || "index.html") + (at ?? "");
-        },
-      );
+    text.replace(OWN_URL, (_, file, _query, line) => {
+      const page = file === "" || file.endsWith(".html");
+      const at = line && page ? `:${Math.max(1, line.slice(1) - extraLines())}` : line;
+      return (file || "index.html") + (at ?? "");
+    });
 
   function nodeText(n) {
     if (n.nodeType === Node.TEXT_NODE) return `#text ${quote(n.textContent)}`;

@@ -31,6 +31,8 @@ export function useVmStatus(): VmStatus {
 const WRITE_MS = 300;
 /** A program that ignores Ctrl+C this long is killed with its shell. */
 const INTERRUPT_MS = 3000;
+/** A server that restarts is back within this; one that crashed may not be. */
+const RESTART_MS = 5000;
 const CTRL_C = "\x03";
 const dim = (text: string) => `\x1b[2m${text}\x1b[0m`;
 
@@ -136,8 +138,17 @@ export class Session {
       }),
       // A restarting server comes back; one that ended brings the prompt back.
       vm.on("port", (port, kind) => {
-        if (kind === "close" && status.phase === "ready" && status.port === port)
-          setStatus({ phase: "starting" });
+        if (kind !== "close" || status.phase !== "ready" || status.port !== port) return;
+        const restarting = { phase: "starting" } as const;
+        setStatus(restarting);
+        setTimeout(() => {
+          if (status === restarting)
+            setStatus({
+              phase: "stopped",
+              message:
+                "The server stopped. The terminal says why, and the page comes back when the server does.",
+            });
+        }, RESTART_MS);
       }),
     );
   }

@@ -189,4 +189,89 @@ for (const { text, line } of split(sql)) {
 if (!printed) console.log("Done. Add a SELECT to see some rows.");
 `;
 
-export const VM_COMMANDS: Record<string, string> = { serve: SERVE, sqlite: SQLITE };
+/** One message per path that fails, as the real commands give. */
+const EACH = `
+const fs = require("node:fs");
+const path = require("node:path");
+const args = process.argv.slice(2);
+const each = (name, list, work) => {
+  for (const p of list)
+    try {
+      work(p);
+    } catch (e) {
+      console.error(name + ": " + p + ": " + (e.code === "ENOENT" ? "No such file or directory" : e.code === "ENOTEMPTY" ? "Directory not empty" : e.message));
+      process.exitCode = 1;
+    }
+};
+`;
+
+const RMDIR = `${EACH}
+each("rmdir", args, (p) => fs.rmdirSync(p));
+`;
+
+const WHICH = `${EACH}
+for (const name of args) {
+  const found = process.env.PATH.split(":").map((d) => path.join(d, name)).find((f) => fs.existsSync(f) || fs.existsSync(f + ".js"));
+  if (found) console.log(found);
+  else process.exitCode = 1;
+}
+`;
+
+/** `find [folder …] [-name "*.js"] [-type f|d]` */
+const FIND = String.raw`${EACH}
+const first = args.findIndex((a) => a.startsWith("-"));
+const roots = first < 0 ? args : args.slice(0, first);
+let name = /^/;
+let type = "";
+for (let i = roots.length; i < args.length; i += 2) {
+  const value = args[i + 1] ?? "";
+  if (args[i] === "-type") type = value;
+  else if (args[i] === "-name")
+    name = new RegExp("^" + value.replace(/[.+^\x24{}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
+  else {
+    console.error("find: only -name and -type work here, not " + args[i]);
+    process.exit(1);
+  }
+}
+each("find", roots.length ? roots : ["."], function walk(p) {
+  const dir = fs.lstatSync(p).isDirectory();
+  if (name.test(path.basename(path.resolve(p))) && (!type || type === (dir ? "d" : "f"))) console.log(p);
+  if (dir) for (const f of fs.readdirSync(p).sort()) walk(p.replace(/\/$/, "") + "/" + f);
+});
+`;
+
+const DATE = `
+const now = new Date();
+const two = (n) => String(n).padStart(2, "0");
+const parts = { Y: now.getFullYear(), m: two(now.getMonth() + 1), d: two(now.getDate()), H: two(now.getHours()), M: two(now.getMinutes()), S: two(now.getSeconds()), s: Math.floor(now / 1000), F: "%Y-%m-%d", T: "%H:%M:%S" };
+const fill = (s) => s.replace(/%([YmdHMSsFT])/g, (_, k) => fill(String(parts[k])));
+console.log(process.argv[2]?.startsWith("+") ? fill(process.argv[2].slice(1)) : now.toString());
+`;
+
+/** node_modules is named, but not opened. */
+const TREE = `${EACH}
+each("tree", args.length ? args : ["."], (root) => {
+  const walk = (dir, pad) => {
+    const names = fs.readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
+    names.forEach((f, i) => {
+      const last = i === names.length - 1;
+      console.log(pad + (last ? "└── " : "├── ") + f);
+      const full = path.join(dir, f);
+      if (f !== "node_modules" && fs.lstatSync(full).isDirectory()) walk(full, pad + (last ? "    " : "│   "));
+    });
+  };
+  fs.readdirSync(root);
+  console.log(root);
+  walk(root, "");
+});
+`;
+
+export const VM_COMMANDS: Record<string, string> = {
+  serve: SERVE,
+  sqlite: SQLITE,
+  rmdir: RMDIR,
+  which: WHICH,
+  find: FIND,
+  date: DATE,
+  tree: TREE,
+};

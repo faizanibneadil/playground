@@ -9,10 +9,10 @@ export const SITE_NAME = "Code Playground";
 /** Search-result snippet: the main keywords first, ~155 characters (Google
  * cuts longer descriptions). The landing page shows the full DESCRIPTION. */
 export const META_DESCRIPTION =
-  "Free online compiler and code playground for HTML, CSS, JavaScript, TypeScript, React, Next.js, Python and SQL. Runs in your browser, no sign-up.";
+  "Free online compiler and code playground for HTML, JavaScript, TypeScript, React, Next.js, Vue, Python, Django and SQL. Runs in your browser, no sign-up.";
 
 export const DESCRIPTION =
-  "A free online code playground and compiler for HTML, CSS, JavaScript, TypeScript, React, Next.js, Python and SQL. Live preview, npm packages, a terminal, multi-file projects, a VS Code editor and lesson notes, all running in your browser — no sign-up, no install.";
+  "A free online code playground and compiler for HTML, CSS, JavaScript, TypeScript, React, Next.js, Vue, Svelte, Node.js, Python, Django and SQL. Live preview, npm packages, a terminal, multi-file projects, a VS Code editor and lesson notes, all running in your browser — no sign-up, no install.";
 
 export const FAQ: { q: string; a: string }[] = [
   {
@@ -25,7 +25,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Which languages are supported?",
-    a: "JavaScript, TypeScript, Python 3 and SQL (SQLite), plus ready-made templates for HTML/CSS/JS pages, React, React with TypeScript and Next.js.",
+    a: "JavaScript, TypeScript, Python 3 and SQL (SQLite), plus ready-made templates: HTML/CSS/JS pages, React (also with TypeScript or Tailwind CSS), Next.js, Vue, Svelte, SvelteKit, Solid and Astro; Express, NestJS, Bun, Flask, FastAPI and Django for servers; PostgreSQL and MongoDB queries for databases.",
   },
   {
     q: "Can I use npm packages?",
@@ -50,8 +50,15 @@ export const KEYWORDS = [
   "TypeScript playground",
   "React playground",
   "Next.js playground",
+  "Tailwind CSS playground",
+  "Vue playground",
+  "Svelte playground",
+  "Node.js online",
   "Python online compiler",
+  "Django online",
+  "Flask online",
   "SQL online",
+  "PostgreSQL online",
   "SQLite online",
   "run code in browser",
   "live preview",

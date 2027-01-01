@@ -173,6 +173,9 @@ def api_notes(request):
       path: "notes/models.py",
       content: `from django.db import models
 
+# After a change here, press Ctrl+C in the Terminal and then Run.
+# A field added later needs a default, for example default="".
+
 
 class Note(models.Model):
     title = models.CharField(max_length=120)
@@ -182,6 +185,36 @@ class Note(models.Model):
 `,
     },
     { path: "notes/__init__.py", content: "" },
+    { path: "notes/migrations/__init__.py", content: "" },
+    {
+      path: "notes/migrations/0001_initial.py",
+      content: `from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+    initial = True
+
+    dependencies = []
+
+    operations = [
+        migrations.CreateModel(
+            name="Note",
+            fields=[
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("title", models.CharField(max_length=120)),
+            ],
+        ),
+    ]
+`,
+    },
     {
       path: "urls.py",
       content: `from django.urls import path
@@ -229,16 +262,25 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
       path: "wsgi.py",
       content: `import os
 
+from django.apps import apps
 from django.core.management import call_command
 from django.core.wsgi import get_wsgi_application
 from django.urls import clear_url_caches
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
+starting = not apps.ready
 application = get_wsgi_application()
-clear_url_caches()  # a reload after an edit must use the new views
 
-# Creates the tables, so the app starts with one command.
-call_command("migrate", run_syncdb=True, verbosity=0)
+if starting:
+    # Run brings the database up to date with your models.
+    try:
+        call_command("makemigrations", interactive=False)
+    except SystemExit:
+        pass  # Django has printed what to change in the model
+    call_command("migrate", run_syncdb=True, fake_initial=True, verbosity=0)
+else:
+    # Code was edited while the app runs: use the new views.
+    clear_url_caches()
 `,
     },
     {
@@ -246,7 +288,10 @@ call_command("migrate", run_syncdb=True, verbosity=0)
       content: `import os
 import sys
 
-from django.core.management import execute_from_command_line
+try:
+    from django.core.management import execute_from_command_line
+except ModuleNotFoundError:
+    sys.exit("Install Django first: pip install -r requirements.txt")
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
 execute_from_command_line(sys.argv)

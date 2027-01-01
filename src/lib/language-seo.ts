@@ -215,7 +215,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     faq: [
       {
         q: "How do I see my changes?",
-        a: "Code edits restart the app; refresh the preview to see them.",
+        a: "The server restarts when you change the code, and the preview reloads by itself.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],
@@ -229,7 +229,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     faq: [
       {
         q: "How do I see my changes?",
-        a: "Code edits restart the app; refresh the preview to see them.",
+        a: "The server restarts when you change the code, and the preview reloads by itself.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],
@@ -243,7 +243,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     faq: [
       {
         q: "How do I see my changes?",
-        a: "Code edits restart the app; refresh the preview to see them.",
+        a: "The server restarts when you change the code, and the preview reloads by itself.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],
@@ -261,7 +261,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
       },
       {
         q: "What if I use a templates folder?",
-        a: "It works, but after changing an .html template stop the app and run it again.",
+        a: "It works, but after changing an .html template press Ctrl+C in the Terminal and then Run.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],
@@ -289,11 +289,11 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     faq: [
       {
         q: "How do I see my changes?",
-        a: "Code edits restart the app; refresh the preview to see them.",
+        a: "Changes to views show up after you refresh the preview. After changing a model, press Ctrl+C in the Terminal and then Run: that creates the migration and updates the database.",
       },
       {
         q: "Can I use manage.py?",
-        a: "Yes, for commands such as makemigrations and migrate. Run starts the app, so runserver isn't needed.",
+        a: "Yes. Type pip install -r requirements.txt in the Terminal once, then commands such as python manage.py makemigrations work. Run starts the app, so runserver isn't needed.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],

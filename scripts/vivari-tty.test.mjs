@@ -53,6 +53,7 @@ const STACK = `TypeError: bad thing
     at boom (file:///home/javascript/main.js:3:9)
     at Object.eval (file:///home/javascript/main.js:1:84)
     at compile (http://app.localhost:4411/assets/1a2b/process-worker-Csg4Z1WR.js:99124:24)
+    at Module.callPyObject (http://app.localhost:4411/vendor/pyodide/pyodide.asm.mjs:1:624774)
     at eval (<anonymous>)
     at Object.eval (file:///bin/node.js:342:10)`;
 

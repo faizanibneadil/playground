@@ -4,6 +4,17 @@ import { withNodeMethods } from "./vivari-console.mjs";
 import { createTypedLine, sourceLine, uncaughtText, userStack } from "./vivari-tty.mjs";
 
 const raw = String.raw;
+const SERVER_ERROR = raw`						} catch (e) {
+							const msg = "Internal Server Error\n\n" + (e && e.stack || e) + "\n";`;
+const CLEAN_SERVER_ERROR = SERVER_ERROR.replace(
+  "(e && e.stack || e)",
+  "userStack(e && e.stack || e)",
+);
+const INSIDE_HARNESS =
+  "const parent = testStorage.getStore() || lazyBootstrapRoot();\n\t\t\t";
+const OUTSIDE_HARNESS = `let parent = testStorage.getStore();
+\t\t\tif (!parent || parent === reporterScope || parent.finished) parent = lazyBootstrapRoot();
+\t\t\t`;
 
 /** process-worker-*.js: every program of the VM runs in one. */
 export const WORKER = [
@@ -60,6 +71,12 @@ function formatUncaught(err) {\n`,
 \t} catch (e) {
 \t\tloc = e.loc || loc;
 \t}
+\t// Node has no decorators either, but it says where the first one is.
+\tconst decorator = /^[ \\t]*@[A-Za-z_$]/m.exec(source);
+\tif (!loc.line && decorator && /Invalid or unexpected token/.test(err.message)) {
+\t\tloc = { line: source.slice(0, decorator.index).split("\\n").length, column: decorator[0].length - 1 };
+\t\terr.message += " (Node.js does not support decorators)";
+\t}
 \tconst where = loc.line ? sourceLine(filename, loc.line, loc.column, () => source) : filename + "\\n\\n";
 \terr.stack = where + "SyntaxError: " + err.message;
 \treturn err;
@@ -74,6 +91,18 @@ function compileWrapper(params, body, filename, wantAsync) {\n`,
     `\t\t\t\terr.message += \` (while compiling \${filename} [cjs])\`;\n\t\t\t\tthrow err;`,
     `\t\t\t\tthrow syntaxError(err, filename, providedSource ?? fs.readFileSync(filename, "utf8"));`,
   ],
+  // A Python server's error page, and the same in the terminal.
+  ...[
+    `\t\t\t\t\t\t\tsres.end(sreq.method === "HEAD" ? void 0 : body);\n`,
+    "\t\t\t\t\t\t\tpersist(workdir, tracker);\n",
+  ].map((before) => [before + SERVER_ERROR, before + CLEAN_SERVER_ERROR]),
+  ["detail = e && e.stack || String(e);", "detail = userStack(e && e.stack || e);"],
+  // A second test() found the harness's own scope: without a real AsyncLocalStorage it
+  // stays set.
+  ...["const subtest = parent", "parent.createHook("].map((after) => [
+    INSIDE_HARNESS + after,
+    OUTSIDE_HARNESS + after,
+  ]),
   [
     "\tModule.runMain = (entry) => moduleSystem.runMain(entry);\n",
     `\tModule.runMain = (entry) => moduleSystem.runMain(entry);
@@ -127,6 +156,31 @@ function makeLineReader(read, echo) {
 \t\t\t}
 \t\t\ttype(buf.toString());
 \t\t\tfor (const line of typedLines.splice(0)) if (!stdin.readableEnded && !stdin._readableState.ended) stdin.push(line === null ? null : Buffer.from(line));\n`,
+  ],
+  // What a program doesn't read goes back to the shell, see "typed ahead" below.
+  [
+    "\tconst stdin = new stream.Readable({ read() {} });\n\tstdin.fd = 0;\n",
+    `\tconst stdin = new stream.Readable({ read() {} });
+\tstdin.fd = 0;
+\tconst usedStdin = () => tty && postRaw && postRaw({ type: "stdin-used" });
+\tstdin.read = (size) => {
+\t\tconst chunk = stream.Readable.prototype.read.call(stdin, size);
+\t\tif (chunk !== null) usedStdin();
+\t\treturn chunk;
+\t};\n`,
+  ],
+  [
+    "\tdrainStdin = () => {\n",
+    "\tdrainStdin = () => {\n\t\tif (stdinQueue.length && (rawTaps.size || stdin.readableFlowing)) usedStdin();\n",
+  ],
+  [
+    "\t\t\t\tcp.exitCode = m.signal ? null : m.code | 0;\n",
+    "\t\t\t\tcp.exitCode = m.signal ? null : m.code | 0;\n\t\t\t\tcp._vvStdinUsed = m.stdinUsed;\n",
+  ],
+  // Without an output readline shows nothing itself, so the terminal has to.
+  [
+    "if (input.setRawMode) input.setRawMode(true);",
+    "if (input.setRawMode && opts.output) input.setRawMode(true);",
   ],
   // These were also kept for the first synchronous read, see handleReadStdin.
   [
@@ -286,6 +340,32 @@ _vv_asyncio.run = _vv_run
   ],
 ];
 
+/** sh: what is typed while a command runs. */
+const SHELL_TYPED_AHEAD = raw`
+  const lines = (s) => s.match(/[^\\r\\n]*[\\r\\n]|[^\\r\\n]+/g) || [];
+  let running = null;  // the command that gets what is typed
+  let sent = [];       // what it got
+  const ahead = [];    // what nobody has read yet
+  const hand = (typed) => {
+    if (!running) { ahead.push(...typed); return; }
+    sent.push(...typed);
+    for (const l of typed) try { fd0(running).write(Buffer.from(l)); } catch (e) {}
+  };
+  onJob = (child) => {
+    running = child;
+    sent = [];
+    if (!child) return;
+    const over = () => {
+      if (running !== child) return;
+      running = null;
+      ahead.unshift(...sent.slice(child._vvStdinUsed || 0));
+    };
+    child.on('exit', over);
+    child.on('error', over);
+    hand(ahead.splice(0));
+  };
+`;
+
 /** kernel-worker-*.js: starts the programs and holds the source of sh, node and others. */
 export const KERNEL = [
   // An error after a top-level await vanished and the program ended well.
@@ -316,11 +396,81 @@ export const KERNEL = [
     '\t\treturn this.postToProc(pid | 0, {\n\t\t\ttype: "stdin",\n',
     // A program that reads the other way never asks for these: the last 1000 will do.
     `\t\tif (proc) {
+\t\t\tif (chunk != null) proc.stdinGot = (proc.stdinGot || 0) + 1;
 \t\t\tproc.stdinSent = proc.stdinSent || [];
 \t\t\tproc.stdinSent.push(chunk);
 \t\t\tif (proc.stdinSent.length > 1000) proc.stdinSent.shift();
 \t\t}
 \t\treturn this.postToProc(pid | 0, {\n\t\t\ttype: "stdin",\n`,
+  ],
+  // What was typed ahead, while a command ran, was lost: the shell hands it to the
+  // command, which often ends without reading it. Now it learns how much was used.
+  [
+    "\t\tif (proc && proc.syncStdin) {\n",
+    "\t\tif (proc && proc.syncStdin) {\n\t\t\tif (chunk != null) proc.stdinGot = (proc.stdinGot || 0) + 1;\n",
+  ],
+  [
+    "\t\t\t\tawaiting: (m) => this.handleAwaiting(pid, m),\n",
+    `\t\t\t\tawaiting: (m) => this.handleAwaiting(pid, m),
+\t\t\t\t"stdin-used": () => {
+\t\t\t\t\tconst proc = this.procs.get(pid);
+\t\t\t\t\tif (proc && !proc.syncStdin) proc.stdinSent = [];
+\t\t\t\t},\n`,
+  ],
+  [
+    `\t\tthis.procs.get(childPid).onExit = (res) => {
+\t\t\tconst p = this.procs.get(parentPid);
+\t\t\tif (p && p.handle && p.handle.postMessage) try {
+\t\t\t\tp.handle.postMessage({
+\t\t\t\t\ttype: "child-exit",\n`,
+    `\t\tconst child = this.procs.get(childPid);
+\t\tchild.onExit = (res) => {
+\t\t\tconst p = this.procs.get(parentPid);
+\t\t\tconst unread = (child.syncStdin ? child.stdinQueue : child.stdinSent) || [];
+\t\t\tif (p && p.handle && p.handle.postMessage) try {
+\t\t\t\tp.handle.postMessage({
+\t\t\t\t\ttype: "child-exit",
+\t\t\t\t\tstdinUsed: (child.stdinGot || 0) - unread.filter((chunk) => chunk != null).length,\n`,
+  ],
+  ["\nlet currentKill = null;\n", "\nlet currentKill = null;\nlet onJob = () => {};\n"],
+  ["    currentChild = child;\n", "    currentChild = child;\n    onJob(child);\n"],
+  [
+    "    currentChild = children[0];\n",
+    "    currentChild = children[0];\n    onJob(currentChild);\n",
+  ],
+  [
+    "  const drain = async () => {\n    if (busy) return;\n",
+    `${SHELL_TYPED_AHEAD}
+  const drain = async () => {\n    if (busy) return;\n`,
+  ],
+  [
+    "    busy = false;\n    prompt();\n",
+    "    busy = false;\n    prompt();\n    onInput(ahead.splice(0).join(''));\n",
+  ],
+  [
+    raw`    if (currentChild) {
+      if (s.indexOf('\\x03') !== -1) { if (currentKill) currentKill('SIGINT'); else { try { currentChild.kill('SIGINT'); } catch (e) {} } }
+      else { const sink = fd0(currentChild); if (sink) { try { sink.write(buf); } catch (e) {} } }
+      return;
+    }
+    for (let i = 0; i < s.length; i++) {
+`,
+    raw`    if (busy && s.indexOf('\\x03') !== -1) {
+      // As in a terminal, this drops what was typed ahead too.
+      ahead.length = 0;
+      sent.fill('');
+      if (currentKill) currentKill('SIGINT'); else process.stdout.write('^C\\n');
+    } else if (busy) hand(lines(s));
+    else onInput(s);
+  });
+  function onInput(s) {
+    for (let i = 0; i < s.length; i++) {
+`,
+  ],
+  ["{ submit(); }", "{ ahead.push(...lines(s.slice(i + 1))); submit(); return; }"],
+  [
+    "if (pos === line.length) process.stdout.write(ch); else redraw();\n      }\n    }\n  });\n}\n",
+    "if (pos === line.length) process.stdout.write(ch); else redraw();\n      }\n    }\n  }\n}\n",
   ],
   ['\t\tHOME: "/",\n', "\t\tHOME: dir,\n"],
   [
@@ -330,8 +480,8 @@ export const KERNEL = [
 ];
 
 const FRAME_PORTS = `
-// Which server a preview frame shows. Its address stops saying so once the page calls
-// history.pushState("/about"), and the worker forgets: the cache doesn't.
+// Which server a preview frame shows. Its address doesn't say so (see chobitsu.js), and
+// the worker forgets: the cache doesn't.
 const FRAME_PORTS_KEY = "https://vv.config/frame-ports";
 const framePorts = new Map();
 let framePortsLoaded = null;
@@ -370,10 +520,13 @@ async function frameNavigation(event, url) {
   }
   if (!from) return fetch(event.request);
   if (frameKernel.has(from)) rememberFrame(event.resultingClientId, frameKernel.get(from));
+  return toPreview(framePorts.get(from), url);
+}
+function toPreview(port, url) {
   return new Response(null, {
     status: 307,
     headers: {
-      Location: "/preview/" + framePorts.get(from) + url.pathname + url.search,
+      Location: "/preview/" + port + url.pathname + url.search,
       "Cross-Origin-Embedder-Policy": "require-corp",
       "Cross-Origin-Resource-Policy": "same-origin",
     },
@@ -383,6 +536,26 @@ async function frameNavigation(event, url) {
 
 /** sw.js: answers for the previewed pages. */
 export const SERVICE_WORKER = [
+  // A previewed page's address doesn't name its port (see chobitsu.js), so what it asks
+  // for can look like a file of this site: only our own folders go around Vivari.
+  [
+    raw`  if (/(^|\/)vendor\//.test(url.pathname)) return;`,
+    raw`  if (/^\/vendor\/(npm-pack|pyodide|sqlite|vivari)\b/.test(url.pathname)) return;`,
+  ],
+  ['  if (url.pathname.startsWith("/packages/")) return;\n', ""],
+  [
+    '  if (url.pathname === "/devtools-host.html" || url.pathname.startsWith("/devtools/")) return;\n',
+    "",
+  ],
+  [
+    '  if (url.pathname.startsWith("/@fs/") && !referrerIsPreview(event.request.referrer)) return;\n',
+    "",
+  ],
+  ["  if (referrerIsOwnDevModule(event.request.referrer)) return;\n", ""],
+  [
+    "const isPreviewClient = (c) => c.url.includes(PREVIEW_MARKER);",
+    "const isPreviewClient = (c) => c.url.includes(PREVIEW_MARKER) || framePorts.has(c.id);",
+  ],
   // Previewed pages may show images from other sites. "require-corp" blocks most of
   // them; "credentialless" doesn't, but Safari would refuse the whole page with it.
   [
@@ -410,11 +583,11 @@ export const SERVICE_WORKER = [
   ],
   [
     "  const m = clientUrl.match(/\\/preview\\/(\\d+)\\//);\n  if (!m) return passThrough(event, url);\n",
-    `  let m = clientUrl.match(/\\/preview\\/(\\d+)\\//);
-  if (!m) {
-    await loadFramePorts();
-    if (framePorts.has(id)) m = [null, framePorts.get(id)];
-  }
-  if (!m) return passThrough(event, url);\n`,
+    raw`  await loadFramePorts();
+  const m = framePorts.has(id) ? [null, framePorts.get(id)] : clientUrl.match(/\/preview\/(\d+)\//);
+  if (!m) return passThrough(event, url);
+  // A web worker is known by its address alone, so that one keeps the port.
+  if (/worker$/.test(event.request.destination)) return toPreview(m[1], url);
+`,
   ],
 ];

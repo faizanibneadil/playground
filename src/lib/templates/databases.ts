@@ -38,20 +38,32 @@ FROM employees;
     },
     {
       path: "run.js",
-      content: `// Runs main.sql in a new PostgreSQL database and prints every result.
+      content: `// Runs main.sql in a new PostgreSQL database, one statement at a time.
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 
+const sql = await readFile("main.sql", "utf8");
 const db = new PGlite();
 
-try {
-  for (const result of await db.exec(await readFile("main.sql", "utf8"))) {
-    if (result.fields.length) console.table(result.rows);
-    else if (result.affectedRows) console.log(\`\${result.affectedRows} rows changed\`);
+// A statement ends at a semicolon outside quotes, $$ bodies and comments.
+const STATEMENT =
+  /(?:\\bE'(?:\\\\.|''|[^'\\\\])*'|'(?:''|[^'])*'|"[^"]*"|--.*|\\/\\*[^]*?\\*\\/|(\\$\\w*\\$)[^]*?\\1|[^;])+;?/gi;
+
+for (const { 0: text, index } of sql.matchAll(STATEMENT)) {
+  try {
+    for (const result of await db.exec(text)) {
+      if (result.fields.length) console.table(result.rows);
+      else if (result.affectedRows) console.log(\`\${result.affectedRows} rows changed\`);
+    }
+  } catch (error) {
+    // Without a position, point at the start of the statement.
+    const start = text.match(/^(?:\\s|--.*|\\/\\*[^]*?\\*\\/)*/)[0].length;
+    const offset = index + (error.position ? error.position - 1 : start);
+    const line = sql.slice(0, offset).split("\\n").length;
+    console.error(\`Error in main.sql, line \${line}: \${error.message}\`);
+    process.exitCode = 1;
+    break;
   }
-} catch (error) {
-  console.error(\`Error: \${error.message}\`);
-  process.exitCode = 1;
 }
 await db.close();
 `,
