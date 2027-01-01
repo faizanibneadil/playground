@@ -1,7 +1,7 @@
 /*
  * Python (Pyodide) worker. A real same-origin file — not a blob: URL — so the
  * stdin service worker (/stdin-sw.js) controls it and input() can block on a
- * synchronous request until the user types a line in the Output panel.
+ * synchronous request until the user types a line in the Terminal.
  * Driven by src/lib/runtimes/python.ts.
  */
 import { loadPyodide } from "/runtimes/pyodide/pyodide.mjs";

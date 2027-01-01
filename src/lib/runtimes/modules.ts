@@ -8,7 +8,7 @@
  *  - react / react-dom / react/jsx-runtime come from our self-hosted bundle
  *  - any other bare import (e.g. "lodash") is loaded from esm.sh
  *
- * This module (and sucrase) is only loaded on demand — see OutputPanel.
+ * This module (and sucrase) is only loaded on demand — see OutputPanel and TerminalPanel.
  *
  * Every module becomes a `data:` URL whose imports point at the data URLs of
  * its dependencies, so the result runs inside opaque-origin sandboxes.

@@ -41,7 +41,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     description:
       "Free online JavaScript compiler. Run modern JS with ES modules and npm packages right in your browser — no sign-up, no install.",
     intro:
-      "Write and run JavaScript online. Modern ES modules work across several files, any npm package can be imported by name, and console output, timers and errors show up in the Output panel like in Node.js.",
+      "Write and run JavaScript online. Modern ES modules work across several files, any npm package can be imported by name, and console output, timers and errors show up in the Terminal like in Node.js.",
     faq: [
       {
         q: "Can I use npm packages?",
@@ -99,7 +99,7 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
     faq: [
       {
         q: "Can my program read input with input()?",
-        a: "Yes. The program pauses and a cursor appears after the prompt in the Output panel; type your answer and press Enter.",
+        a: "Yes. The program pauses and a cursor appears after the prompt in the Terminal; type your answer and press Enter.",
       },
       {
         q: "Can I use numpy or pandas?",

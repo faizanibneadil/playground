@@ -1,6 +1,6 @@
 /**
  * Runs a JavaScript / TypeScript project in a module Web Worker — like
- * running `node main.js`: console output goes to the Output tab, the run
+ * running `node main.js`: console output goes to the Terminal, the run
  * lasts until pending timers, intervals and requests are done, there is no
  * DOM, and the worker can be terminated (Stop, or the time limit) without
  * freezing the page on an infinite loop.
@@ -77,7 +77,7 @@ const done = (ok) => {
   postMessage({ type: "done", ok, timeMs: Math.round(performance.now() - started - waited) });
 };
 
-// prompt() / confirm() ask in the Output panel, like input() in Python: the
+// prompt() / confirm() ask in the Terminal, like input() in Python: the
 // question is printed, a field appears after it, and the program waits.
 let inputSeq = 0;
 const readLine = (question) => {

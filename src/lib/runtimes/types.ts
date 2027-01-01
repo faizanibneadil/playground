@@ -12,7 +12,7 @@ export interface SqlResultSet {
 }
 
 export interface RunResult {
-  /** Exit status shown in the Output header. */
+  /** Exit status shown in the Terminal. */
   status: "success" | "error" | "stopped";
   timeMs: number;
 }

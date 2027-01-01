@@ -6,7 +6,7 @@
  * - `runtime` decides how "Run" works (see src/lib/runtimes):
  *     web     → multi-file HTML/CSS/JS rendered in a sandboxed iframe
  *     react   → JSX/TSX transpiled in the browser, rendered in an iframe
- *     script  → JS/TS executed in a module Web Worker, console → Output
+ *     script  → JS/TS executed in a module Web Worker, console → Terminal
  *     python  → Pyodide (CPython compiled to WASM) in a Web Worker
  *     sql     → SQLite (sql.js, WASM) in the browser
  */

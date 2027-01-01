@@ -5,7 +5,7 @@
  *
  * - every project file is written to the virtual filesystem, so
  *   `import helpers` and open("data.txt") work
- * - input() is interactive: the program pauses, the Output panel shows an
+ * - input() is interactive: the program pauses, the Terminal shows an
  *   input field after the prompt, and the typed line is handed back through
  *   the stdin service worker (public/stdin-sw.js) — like a real terminal
  * - the worker itself lives in public/workers/python.mjs

@@ -104,7 +104,8 @@ function Segmented<T extends string>({
 
 function LayoutSection({ onDone }: { onDone: () => void }) {
   const { preference, setTheme } = useTheme();
-  const { mode, applyLayout } = useWorkspace();
+  const { mode, applyLayout, panels } = useWorkspace();
+  const hasPreview = panels.some((p) => p.id === "output");
   return (
     <>
       <Row title="Theme">
@@ -156,7 +157,11 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
                   layout={p.layout}
                   className="h-18 w-full rounded-sm border border-border bg-background p-1.5"
                 />
-                {p.name}
+                {hasPreview
+                  ? p.name
+                  : p.name
+                      .replace(/preview|console/, "terminal")
+                      .replace("Preview", "Terminal")}
               </button>
             ))}
           </div>

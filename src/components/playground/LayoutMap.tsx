@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
-import { arrange, DEFAULT_LAYOUT, type Layout, PANEL_IDS } from "@/lib/layout";
+import { arrange, type Layout } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { useWorkspace } from "./workspace";
 
 /** A small drawing of a layout, made by the same code that lays out the
  * real workspace. */
@@ -11,10 +12,11 @@ export function LayoutMap({
   layout: Partial<Layout>;
   className?: string;
 }) {
+  const { fullLayout, panels } = useWorkspace();
   const { columns, rows, areas } = arrange(
-    { ...DEFAULT_LAYOUT, ...layout },
+    fullLayout(layout),
     "columns",
-    PANEL_IDS,
+    panels.map((p) => p.id),
   );
   return (
     <span

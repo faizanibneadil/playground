@@ -33,7 +33,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Can my Python program read input?",
-    a: "Yes — just like a terminal. When your program calls input(), it pauses and a cursor appears right after the prompt in the Output panel; type your answer, press Enter and the program carries on.",
+    a: "Yes — just like a terminal. When your program calls input(), it pauses and a cursor appears right after the prompt in the Terminal; type your answer, press Enter and the program carries on.",
   },
   {
     q: "How do I share my code?",

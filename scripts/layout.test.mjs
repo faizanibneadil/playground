@@ -9,6 +9,8 @@ import {
   movePanel,
   openPanel,
   PANEL_IDS,
+  PRESETS,
+  programLayout,
   sanitizeLayout,
 } from "../src/lib/layout.ts";
 
@@ -82,4 +84,16 @@ test("a broken stored layout falls back to defaults", () => {
   assert.deepEqual(l.open, ["ai"]);
   assert.equal(l.size.left, DEFAULT_LAYOUT.size.left);
   assert.equal(l.dock.ai, "right");
+});
+
+test("programs: the terminal stands in for the preview", () => {
+  const program = (layout) => programLayout({ ...DEFAULT_LAYOUT, ...layout });
+  const l = program({});
+  assert.equal(l.dock.terminal, "mainBelow");
+  assert.deepEqual(l.pair, ["editor", "terminal"]);
+  for (const { id, layout } of PRESETS)
+    assert.equal(program(layout).open.includes("terminal"), id !== "focus", id);
+  const first = program(PRESETS.find((p) => p.id === "preview").layout);
+  assert.equal(first.dock.terminal, "main");
+  assert.deepEqual(programLayout(first), first);
 });

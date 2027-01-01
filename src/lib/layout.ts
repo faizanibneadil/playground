@@ -150,6 +150,24 @@ export const PRESETS: { id: string; name: string; layout: Partial<Layout> }[] = 
   },
 ];
 
+/** A layout for programs, which have no preview or console: the terminal takes
+ * the preview's place, unless it already has one of its own. */
+export function programLayout(layout: Layout): Layout {
+  const { open, dock, pair } = layout;
+  const standIn =
+    open.includes("output") && (!open.includes("terminal") || dock.output === "main");
+  return {
+    ...layout,
+    open: standIn ? [...new Set<PanelId>([...open, "terminal"])] : open,
+    dock: standIn ? { ...dock, terminal: dock.output } : dock,
+    pair: [
+      ...new Set(
+        pair.map((id) => (id === "output" || id === "console" ? "terminal" : id)),
+      ),
+    ],
+  };
+}
+
 const isPanel = (v: unknown): v is PanelId => PANEL_IDS.includes(v as PanelId);
 
 /** A layout read from storage, with anything unusable replaced by defaults. */

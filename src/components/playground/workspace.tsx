@@ -41,6 +41,7 @@ import {
   openPanel,
   PANEL_IDS,
   type PanelId,
+  programLayout,
   sanitizeLayout,
 } from "@/lib/layout";
 import { EDITOR_FONT_SIZE } from "@/lib/monaco/font";
@@ -57,7 +58,7 @@ export interface PanelInfo {
 const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
   files: { label: "Files", about: "The project's files and folders.", icon: FolderTree },
   editor: { label: "Editor", about: "Where you write the code.", icon: Code2 },
-  output: { label: "Preview", about: "The result of your code.", icon: MonitorPlay },
+  output: { label: "Preview", about: "Your page, live.", icon: MonitorPlay },
   console: {
     label: "Console",
     about: "Messages and errors from your page.",
@@ -81,6 +82,8 @@ const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
 const SIDE_PANELS: PanelId[] = ["files", "console", "terminal", "ai"];
 
 const STORAGE_KEY = "playground:v2:docks";
+/** Programs have other panels than web pages, so their layout is kept apart. */
+const PROGRAM_STORAGE_KEY = "playground:v2:docks:programs";
 const WRAP_KEY = "playground:v2:word-wrap";
 
 function readJson(key: string): unknown {
@@ -125,9 +128,11 @@ interface WorkspaceContextValue {
   toggleMaximize: (id: PanelId) => void;
   resize: (divider: Divider, share: number) => void;
   applyLayout: (layout: Partial<Layout>) => void;
+  /** A preset as it looks with this language's panels. */
+  fullLayout: (layout: Partial<Layout>) => Layout;
   /** Runs the code and makes sure its result is on screen. */
   run: () => void;
-  /** Set by the output panel, so Run can turn into Stop anywhere. */
+  /** Set by the terminal, so Run can turn into Stop anywhere. */
   runner: Runner | null;
   setRunner: (runner: Runner | null) => void;
   fontSize: number;
@@ -161,7 +166,15 @@ function useWindowSize(): [number, number] {
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { lang, actions } = usePlayground();
   const [width, height] = useWindowSize();
-  const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
+  // Web pages show in the preview and have a console; programs run in the terminal.
+  const isWeb = lang.runtime === "web" || lang.runtime === "react";
+  const result: PanelId = isWeb ? "output" : "terminal";
+  const storageKey = isWeb ? STORAGE_KEY : PROGRAM_STORAGE_KEY;
+  const fullLayout = (next: Partial<Layout>) => {
+    const full = { ...DEFAULT_LAYOUT, ...next };
+    return isWeb ? full : programLayout(full);
+  };
+  const [layout, setLayout] = useState<Layout>(() => fullLayout({}));
   // Saving starts once the stored layout is in, so defaults never overwrite it.
   const [restored, setRestored] = useState(false);
   const [maximized, setMaximized] = useState<PanelId | null>(null);
@@ -173,14 +186,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     defaultSize: EDITOR_FONT_SIZE,
   });
 
+  const restore = useEffectEvent(() => {
+    const own = readJson(storageKey);
+    // A first program starts from how the web workspace was arranged.
+    setLayout(
+      own ? sanitizeLayout(own) : fullLayout(sanitizeLayout(readJson(STORAGE_KEY))),
+    );
+  });
   useLayoutEffect(() => {
-    setLayout(sanitizeLayout(readJson(STORAGE_KEY)));
+    restore();
     setWrap(readJson(WRAP_KEY) !== false);
     setRestored(true);
   }, []);
   useEffect(() => {
-    if (restored) writeJson(STORAGE_KEY, layout);
-  }, [layout, restored]);
+    if (restored) writeJson(storageKey, layout);
+  }, [layout, restored, storageKey]);
 
   const mode: LayoutMode =
     width < 640 || height < 480
@@ -189,12 +209,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         ? "stacked"
         : "columns";
 
-  // Programs print to Output; only web pages have a separate console.
-  const isWeb = lang.runtime === "web" || lang.runtime === "react";
-  const panels = PANEL_IDS.filter((id) => id !== "console" || isWeb).map((id) => ({
+  const panels = PANEL_IDS.filter(
+    (id) => isWeb || (id !== "output" && id !== "console"),
+  ).map((id) => ({
     id,
     ...PANEL_INFO[id],
-    ...(id === "output" && !isWeb && { label: "Output" }),
+    ...(id === "terminal" &&
+      !isWeb && { about: "Runs your code, shows its output and asks for input." }),
   }));
   const ids = panels.map((p) => p.id);
 
@@ -233,10 +254,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setLayout((l) => ({ ...l, size: { ...l.size, [key]: share } })),
     applyLayout: (next) => {
       setMaximized(null);
-      setLayout({ ...DEFAULT_LAYOUT, pair: layout.pair, ...next });
+      setLayout(fullLayout({ pair: layout.pair, ...next }));
     },
+    fullLayout,
     run: () => {
-      if (!isVisible("output")) open("output");
+      if (!isVisible(result)) open(result);
       void actions.refresh();
     },
     runner,
@@ -529,8 +551,10 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
   const { columns, rows, areas, dividers } = arrange(shown, mode, ids, landscape);
 
   // Once opened a panel stays mounted (hidden), so closing or moving it never
-  // loses its state. Output always is: it runs the code.
-  const [mounted, setMounted] = useState<Set<PanelId>>(() => new Set(["output"]));
+  // loses its state. The one that runs the code always is.
+  const [mounted, setMounted] = useState<Set<PanelId>>(
+    () => new Set(["output", "terminal"]),
+  );
   const missing = ids.filter((id) => (areas[id] || maximized === id) && !mounted.has(id));
   if (missing.length) setMounted(new Set([...mounted, ...missing]));
 
