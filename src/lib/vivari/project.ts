@@ -17,6 +17,13 @@ const SKIP_DIRS = new Set([
   "__pycache__",
   ".pytest_cache",
   ".mypy_cache",
+  ".nuxt",
+  ".output",
+  ".data",
+  ".svelte-kit",
+  ".astro",
+  ".angular",
+  ".vercel",
 ]);
 const SKIP_FILES =
   /^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|.*\.(pyc|tsbuildinfo)|.*\.timestamp-.*)$/;

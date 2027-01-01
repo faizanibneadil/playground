@@ -1,4 +1,9 @@
+import { mongodb, postgresql } from "./templates/databases";
+import { astro, sveltekit } from "./templates/fullstack";
+import { django, fastapi, flask } from "./templates/python";
 import { nextjs, react, reactTs } from "./templates/react";
+import { bun, express, nestjs } from "./templates/servers";
+import { solid, svelte, tailwind, vue } from "./templates/vite";
 
 /**
  * Every language and template of the playground, in one place. All of them run
@@ -259,7 +264,21 @@ ORDER BY avg_salary DESC;
   },
   react,
   reactTs,
+  tailwind,
   nextjs,
+  vue,
+  svelte,
+  sveltekit,
+  solid,
+  astro,
+  express,
+  nestjs,
+  bun,
+  flask,
+  fastapi,
+  django,
+  postgresql,
+  mongodb,
 ];
 
 export const DEFAULT_LANGUAGE = "html";
@@ -315,12 +334,16 @@ export function iconForPath(path: string): {
     html: { icon: "Html5", monogram: "<>", color: "#E34F26" },
     css: { icon: "Css", monogram: "#", color: "#663399" },
     js: { icon: "Javascript", monogram: "JS", color: "#F7DF1E" },
+    cjs: { icon: "Javascript", monogram: "JS", color: "#F7DF1E" },
     mjs: { icon: "Javascript", monogram: "JS", color: "#F7DF1E" },
     jsx: { icon: "React", monogram: "Re", color: "#61DAFB" },
     tsx: { icon: "React", monogram: "Re", color: "#61DAFB" },
     ts: { icon: "Typescript", monogram: "TS", color: "#3178C6" },
     json: { icon: "", monogram: "{}", color: "#CB8E2F" },
     md: { icon: "", monogram: "M", color: "#6B7280" },
+    vue: { icon: "Vuedotjs", monogram: "V", color: "#4FC08D" },
+    svelte: { icon: "Svelte", monogram: "S", color: "#FF3E00" },
+    astro: { icon: "Astro", monogram: "A", color: "#BC52EE" },
   };
   if (map[ext]) return map[ext];
   const lang = LANGUAGES.find((l) => l.entry.endsWith(`.${ext}`));

@@ -94,7 +94,10 @@ async function resolveLock({ slug, manifest }) {
   let lock = await resolve(manifest);
   const overrides = {};
   for (const [key, { version }] of Object.entries(JSON.parse(lock).packages)) {
-    const names = key.split("node_modules/").slice(1).map((n) => n.replace(/\/$/, ""));
+    const names = key
+      .split("node_modules/")
+      .slice(1)
+      .map((n) => n.replace(/\/$/, ""));
     const name = names.pop();
     if (!Object.hasOwn(WASM, name)) continue;
     const parent = names.reduce((o, n) => {
@@ -111,9 +114,10 @@ async function resolveLock({ slug, manifest }) {
 
 // Left out of the snapshots: source maps, and the parts of Next.js that cannot run in
 // the VM (Turbopack) or only run behind experimental flags. They keep Next.js under
-// Cloudflare's 25 MiB per file.
+// Cloudflare's 25 MiB per file. Vite's own esbuild goes for Astro: it brings a second
+// copy, and Vite works with that one.
 const UNUSED =
-  /\.map$|^next\/dist\/(docs|bundle-analyzer)\/|^next\/dist\/compiled\/.*(turbo|experimental)/;
+  /\.map$|^next\/dist\/(docs|bundle-analyzer)\/|^next\/dist\/compiled\/.*(turbo|experimental)|^vite\/node_modules\/esbuild\//;
 
 /** Vivari's archive: u32le header length, JSON header, then all file contents. */
 function pack(dir) {
@@ -153,21 +157,29 @@ async function snapshot({ slug, manifest }) {
   const name = `${slug}-${sha256(manifest + lock + PACK_VERSION).slice(0, 12)}.bin`;
   const file = path.join(cache, name);
   if (!existsSync(file)) {
-    await inTempDir({ "package.json": manifest, "package-lock.json": lock }, async (dir) => {
-      await npm(dir, "ci");
-      const archive = pack(path.join(dir, "node_modules"));
-      const body = await promisify(gzip)(archive, { level: 9 });
-      writeFileSync(`${file}.tmp`, frame({ v: 2, c: "gz" }, body));
-      renameSync(`${file}.tmp`, file);
-    });
+    await inTempDir(
+      { "package.json": manifest, "package-lock.json": lock },
+      async (dir) => {
+        await npm(dir, "ci");
+        const archive = pack(path.join(dir, "node_modules"));
+        const body = await promisify(gzip)(archive, { level: 9 });
+        writeFileSync(`${file}.tmp`, frame({ v: 2, c: "gz" }, body));
+        renameSync(`${file}.tmp`, file);
+      },
+    );
   }
   const bytes = lstatSync(file).size;
   // Cloudflare refuses static files over 25 MiB.
   if (bytes > 25 * 1024 * 1024)
-    throw new Error(`prepare-deps: ${slug} is ${(bytes / 1048576).toFixed(1)} MiB, over 25`);
+    throw new Error(
+      `prepare-deps: ${slug} is ${(bytes / 1048576).toFixed(1)} MiB, over 25`,
+    );
   cpSync(file, path.join(out, name));
   console.log(`✓ ${slug} dependencies, ${(bytes / 1048576).toFixed(1)} MiB`);
-  return [`npm:package.json:${sha256(manifest)}`, { asset: `vendor/depcache/${name}`, bytes }];
+  return [
+    `npm:package.json:${sha256(manifest)}`,
+    { asset: `vendor/depcache/${name}`, bytes },
+  ];
 }
 // Bump when pack() changes, so cached snapshots are built again.
 const PACK_VERSION = "1";
@@ -175,7 +187,8 @@ const PACK_VERSION = "1";
 if (process.argv.includes("--lock")) {
   const only = process.argv.slice(2).filter((a) => a !== "--lock");
   mkdirSync(locks, { recursive: true });
-  for (const t of templates) if (!only.length || only.includes(t.slug)) await resolveLock(t);
+  for (const t of templates)
+    if (!only.length || only.includes(t.slug)) await resolveLock(t);
 } else {
   mkdirSync(cache, { recursive: true });
   rmSync(out, { recursive: true, force: true });

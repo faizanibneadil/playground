@@ -305,11 +305,25 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 `,
     },
+    // Next.js writes this file at start; here from the beginning, it is no change.
+    {
+      path: "next-env.d.ts",
+      content: `/// <reference types="next" />
+/// <reference types="next/image-types/global" />
+import "./.next/dev/types/routes.d.ts";
+import "./.next/dev/types/root-params.d.ts";
+
+// NOTE: This file should not be edited
+// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
+`,
+    },
     {
       path: "next.config.mjs",
       content: `/** @type {import("next").NextConfig} */
 const nextConfig = {
+  // Both would write an AGENTS.md into the project.
   agentRules: false,
+  experimental: { agentUpgrade: false },
   // The preview reaches the server from here.
   allowedDevOrigins: ["127.0.0.1"],
   // Keep webpack's cache in memory: writing it to disk freezes the server here.
