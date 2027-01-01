@@ -13,13 +13,14 @@
 
   const quote = (s) =>
     `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n")}'`;
-  /** Vivari's lines at the start of a page: the scripts around this one. */
-  let extraLines = 0;
   const own = document.currentScript;
-  addEventListener("DOMContentLoaded", () => {
+  /** Vivari's lines at the start of a page: the scripts around this one. */
+  function extraLines() {
+    let lines = 0;
     for (let el = own.nextElementSibling; el; el = el.previousElementSibling)
-      if (el.localName === "script") extraLines += el.textContent.split("\n").length - 1;
-  });
+      if (el.localName === "script") lines += el.textContent.split("\n").length - 1;
+    return lines;
+  }
   /** "http://host/preview/5173/src/App.jsx?t=1:3:5" → "src/App.jsx:3:5" */
   const clean = (text) =>
     text
@@ -28,7 +29,8 @@
         /\/preview\/\d+\/([^\s?:]*)(\?[^\s:)]*)?(:\d+)?/g,
         (_, file, _query, line) => {
           const page = file === "" || file.endsWith(".html");
-          const at = line && page ? `:${Math.max(1, line.slice(1) - extraLines)}` : line;
+          const at =
+            line && page ? `:${Math.max(1, line.slice(1) - extraLines())}` : line;
           return (file || "index.html") + (at ?? "");
         },
       );
@@ -222,7 +224,15 @@
           "error",
           `Could not load ${clean(target.src || target.href || target.tagName)}`,
         );
-      else send("error", e.error ? `Uncaught ${inspect(e.error)}` : e.message);
+      else if (e.error && !(e.error instanceof SyntaxError))
+        send("error", `Uncaught ${inspect(e.error)}`);
+      // The stack of a syntax error does not say where it is.
+      else
+        send(
+          "error",
+          e.message +
+            (e.filename ? `\n    at ${clean(`${e.filename}:${e.lineno}`)}` : ""),
+        );
     },
     true,
   );

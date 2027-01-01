@@ -42,7 +42,7 @@ mkdirSync(path.join(vendor, "vivari"));
 const vivari = path.join(pkg("@vivari/core"), "dist");
 cpSync(path.join(vivari, "assets"), path.join(pub, "assets"), { recursive: true });
 rmSync(path.join(pub, "assets", "sw.js"));
-// Two upstream bugs. The file's name has no hash of these changes, which is why
+// Three upstream bugs. The file's name has no hash of these changes, which is why
 // public/_headers does not cache it for good.
 const worker = path.join(
   pub,
@@ -71,13 +71,26 @@ const lines = `\t\t\tstdin: () => {
 \t\t\t\tconst line = readLine();
 \t\t\t\treturn line === null ? null : line + "\\n";
 \t\t\t},`;
+const quiet = `\tpyodide.runPython("import asyncio as _a; _a.get_event_loop()._system_exit_handler = lambda code: None; _a.get_event_loop()._keyboard_interrupt_handler = lambda: None; del _a");
+`;
 const reader = `\tconst readLine = makeLineReader(read, process.env.VV_TTY === "1" ? (text) => process.stderr.write(text) : null);
 \ttry {
 \t\tpyodide.setStdin({
 `;
+// 3. A Python error came with Pyodide's own frames above the user's and a JavaScript stack
+// below the message. sys.exit() and Ctrl+C printed the same once more, from its event loop.
+const message = "\tconst msg = e && e.message || String(e);\n\tconst last = msg";
+const ownFrames = `\tconst msg = (e && e.message || String(e))
+\t\t.replace(/\\n\\n    at [\\s\\S]*$/, "\\n")
+\t\t.replace(/^  File "[^"]*\\/_pyodide\\/.*\\n(?:    .*\\n)*/gm, "");
+\tconst last = msg`;
 writeFileSync(
   worker,
-  patch(fixed, `\ttry {\n\t\tpyodide.setStdin({\n${stdin}`, reader + lines),
+  patch(
+    patch(fixed, `\ttry {\n\t\tpyodide.setStdin({\n${stdin}`, quiet + reader + lines),
+    message,
+    ownFrames,
+  ),
 );
 cpSync(path.join(vivari, "index.js"), path.join(vendor, "vivari", "index.js"));
 // Previewed pages may show images from other sites. "require-corp" blocks most of

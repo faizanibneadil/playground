@@ -168,6 +168,15 @@ export function OutputPanel() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: every edit reaches the page.
   useEffect(() => markFresh(), [state.files]);
   useEffect(() => {
+    if (!held) return;
+    // The note was another tab's, and that one is fine.
+    const check = (e: StorageEvent) => {
+      if (e.key === freshKey(lang.slug) && e.newValue === null) setHeld(false);
+    };
+    window.addEventListener("storage", check);
+    return () => window.removeEventListener("storage", check);
+  }, [lang.slug, held]);
+  useEffect(() => {
     // Left in the normal way, so nothing froze.
     const clear = () => localStorage.removeItem(freshKey(lang.slug));
     window.addEventListener("pagehide", clear);
