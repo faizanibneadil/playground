@@ -42,6 +42,8 @@ interface SessionOptions {
   /** The editor's files right now, and its empty folders (see Project). */
   files: () => ProjectFile[];
   onDisk: (changes: DiskChange[]) => void;
+  /** How often the user pressed Reset. */
+  resets: () => number;
   onOutput: (text: string) => void;
   /** Empties the terminal but for the line with the prompt. */
   onClear: () => void;
@@ -97,13 +99,14 @@ export class Session {
   }
 
   private async open(): Promise<boolean> {
-    const { lang, files, onDisk, onOutput } = this.o;
+    const { lang, files, onDisk, onOutput, resets } = this.o;
     onOutput(dim("Starting…"));
     const vm = await boot();
     await previous;
     if (this.closed) return false;
     this.vm = vm;
-    this.project = new Project(vm, `/home/${lang.slug}`, files, onDisk);
+    this.project?.close();
+    this.project = new Project(vm, `/home/${lang.slug}`, files, onDisk, resets);
     await this.project.open();
     if (this.closed) return false;
     this.listen(vm);
@@ -296,7 +299,6 @@ export class Session {
     clearTimeout(this.writeTimer);
     for (const off of this.offs) off();
     for (const go of this.atPrompt.splice(0)) go();
-    void project?.push();
     project?.close();
     if (!vm || !this.shell) return;
     previous = new Promise((resolve) => {

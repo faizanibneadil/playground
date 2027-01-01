@@ -55,6 +55,8 @@ interface PlaygroundState {
   logsDropped: number;
   /** Bumped when the user runs the project. */
   userRunVersion: number;
+  /** Bumped by Reset: then files that only the VM has go too. */
+  resets: number;
   notice: string | null;
 }
 
@@ -101,6 +103,7 @@ function initialState(language: string): PlaygroundState {
     logsDropped: 0,
     filesRevision: 0,
     userRunVersion: 0,
+    resets: 0,
     notice: null,
   };
 }
@@ -210,6 +213,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
         projectName: DEFAULT_PROJECT_NAME,
         theory: "",
         notice: null,
+        resets: state.resets + 1,
         filesRevision: state.filesRevision + 1,
       };
     case "SYNC_FROM_DISK": {
@@ -314,7 +318,7 @@ export function PlaygroundProvider({
       draftStored.current = true;
       return;
     }
-    draftStored.current = writeDraft(key, {
+    const stored = writeDraft(key, {
       projectName: s.projectName,
       files: s.files,
       folders: s.folders,
@@ -323,6 +327,12 @@ export function PlaygroundProvider({
       activePath: s.activePath,
       savedAt: Date.now(),
     });
+    if (draftStored.current && !stored)
+      dispatch({
+        type: "SET_NOTICE",
+        message: "Your browser's storage is full: changes are no longer saved here",
+      });
+    draftStored.current = stored;
   }
 
   // Keep the draft current while the student works (debounced).

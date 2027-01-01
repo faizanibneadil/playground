@@ -349,8 +349,8 @@ function loadFramePorts() {
     .catch(() => {}));
 }
 async function rememberFramePort(id, port) {
-  framePorts.set(id, port);
   await loadFramePorts();
+  framePorts.set(id, port);
   for (const old of framePorts.keys()) {
     if (framePorts.size <= 200) break;
     framePorts.delete(old);

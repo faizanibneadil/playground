@@ -71,9 +71,15 @@ export function TerminalPanel() {
   const session = useRef<Session | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const { files, folders } = state;
-  const project = useRef({ files, folders });
-  project.current = { files, folders };
+  const { files, folders, resets } = state;
+  const project = useRef({ files, folders, resets });
+  project.current = { files, folders, resets };
+
+  /** Run pressed before the session was there. */
+  const runsAtMount = useRef(state.userRunVersion);
+  const runIfAsked = useEffectEvent(() => {
+    if (state.userRunVersion !== runsAtMount.current) onRun();
+  });
 
   const open = useEffectEvent(async (el: HTMLElement, signal: AbortSignal) => {
     const [{ Terminal }, { FitAddon }] = await Promise.all([
@@ -112,6 +118,7 @@ export function TerminalPanel() {
         ...project.current.folders.map((f) => ({ path: `${f}/`, content: "" })),
       ],
       onDisk: (changes) => actions.syncFromDisk(changes),
+      resets: () => project.current.resets,
       onOutput: (text) => xterm.write(text),
       // After what is already queued, so the prompt's line is the one kept.
       onClear: () => xterm.write("", () => xterm.clear()),
@@ -121,6 +128,7 @@ export function TerminalPanel() {
     xterm.onResize(({ cols, rows }) => shell.resize(cols, rows));
     term.current = xterm;
     session.current = shell;
+    runIfAsked();
     signal.addEventListener("abort", () => {
       observer.disconnect();
       shell.close();

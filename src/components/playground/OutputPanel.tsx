@@ -193,7 +193,11 @@ export function OutputPanel() {
     if (!el || !url) return;
     markFresh();
     const next = new URL(url, location.href);
-    const now = el.contentWindow?.location;
+    let now: Location | undefined;
+    try {
+      // Throws when the page went to another site.
+      if (el.contentWindow?.location.pathname) now = el.contentWindow.location;
+    } catch {}
     if (to !== undefined) next.pathname += to;
     else if (now?.pathname.startsWith("/")) {
       // A router that doesn't know about the prefix leaves it out ("/about").
