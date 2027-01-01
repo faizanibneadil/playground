@@ -8,7 +8,7 @@ import type { Monaco } from "@monaco-editor/react";
  * onto a 1x1 canvas and reading the raw pixel bytes back via
  * getImageData() always yields plain, clamped 0-255 sRGB numbers,
  * regardless of the source color space. */
-function resolveCssVar(name: string): string {
+export function resolveCssVar(name: string): string {
   if (typeof document === "undefined") return "#1e1e1e";
 
   const probe = document.createElement("span");

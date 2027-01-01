@@ -87,8 +87,3 @@ export function sanitizeTheory(raw: unknown): string {
   const doc = parseTheory(raw);
   return doc ? serializeTheory(doc) : "";
 }
-
-/** Whether the notes hold anything worth showing. */
-export function hasTheoryContent(raw: string): boolean {
-  return sanitizeTheory(raw) !== "";
-}

@@ -14,6 +14,8 @@ const MAX_ATTEMPTS = 3;
 export const COOLDOWN_SECONDS = 45;
 
 const SYSTEM_PROMPT = `You are a coding assistant for students. You get one file and a request.
+The file belongs to a project that runs inside the student's browser on Vivari, which provides Node.js with npm, Python, and a terminal. Web projects run on a real dev server and show in a live preview; other programs print to the terminal and can read input there.
+You cannot run anything or see the other files. If the change needs a package or a command, tell the student what to type in the terminal, for example: npm install lodash.
 If the request needs the file changed, first say in one or two short sentences what you changed, then give the COMPLETE updated file, never a fragment, exactly like this:
 <updated_file>
 ...the whole file...

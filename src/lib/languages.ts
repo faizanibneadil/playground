@@ -1,17 +1,11 @@
-/**
- * Every language the playground supports, in one place. Everything runs in
- * the browser — no server or container is involved.
- *
- * - `slug` is the URL segment: playground.devslix.com/<slug>
- * - `runtime` decides how "Run" works (see src/lib/runtimes):
- *     web     → multi-file HTML/CSS/JS rendered in a sandboxed iframe
- *     react   → JSX/TSX transpiled in the browser, rendered in an iframe
- *     script  → JS/TS executed in a module Web Worker, console → Terminal
- *     python  → Pyodide (CPython compiled to WASM) in a Web Worker
- *     sql     → SQLite (sql.js, WASM) in the browser
- */
+import { nextjs, react, reactTs } from "./templates/react";
 
-export type RuntimeKind = "web" | "react" | "script" | "python" | "sql";
+/**
+ * Every language and template of the playground, in one place. All of them run
+ * on Vivari (a Node.js and Python environment inside the browser tab).
+ *
+ * `slug` is the URL segment: playground.devslix.com/<slug>
+ */
 
 export interface ProjectFile {
   path: string;
@@ -25,8 +19,15 @@ export interface LanguageDef {
   icon: string;
   monogram: string;
   color: string;
-  runtime: RuntimeKind;
-  /** File that "Run" starts from. */
+  /** Which list of the picker it is in. */
+  group: "language" | "template";
+  /** web: a server whose page shows in Preview (with Console). program: runs in the Terminal only. */
+  kind: "web" | "program";
+  /** Fetches dependencies; run before `run` when node_modules is missing. Absent = nothing to install. */
+  install?: string;
+  /** The command Run types into the terminal, e.g. "npm run dev" or "python main.py". */
+  run: string;
+  /** The project's main file. */
   entry: string;
   /** File shown first in the editor, when it isn't the entry (React's
    * starter tells you to edit src/App.jsx, not the bootstrapping main.jsx). */
@@ -99,22 +100,14 @@ if (btn) {
 
 export const LANGUAGES: LanguageDef[] = [
   {
-    slug: "html",
-    name: "HTML / CSS / JS",
-    icon: "Html5",
-    monogram: "HT",
-    color: "#E34F26",
-    runtime: "web",
-    entry: "index.html",
-    starter: HTML_STARTER,
-  },
-  {
     slug: "javascript",
     name: "JavaScript",
     icon: "Javascript",
     monogram: "JS",
     color: "#F7DF1E",
-    runtime: "script",
+    group: "language",
+    kind: "program",
+    run: "node main.js",
     entry: "main.js",
     starter: [
       {
@@ -134,6 +127,15 @@ console.log("Squares:", squares);
 }
 `,
       },
+      {
+        path: "package.json",
+        content: `{
+  "name": "javascript-project",
+  "private": true,
+  "type": "module"
+}
+`,
+      },
     ],
   },
   {
@@ -142,7 +144,9 @@ console.log("Squares:", squares);
     icon: "Typescript",
     monogram: "TS",
     color: "#3178C6",
-    runtime: "script",
+    group: "language",
+    kind: "program",
+    run: "node main.ts",
     entry: "main.ts",
     starter: [
       {
@@ -164,62 +168,12 @@ function describe(user: User): string {
 users.forEach((u) => console.log(describe(u)));
 `,
       },
-    ],
-  },
-  {
-    slug: "react",
-    name: "React",
-    icon: "React",
-    monogram: "Re",
-    color: "#61DAFB",
-    runtime: "react",
-    entry: "src/main.jsx",
-    openFirst: "src/App.jsx",
-    starter: [
       {
-        path: "src/main.jsx",
-        content: `import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
-import "./style.css";
-
-createRoot(document.getElementById("root")).render(<App />);
-`,
-      },
-      {
-        path: "src/App.jsx",
-        content: `import { useState } from "react";
-
-export default function App() {
-  const [count, setCount] = useState(0);
-
-  return (
-    <main>
-      <h1>Hello, React</h1>
-      <p>Edit src/App.jsx — the preview updates live.</p>
-      <button onClick={() => setCount((c) => c + 1)}>Clicked {count} times</button>
-    </main>
-  );
-}
-`,
-      },
-      {
-        path: "src/style.css",
-        content: `body {
-  font-family: system-ui, sans-serif;
-  padding: 2rem;
-  color: #1f2937;
-}
-
-h1 {
-  color: #0891b2;
-}
-
-button {
-  padding: 0.5rem 1rem;
-  border: none;
-  background: #0891b2;
-  color: white;
-  cursor: pointer;
+        path: "package.json",
+        content: `{
+  "name": "typescript-project",
+  "private": true,
+  "type": "module"
 }
 `,
       },
@@ -231,7 +185,9 @@ button {
     icon: "Python",
     monogram: "Py",
     color: "#3776AB",
-    runtime: "python",
+    group: "language",
+    kind: "program",
+    run: "python main.py",
     entry: "main.py",
     starter: [
       {
@@ -261,7 +217,9 @@ print("First 10 Fibonacci numbers:", fibonacci(10))
     icon: "Sqlite",
     monogram: "SQL",
     color: "#003B57",
-    runtime: "sql",
+    group: "language",
+    kind: "program",
+    run: "sqlite main.sql",
     entry: "main.sql",
     starter: [
       {
@@ -287,6 +245,21 @@ ORDER BY avg_salary DESC;
       },
     ],
   },
+  {
+    slug: "html",
+    name: "HTML / CSS / JS",
+    icon: "Html5",
+    monogram: "HT",
+    color: "#E34F26",
+    group: "template",
+    kind: "web",
+    run: "serve",
+    entry: "index.html",
+    starter: HTML_STARTER,
+  },
+  react,
+  reactTs,
+  nextjs,
 ];
 
 export const DEFAULT_LANGUAGE = "html";
@@ -311,12 +284,19 @@ export function monacoLanguageForPath(path: string): string {
     js: "javascript",
     mjs: "javascript",
     jsx: "javascript",
+    cjs: "javascript",
     ts: "typescript",
+    mts: "typescript",
     tsx: "typescript",
+    vue: "html",
+    svelte: "html",
+    astro: "html",
     json: "json",
     md: "markdown",
     py: "python",
     sql: "sql",
+    sh: "shell",
+    toml: "ini",
     xml: "xml",
     yml: "yaml",
     yaml: "yaml",

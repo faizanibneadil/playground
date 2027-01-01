@@ -1,0 +1,9 @@
+# Vivari (src/lib/vivari) needs a cross-origin isolated page; next.config.ts sends
+# the same two headers in development.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# One of these starts with every command. An hour, then checked in the background.
+/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

@@ -44,8 +44,7 @@ const JSON_LD = {
   ],
 };
 
-/** "/" opens the HTML editor straight away. Old links with ?playgroundId or
- * ?shortURL land here too, and move to their own language once loaded. */
+/** "/" opens the HTML editor straight away. */
 export default function Home() {
   return (
     <PlaygroundPage

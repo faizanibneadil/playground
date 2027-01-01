@@ -272,12 +272,9 @@ function ShortcutsSection() {
 }
 
 function ResetProject({ onDone }: { onDone: () => void }) {
-  const { state, actions } = usePlayground();
-  // Only an error from a Reset tried in this dialog is shown.
-  const [attempted, setAttempted] = useState(false);
-  const resetting = state.pendingAction === "reset";
+  const { actions } = usePlayground();
   return (
-    <AlertDialog onOpenChange={(open) => open && setAttempted(false)}>
+    <AlertDialog>
       <AlertDialogTrigger render={<Button variant="destructive" />}>
         <RotateCcw /> Reset
       </AlertDialogTrigger>
@@ -285,27 +282,19 @@ function ResetProject({ onDone }: { onDone: () => void }) {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset this playground?</AlertDialogTitle>
           <AlertDialogDescription>
-            All files will be replaced with the starter template
-            {state.playgroundId
-              ? " and the shared link for this playground will stop working"
-              : ""}
-            . This can&apos;t be undone.
+            All files will be replaced with the starter files. This can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {attempted && state.actionError && (
-          <p className="text-[13px] text-destructive">{state.actionError}</p>
-        )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={resetting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            disabled={resetting}
-            onClick={async () => {
-              setAttempted(true);
-              if (await actions.reset()) onDone();
+            onClick={() => {
+              actions.reset();
+              onDone();
             }}
           >
-            {resetting ? "Resetting…" : "Reset"}
+            Reset
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -314,7 +303,6 @@ function ResetProject({ onDone }: { onDone: () => void }) {
 }
 
 function ProjectSection({ onDone }: { onDone: () => void }) {
-  const { isReadOnly } = usePlayground();
   return (
     <>
       <Row title="Name">
@@ -322,11 +310,9 @@ function ProjectSection({ onDone }: { onDone: () => void }) {
           <ProjectNameField />
         </div>
       </Row>
-      {!isReadOnly && (
-        <Row title="Start over" hint="Puts the starter files back.">
-          <ResetProject onDone={onDone} />
-        </Row>
-      )}
+      <Row title="Start over" hint="Puts the starter files back.">
+        <ResetProject onDone={onDone} />
+      </Row>
     </>
   );
 }

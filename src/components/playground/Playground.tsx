@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useEffectEvent } from "react";
-import { usePlayground } from "@/context/playground-context";
-import { hasTheoryContent } from "@/lib/theory";
 import { AiChatPanel, useAgentChat } from "./AiChatPanel";
 import { ConsolePanel } from "./ConsolePanel";
 import { EditorPanel } from "./EditorPanel";
@@ -45,8 +43,7 @@ function PhoneDock() {
 }
 
 function Shortcuts() {
-  const { state } = usePlayground();
-  const { open, run } = useWorkspace();
+  const { run } = useWorkspace();
 
   const onRun = useEffectEvent(run);
   useEffect(() => {
@@ -60,15 +57,6 @@ function Shortcuts() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
-
-  // A saved project that comes with lesson notes opens the Theory panel.
-  const showTheory = useEffectEvent(() => {
-    if (hasTheoryContent(state.theory)) open("theory");
-  });
-  // Runs when a saved project loads.
-  useEffect(() => {
-    if (state.playgroundId) showTheory();
-  }, [state.playgroundId]);
 
   return null;
 }

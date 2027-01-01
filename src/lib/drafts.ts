@@ -1,8 +1,7 @@
 /**
  * Local drafts: the open project is kept in localStorage while the student
- * works, so a reload, Back, or switching language never loses it. A project
- * that has never been saved has one draft per language; a saved project
- * (with a playgroundId) has its own draft holding its unsaved changes.
+ * works, one per language, so a reload, Back, or switching language never
+ * loses it.
  */
 import type { ProjectFile } from "@/lib/languages";
 import { sanitizeTheory } from "@/lib/theory";
@@ -17,10 +16,12 @@ export interface Draft {
   savedAt: number;
 }
 
-const PREFIX = "playground:draft:v1:";
+const PREFIX = "playground:draft:";
+/** Their files no longer fit the v1 drafts, which had no package.json. */
+const RESTRUCTURED = new Set(["react"]);
 
-export function draftKey(language: string, playgroundId: string | null): string {
-  return playgroundId ? `${PREFIX}id:${playgroundId}` : `${PREFIX}lang:${language}`;
+export function draftKey(language: string): string {
+  return `${PREFIX}${RESTRUCTURED.has(language) ? "v2" : "v1"}:lang:${language}`;
 }
 
 export function readDraft(key: string): Draft | null {

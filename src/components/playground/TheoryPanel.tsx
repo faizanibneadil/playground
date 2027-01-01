@@ -69,7 +69,7 @@ function blocksOf(theory: string): Blocks {
 }
 
 export function TheoryPanel() {
-  const { state, actions, isReadOnly } = usePlayground();
+  const { state, actions } = usePlayground();
   const { theme } = useTheme();
 
   const { size: fontSize, handleKeyDown } = useFontZoom({
@@ -83,7 +83,7 @@ export function TheoryPanel() {
     saveTheoryWidth(next);
   }
 
-  // Heading / text fonts travel with the notes (saved and shared).
+  // Heading / text fonts are kept with the notes.
   const [fonts, setFonts] = useState<TheoryFonts>(() => fontsOf(state.theory));
 
   const editor = useCreateBlockNote({
@@ -93,7 +93,7 @@ export function TheoryPanel() {
   });
 
   // The notes the editor last wrote into context. When state.theory differs
-  // from it, the change came from outside (a saved project loaded, Reset…)
+  // from it, the change came from outside (a restored draft, Reset…)
   // and the editor is brought in line.
   const written = useRef(state.theory);
   useEffect(() => {
@@ -129,8 +129,8 @@ export function TheoryPanel() {
   return (
     <div className="relative h-full">
       {/* Font zoom (Ctrl/Cmd + Shift + "+" / "-", Ctrl/Cmd + 0) works while
-          focus is anywhere in the notes; tabIndex lets read-only notes take
-          focus on click too. */}
+          focus is anywhere in the notes; tabIndex lets empty space around
+          them take focus on click too. */}
       <div
         tabIndex={-1}
         onKeyDownCapture={(e) => handleKeyDown(e.nativeEvent)}
@@ -152,7 +152,6 @@ export function TheoryPanel() {
         >
           <BlockNoteView
             editor={editor}
-            editable={!isReadOnly}
             theme={theme}
             onChange={() => save(fonts)}
             className="flex flex-1 flex-col"
@@ -160,8 +159,7 @@ export function TheoryPanel() {
         </div>
       </div>
       <TheoryToolbar width={width} onWidthChange={changeWidth}>
-        {/* Fonts are part of the notes, so only editors can change them. */}
-        {!isReadOnly && <FontPicker fonts={fonts} onChange={changeFonts} />}
+        <FontPicker fonts={fonts} onChange={changeFonts} />
       </TheoryToolbar>
     </div>
   );

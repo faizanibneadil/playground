@@ -2,7 +2,14 @@
 
 import Editor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { useTheme } from "@/context/theme-context";
 import { fontZoomStep } from "@/hooks/use-font-zoom";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
@@ -22,8 +29,8 @@ interface CodeEditorProps {
   /** Every project file — each gets its own Monaco model (own undo stack),
    * which also lets the TypeScript service resolve imports between files. */
   files: ProjectFile[];
-  /** Changes when file contents were replaced outside the editor (project
-   * loaded, draft restored, reset). */
+  /** Changes when file contents were replaced outside the editor (draft
+   * restored, reset, a command in the terminal). */
   filesRevision: number;
   activePath: string;
   onChange: (path: string, value: string) => void;
@@ -120,9 +127,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     // Push file contents into the models only when they were replaced from
     // outside. Typing must never come back this way: `files` can lag behind
     // the keyboard, and writing it back drops letters and moves the cursor
-    // to the end of the file.
+    // to the end of the file. A layout effect, so no key press fits between
+    // the render and this.
     // biome-ignore lint/correctness/useExhaustiveDependencies: the revision is the trigger; files are read through a ref.
-    useEffect(() => {
+    useLayoutEffect(() => {
       const monaco = monacoRef.current;
       if (!monaco) return;
       for (const file of filesRef.current) {
@@ -208,22 +216,31 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           applyMonacoTheme(monaco, themeRef.current);
           const ts = monaco.languages.typescript;
           const compilerOptions = {
-            target: ts.ScriptTarget.ES2020,
+            target: ts.ScriptTarget.ESNext,
             module: ts.ModuleKind.ESNext,
             moduleResolution: ts.ModuleResolutionKind.NodeJs,
             jsx: ts.JsxEmit.ReactJSX,
             allowJs: true,
             allowNonTsExtensions: true,
             esModuleInterop: true,
-            lib: ["es2020", "dom"],
+            allowImportingTsExtensions: true,
+            lib: ["esnext", "dom", "dom.iterable"],
           };
           ts.javascriptDefaults.setCompilerOptions(compilerOptions);
           ts.typescriptDefaults.setCompilerOptions(compilerOptions);
-          // Bare npm imports (react, lodash, …) have no type definitions here;
-          // don't flag "cannot find module" for them.
+          // node_modules isn't loaded here, so packages (react, next, lodash, …)
+          // and Node have no type definitions: don't flag what is only missing
+          // because of that (modules, "react/jsx-runtime", type references,
+          // namespaces like NodeJS or JSX).
           ts.typescriptDefaults.setDiagnosticsOptions({
-            diagnosticCodesToIgnore: [2307, 2792, 7016],
+            diagnosticCodesToIgnore: [2307, 2503, 2688, 2792, 2875, 7016],
           });
+          ts.typescriptDefaults.addExtraLib(
+            `declare var process: any, Buffer: any, require: any, global: any;
+declare var __dirname: string, __filename: string;
+interface ImportMeta { [key: string]: any }`,
+            "ts:node-globals.d.ts",
+          );
           for (const file of files) {
             const uri = monaco.Uri.parse(uriFor(file.path));
             if (!monaco.editor.getModel(uri)) {
@@ -240,8 +257,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           monacoRef.current = monaco;
 
           // Models were created from the files of an earlier render; the
-          // project may have changed since (a restored draft, a loaded
-          // project) before Monaco finished loading.
+          // project may have changed since (a restored draft, npm install)
+          // before Monaco finished loading.
           for (const file of filesRef.current) {
             const model = monaco.editor.getModel(monaco.Uri.parse(uriFor(file.path)));
             if (model && model.getValue() !== file.content) model.setValue(file.content);

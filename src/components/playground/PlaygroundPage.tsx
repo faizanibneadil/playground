@@ -1,5 +1,4 @@
 import { X } from "lucide-react";
-import { Suspense } from "react";
 import { PlaygroundProvider } from "@/context/playground-context";
 import type { LanguageSeo } from "@/lib/language-seo";
 import { Playground } from "./Playground";
@@ -27,11 +26,9 @@ export function PlaygroundPage({
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Suspense fallback={null}>
-        <PlaygroundProvider key={language} language={language}>
-          <Playground />
-        </PlaygroundProvider>
-      </Suspense>
+      <PlaygroundProvider key={language} language={language}>
+        <Playground />
+      </PlaygroundProvider>
       <article
         id="about"
         popover="auto"

@@ -5,57 +5,19 @@ import {
   CircleAlert,
   CircleX,
   Info,
+  Loader2,
   type LucideIcon,
   RotateCw,
-  Zap,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
-import { basename, dirname, resolveRelative } from "@/lib/project-files";
-import type { PreviewStorage } from "@/lib/runtimes/console-bridge";
+import { basename } from "@/lib/project-files";
 import { usePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { boot } from "@/lib/vivari/engine";
+import { useVmStatus } from "@/lib/vivari/session";
 import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
-
-const AUTO_RUN_DEBOUNCE_MS = 500;
-const LOG_LEVELS: ReadonlySet<string> = new Set(["log", "info", "warn", "error"]);
-
-interface ConsoleBridgeMessage {
-  __playgroundConsole?: boolean;
-  entries?: { level?: unknown; message?: unknown }[];
-  /** A relative link was clicked in the preview (see LINK_BRIDGE). */
-  __playgroundNavigate?: boolean;
-  href?: unknown;
-  /** Answer to a heartbeat ping (see CONSOLE_BRIDGE). */
-  __playgroundPong?: unknown;
-  /** The page changed its storage (see STORAGE_BRIDGE). */
-  __playgroundStorage?: boolean;
-  storage?: PreviewStorage;
-}
-
-const EMPTY_STORAGE: PreviewStorage = { local: {}, session: {}, cookies: {} };
-const storageKey = (language: string) => `playground:preview-storage:v1:${language}`;
-
-/** The preview's localStorage as last saved for this language. */
-function loadPreviewStorage(language: string): PreviewStorage {
-  try {
-    const local = JSON.parse(window.localStorage.getItem(storageKey(language)) ?? "{}");
-    if (local && typeof local === "object" && !Array.isArray(local))
-      return { local, session: {}, cookies: {} };
-  } catch {
-    // Unreadable — start empty.
-  }
-  return { ...EMPTY_STORAGE, local: {} };
-}
-
-/** Keeps only string values (the page can post anything). */
-function stringRecord(value: unknown): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (value && typeof value === "object")
-    for (const [k, v] of Object.entries(value)) if (typeof v === "string") out[k] = v;
-  return out;
-}
 
 /** Console entries longer than this are shortened, with a "Show more" button. */
 const LONG_ENTRY_CHARS = 5000;
@@ -151,173 +113,130 @@ export function ConsoleView({
 /* Panel                                                               */
 /* ------------------------------------------------------------------ */
 
+const WAITING = {
+  booting: "Starting the environment…",
+  installing: "Installing packages… The terminal shows the progress.",
+  starting: "Starting the server…",
+};
+
+/** The page runs in this tab's own thread, so an endless loop in it freezes the
+ * playground too, again after every reload. While a page or an edit is this fresh, a
+ * note in storage says so; finding one on opening means the last visit froze. */
+const SETTLED_MS = 3000;
+const freshKey = (slug: string) => `playground:preview-fresh:${slug}`;
+
+/** What the previewed page sends (public/vv-devtools/chobitsu.js, and "vv-nav" from
+ * Vivari's service worker). */
+interface PageMessage {
+  /** null = a new page. */
+  playgroundConsole?: Pick<ConsoleLogEntry, "level" | "message">[] | null;
+  source?: string;
+  href?: string;
+}
+
 /** The live page of a web project. Programs run in the terminal instead. */
 export function OutputPanel() {
   const { state, lang, actions } = usePlayground();
+  const status = useVmStatus();
   const runKeys = usePlatform() === "mac" ? "⌘ + Enter" : "Ctrl + Enter";
-
-  const [autoRun, setAutoRun] = useState(true);
-  const [srcDoc, setSrcDoc] = useState<{ html: string; key: string }>({
-    html: "",
-    key: "0",
-  });
-  const [building, setBuilding] = useState(false);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  /** True once the page stopped answering pings — it was removed. */
-  const [hung, setHung] = useState(false);
-  const heartbeat = useRef({ answered: true, missed: 0 });
-
-  // Ping the page every second; three unanswered pings in a row (while this
-  // tab is visible) mean it's stuck, e.g. in while(true){}. Removing the
-  // iframe stops the loop.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new document restarts the heartbeat.
-  useEffect(() => {
-    setHung(false);
-    if (!srcDoc.html) return;
-    heartbeat.current = { answered: true, missed: 0 };
-    let seq = 0;
-    const timer = setInterval(() => {
-      const hb = heartbeat.current;
-      if (document.visibilityState !== "visible") return;
-      hb.missed = hb.answered ? 0 : hb.missed + 1;
-      if (hb.missed >= 3) {
-        clearInterval(timer);
-        setHung(true);
-        return;
-      }
-      hb.answered = false;
-      iframeRef.current?.contentWindow?.postMessage({ __playgroundPing: ++seq }, "*");
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [srcDoc.key]);
-
-  /** The preview's storage, kept across rebuilds (see STORAGE_BRIDGE). */
-  const previewStorage = useRef<PreviewStorage | null>(null);
-  // Files as of the last load/reset — auto-run only reacts to real edits.
-  const lastRunFiles = useRef(state.files);
-
-  const pages =
-    lang.runtime === "react" && !state.files.some((f) => /\.html?$/i.test(f.path))
-      ? [lang.entry]
-      : state.files.map((f) => f.path).filter((p) => /\.html?$/i.test(p));
-  pages.sort((a, b) =>
-    a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b),
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  /** The address inside the server, e.g. "/about.html". */
+  const [path, setPath] = useState("/");
+  const [held, setHeld] = useState(
+    () => lang.kind === "web" && localStorage.getItem(freshKey(lang.slug)) !== null,
   );
 
-  // The HTML page shown in the preview (a picker appears with several pages).
-  const [page, setPage] = useState<string | null>(null);
-  const previewPage = page && pages.includes(page) ? page : (pages[0] ?? null);
+  const ready = status.phase === "ready" && !held ? status : null;
+  const url = ready?.url;
+  const pages =
+    lang.slug === "html"
+      ? state.files.map((f) => f.path).filter((p) => p.endsWith(".html"))
+      : [];
 
-  const rebuildPreview = useEffectEvent(async () => {
-    actions.clearLogs();
-    setBuilding(true);
+  const settled = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const markFresh = useEffectEvent(() => {
+    if (lang.kind !== "web" || held) return;
+    const key = freshKey(lang.slug);
     try {
-      const { buildPreviewDocument } = await import("@/lib/runtimes/web");
-      previewStorage.current ??= loadPreviewStorage(lang.slug);
-      const isReact = lang.runtime === "react";
-      const html = await buildPreviewDocument(
-        state.files,
-        previewPage && /\.html?$/i.test(previewPage) ? previewPage : null,
-        {
-          react: isReact,
-          entry: lang.entry,
-          storage: previewStorage.current,
-        },
-      );
-      setSrcDoc({ html, key: `${state.runVersion}:${previewPage}` });
-    } catch (err) {
-      actions.addLog({ level: "error", message: String(err), timestamp: Date.now() });
-    } finally {
-      setBuilding(false);
-    }
-  });
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runVersion / page are the triggers.
-  useEffect(() => {
-    lastRunFiles.current = state.files;
-    void rebuildPreview();
-  }, [state.runVersion, previewPage]);
-
-  const requestRun = useEffectEvent(() => {
-    void actions.refresh();
-  });
-
-  // Debounced live preview while typing.
-  useEffect(() => {
-    if (state.files === lastRunFiles.current) return;
-    if (!autoRun) return;
-    const timer = setTimeout(requestRun, AUTO_RUN_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [state.files, autoRun]);
-
-  /** Shows the project page a preview link points to (relative to the page
-   * shown now), like a browser following the link. */
-  function followLink(href: string) {
-    const path = href.replace(/[?#].*$/, "");
-    const from =
-      previewPage && /\.html?$/i.test(previewPage) ? previewPage : "index.html";
-    const base = path ? resolveRelative(`${dirname(from)}/x`, path) : from;
-    const target = [base, `${base}/index.html`, `${base}.html`].find((p) =>
-      pages.includes(p),
-    );
-    if (target) {
-      setPage(target);
-      // Same page again: rebuild it, as a browser would reload it.
-      if (target === previewPage) void actions.refresh();
+      localStorage.setItem(key, "1");
+    } catch {
       return;
     }
-    actions.addLog({
-      level: "warn",
-      message: `The preview can't open "${href}": no page "${base}" in this project. Add the file, or link to an existing page.`,
-      timestamp: Date.now(),
-    });
-  }
-
-  const handleConsoleMessage = useEffectEvent(
-    (event: MessageEvent<ConsoleBridgeMessage>) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data;
-      if (data?.__playgroundPong) {
-        heartbeat.current.answered = true;
-        return;
-      }
-      if (data?.__playgroundStorage && data.storage) {
-        const storage = {
-          local: stringRecord(data.storage.local),
-          session: stringRecord(data.storage.session),
-          cookies: stringRecord(data.storage.cookies),
-        };
-        previewStorage.current = storage;
-        try {
-          window.localStorage.setItem(
-            storageKey(lang.slug),
-            JSON.stringify(storage.local),
-          );
-        } catch {
-          // Full or disabled — it still lasts until the page is reloaded.
-        }
-        return;
-      }
-      if (data?.__playgroundNavigate && typeof data.href === "string") {
-        followLink(data.href);
-        return;
-      }
-      if (!data?.__playgroundConsole || !Array.isArray(data.entries)) return;
-      const now = Date.now();
-      const entries = data.entries
-        .filter((e) => typeof e?.level === "string" && LOG_LEVELS.has(e.level))
-        .map((e) => ({
-          level: e.level as ConsoleLogEntry["level"],
-          message: typeof e.message === "string" ? e.message : String(e.message),
-          timestamp: now,
-        }));
-      if (entries.length) actions.addLogs(entries);
-    },
-  );
-
+    clearTimeout(settled.current);
+    settled.current = setTimeout(() => localStorage.removeItem(key), SETTLED_MS);
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every edit reaches the page.
+  useEffect(() => markFresh(), [state.files]);
   useEffect(() => {
-    const listener = (event: MessageEvent<ConsoleBridgeMessage>) =>
-      handleConsoleMessage(event);
+    // Left in the normal way, so nothing froze.
+    const clear = () => localStorage.removeItem(freshKey(lang.slug));
+    window.addEventListener("pagehide", clear);
+    return () => {
+      window.removeEventListener("pagehide", clear);
+      clearTimeout(settled.current);
+      if (!held) clear();
+    };
+  }, [lang.slug, held]);
+
+  /** (Re)loads the page at `to`, or where it is now. */
+  const load = useEffectEvent((to?: string) => {
+    const el = frame.current;
+    if (!el || !url) return;
+    markFresh();
+    const next = new URL(url, location.href);
+    const now = el.contentWindow?.location;
+    if (to !== undefined) next.pathname += to;
+    else if (now?.pathname.startsWith("/")) {
+      // A router that doesn't know about the prefix leaves it out ("/about").
+      next.pathname = now.pathname.startsWith(next.pathname)
+        ? now.pathname
+        : next.pathname + now.pathname.slice(1);
+      next.search = [next.search.slice(1), now.search.slice(1)].filter(Boolean).join("&");
+      next.hash = now.hash;
+    }
+    el.src = next.href;
+  });
+  useEffect(() => {
+    const el = frame.current;
+    if (!url || !el) return;
+    let detach: (() => void) | undefined;
+    let gone = false;
+    void boot().then((vm) => {
+      if (gone) return;
+      // Hot reload reaches the page through this.
+      detach = vm.attachPreview(el);
+      load();
+    });
+    return () => {
+      gone = true;
+      detach?.();
+    };
+  }, [url]);
+  const reloads = ready?.reloads;
+  useEffect(() => {
+    if (reloads) load();
+  }, [reloads]);
+
+  const onMessage = useEffectEvent((event: MessageEvent<PageMessage>) => {
+    if (event.source !== frame.current?.contentWindow) return;
+    if (event.origin !== location.origin) return;
+    const { playgroundConsole, source, href } = event.data ?? {};
+    if (source === "vv-nav" && href)
+      setPath(href.replace(/^\/preview\/\d+/, "").replace(/[?#].*$/, "") || "/");
+    if (playgroundConsole === null) actions.clearLogs();
+    else if (Array.isArray(playgroundConsole)) {
+      const timestamp = Date.now();
+      actions.addLogs(
+        playgroundConsole.map(({ level, message }) => ({
+          level: level in LEVEL_STYLES ? level : "log",
+          message: String(message),
+          timestamp,
+        })),
+      );
+    }
+  });
+  useEffect(() => {
+    const listener = (event: MessageEvent<PageMessage>) => onMessage(event);
     window.addEventListener("message", listener);
     return () => window.removeEventListener("message", listener);
   }, []);
@@ -325,11 +244,11 @@ export function OutputPanel() {
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label="Preview">
       <PanelHeader id="output">
-        {pages.length > 1 && (
+        {pages.length > 1 && ready && (
           <select
             aria-label="Page to preview"
-            value={previewPage ?? ""}
-            onChange={(e) => setPage(e.target.value)}
+            value={path === "/" ? "index.html" : path.slice(1)}
+            onChange={(e) => load(e.target.value)}
             className="h-6 max-w-32 min-w-0 rounded-md pointer-coarse:h-9 bg-accent px-1.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {pages.map((pg) => (
@@ -341,62 +260,83 @@ export function OutputPanel() {
         )}
         <button
           type="button"
-          aria-label="Live preview"
-          aria-pressed={autoRun}
-          onClick={() => setAutoRun((v) => !v)}
-          title={
-            autoRun ? "Live preview is on: updates as you type" : "Live preview is off"
-          }
-          className={cn(
-            PANEL_BUTTON,
-            "w-auto gap-1.5 px-1.5 text-[13px] pointer-coarse:w-auto",
-            autoRun && "text-link hover:text-link",
-          )}
-        >
-          <Zap className={cn("size-4", autoRun && "fill-current")} />
-          <span className="@max-[18rem]:hidden">Live</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => void actions.refresh()}
-          title={`Refresh preview (${runKeys})`}
+          onClick={() => load()}
+          disabled={!ready}
+          title="Refresh preview"
           aria-label="Refresh preview"
           // Run in the top bar does the same when there is no room here.
           className={cn(PANEL_BUTTON, "@max-[18rem]:hidden")}
         >
-          <RotateCw className={cn("size-4", building && "animate-spin")} />
+          <RotateCw className="size-4" />
         </button>
       </PanelHeader>
 
-      <div className="relative min-h-0 flex-1 bg-white">
-        {hung ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-panel p-6 text-center">
-            <CircleAlert className="size-6 text-warning" />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                The page stopped responding
-              </p>
-              <p className="mt-1 max-w-80 text-[13px] text-muted-foreground">
-                A script is probably stuck in an endless loop (for example while (true)
-                without a break), so the preview was stopped.
-              </p>
-            </div>
-            <Button onClick={() => void actions.refresh()}>
-              <RotateCw />
-              Reload preview
-            </Button>
-          </div>
-        ) : (
+      <div className="relative min-h-0 flex-1 bg-panel">
+        {ready && (
           <iframe
-            key={srcDoc.key}
-            ref={iframeRef}
+            ref={frame}
             title="Live preview"
             className="absolute inset-0 size-full border-0 bg-white"
-            sandbox="allow-scripts allow-modals allow-forms allow-popups"
-            srcDoc={srcDoc.html}
+            // Everything but replacing the playground itself with a target="_top" link.
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads"
           />
+        )}
+        {held ? (
+          <Problem
+            title="The preview is paused"
+            text="The page froze the last time it was open. A script may be stuck in an endless loop (for example while (true) without a break). Check it, then start the preview."
+            action="Start preview"
+            onAction={() => setHeld(false)}
+          />
+        ) : status.phase === "stopped" ? (
+          <Problem
+            title="Nothing to show"
+            text={status.message}
+            action={`Run (${runKeys})`}
+            onAction={() => actions.refresh()}
+          />
+        ) : status.phase === "failed" ? (
+          <Problem
+            title="The preview could not start"
+            text={status.message}
+            action="Try again"
+            onAction={() => actions.refresh()}
+          />
+        ) : (
+          status.phase !== "ready" && (
+            <p
+              role="status"
+              className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-[13px] text-muted-foreground"
+            >
+              <Loader2 className="size-3.5 shrink-0 animate-spin" />
+              {WAITING[status.phase]}
+            </p>
+          )
         )}
       </div>
     </section>
+  );
+}
+
+function Problem({
+  title,
+  text,
+  action,
+  onAction,
+}: {
+  title: string;
+  text: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-panel p-6 text-center">
+      <CircleAlert className="size-6 text-warning" />
+      <div>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="mt-1 max-w-80 text-[13px] text-muted-foreground">{text}</p>
+      </div>
+      <Button onClick={onAction}>{action}</Button>
+    </div>
   );
 }

@@ -66,7 +66,7 @@ const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
   },
   terminal: {
     label: "Terminal",
-    about: "For commands. Coming soon.",
+    about: "A shell for your project: node, npm and more.",
     icon: SquareTerminal,
   },
   ai: {
@@ -167,7 +167,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const { lang, actions } = usePlayground();
   const [width, height] = useWindowSize();
   // Web pages show in the preview and have a console; programs run in the terminal.
-  const isWeb = lang.runtime === "web" || lang.runtime === "react";
+  const isWeb = lang.kind === "web";
   const result: PanelId = isWeb ? "output" : "terminal";
   const storageKey = isWeb ? STORAGE_KEY : PROGRAM_STORAGE_KEY;
   const fullLayout = (next: Partial<Layout>) => {
@@ -259,7 +259,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     fullLayout,
     run: () => {
       if (!isVisible(result)) open(result);
-      void actions.refresh();
+      actions.refresh();
     },
     runner,
     setRunner,

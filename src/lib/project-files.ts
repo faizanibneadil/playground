@@ -27,12 +27,6 @@ export function joinPath(dir: string, name: string): string {
   return normalizePath(dir ? `${dir}/${name}` : name);
 }
 
-/** Resolves `spec` (e.g. "./utils.js", "../a.css") against the file `from`. */
-export function resolveRelative(from: string, spec: string): string {
-  if (spec.startsWith("/")) return normalizePath(spec);
-  return normalizePath(`${dirname(from)}/${spec}`);
-}
-
 export function isInside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}/`);
 }
@@ -95,6 +89,24 @@ export function buildTree(files: ProjectFile[], folders: string[]): TreeNode[] {
   return root.children;
 }
 
-export function fileMap(files: ProjectFile[]): Map<string, string> {
-  return new Map(files.map((f) => [f.path, f.content]));
+/** A file changed inside the VM; null means it was deleted. */
+export interface DiskChange {
+  path: string;
+  content: string | null;
+}
+
+/** The files after changes made inside the VM; the same array when nothing differs. */
+export function applyDiskChanges(
+  files: ProjectFile[],
+  changes: DiskChange[],
+): ProjectFile[] {
+  const contents = new Map(files.map((f) => [f.path, f.content]));
+  let changed = false;
+  for (const { path, content } of changes) {
+    if ((contents.get(path) ?? null) === content) continue;
+    changed = true;
+    if (content === null) contents.delete(path);
+    else contents.set(path, content);
+  }
+  return changed ? [...contents].map(([path, content]) => ({ path, content })) : files;
 }

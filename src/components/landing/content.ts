@@ -9,10 +9,10 @@ export const SITE_NAME = "Code Playground";
 /** Search-result snippet: the main keywords first, ~155 characters (Google
  * cuts longer descriptions). The landing page shows the full DESCRIPTION. */
 export const META_DESCRIPTION =
-  "Free online compiler and code playground for HTML, CSS, JavaScript, TypeScript, React, Python and SQL. Runs in your browser: no sign-up, no install.";
+  "Free online compiler and code playground for HTML, CSS, JavaScript, TypeScript, React, Next.js, Python and SQL. Runs in your browser, no sign-up.";
 
 export const DESCRIPTION =
-  "A free online code playground and compiler for HTML, CSS, JavaScript, TypeScript, React, Python and SQL. Live preview, real runtimes that run 100% in your browser, multi-file projects, a VS Code editor, lesson notes and shareable links — no sign-up, no install.";
+  "A free online code playground and compiler for HTML, CSS, JavaScript, TypeScript, React, Next.js, Python and SQL. Live preview, npm packages, a terminal, multi-file projects, a VS Code editor and lesson notes, all running in your browser — no sign-up, no install.";
 
 export const FAQ: { q: string; a: string }[] = [
   {
@@ -21,23 +21,23 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Does my code run on a server?",
-    a: "No. Every language runs inside your own browser: Python on Pyodide, SQL on SQLite (both WebAssembly), JavaScript and TypeScript in a Web Worker and web pages in a sandboxed iframe. Your code is only sent anywhere when you choose to save or share it.",
+    a: "No. Node.js, npm, Python and SQLite all run inside your own browser. Packages are downloaded from npm and PyPI. Your code stays in your browser; only the file you ask the AI Agent about is sent to Pollinations AI.",
   },
   {
     q: "Which languages are supported?",
-    a: "HTML, CSS and JavaScript web projects, JavaScript, TypeScript, React (JSX/TSX), Python 3 and SQL (SQLite).",
+    a: "JavaScript, TypeScript, Python 3 and SQL (SQLite), plus ready-made templates for HTML/CSS/JS pages, React, React with TypeScript and Next.js.",
   },
   {
     q: "Can I use npm packages?",
-    a: 'Yes, in JavaScript, TypeScript and React projects. Import a package by name — for example import _ from "lodash" — and it is loaded from npm automatically.',
+    a: "Yes. Type npm install and the package's name in the Terminal, for example npm install lodash, then import it in your code.",
   },
   {
     q: "Can my Python program read input?",
     a: "Yes — just like a terminal. When your program calls input(), it pauses and a cursor appears right after the prompt in the Terminal; type your answer, press Enter and the program carries on.",
   },
   {
-    q: "How do I share my code?",
-    a: "Run your code once to create the project, press Save, then Share. You get a short link that opens a read-only copy of every file and your Theory notes.",
+    q: "Is my work saved?",
+    a: "Your latest code is kept in this browser, one project per language or template, so it is still there after a refresh. Clearing the browser's data removes it.",
   },
 ];
 
@@ -49,10 +49,10 @@ export const KEYWORDS = [
   "JavaScript playground",
   "TypeScript playground",
   "React playground",
+  "Next.js playground",
   "Python online compiler",
   "SQL online",
   "SQLite online",
   "run code in browser",
   "live preview",
-  "share code",
 ];

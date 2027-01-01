@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePlayground } from "@/context/playground-context";
 import { PanelHeader } from "./PanelHeader";
 
 // BlockNote only loads once the Theory panel is open.
@@ -19,14 +18,9 @@ const TheoryPanel = dynamic(
 
 /** Lesson notes (rich text) — its own panel. */
 export function TheoryCard() {
-  const { isReadOnly } = usePlayground();
   return (
     <section className="flex h-full flex-col" aria-label="Theory">
-      <PanelHeader id="theory">
-        {isReadOnly && (
-          <span className="px-2 text-[13px] text-muted-foreground">Read only</span>
-        )}
-      </PanelHeader>
+      <PanelHeader id="theory" />
       <div className="min-h-0 flex-1">
         <TheoryPanel />
       </div>

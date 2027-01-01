@@ -15,7 +15,7 @@ export interface LanguageSeo {
 }
 
 const RUNS_LOCALLY =
-  "No. It runs entirely in your browser, so nothing is installed and your code isn't sent anywhere unless you choose to save or share it.";
+  "No. It runs entirely in your browser, so nothing is installed and your code isn't sent to a server.";
 
 export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
   html: {
@@ -86,6 +86,34 @@ export const LANGUAGE_SEO: Record<string, LanguageSeo> = {
       {
         q: "Can I use npm packages with React?",
         a: "Yes. Import any package by name, for example date-fns or canvas-confetti, and it is loaded from npm.",
+      },
+      { q: "Does my app run on a server?", a: RUNS_LOCALLY },
+    ],
+  },
+  "react-ts": {
+    h1: "React TypeScript Online Playground",
+    description:
+      "Free online React and TypeScript playground. A real Vite project with npm and hot reload, running in your browser.",
+    intro:
+      "Build React components in TypeScript online. It is a real Vite project: edits show up at once, and you can install npm packages from the Terminal.",
+    faq: [
+      {
+        q: "Can I use npm packages?",
+        a: "Yes. Type npm install and the package name in the Terminal, then import it.",
+      },
+      { q: "Does my app run on a server?", a: RUNS_LOCALLY },
+    ],
+  },
+  nextjs: {
+    h1: "Next.js Online Playground",
+    description:
+      "Free online Next.js playground. Run the real Next.js development server with the App Router in your browser.",
+    intro:
+      "Try Next.js online with the App Router. The real development server runs in your browser, so the first page takes a while to compile.",
+    faq: [
+      {
+        q: "Why is the first page slow?",
+        a: "Next.js compiles the page inside your browser instead of on a fast native compiler, so the first load takes longer than on your computer.",
       },
       { q: "Does my app run on a server?", a: RUNS_LOCALLY },
     ],
