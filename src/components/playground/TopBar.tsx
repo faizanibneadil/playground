@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  CheckCircle2,
-  CircleAlert,
+  CircleX,
   FilePlus,
+  Info,
   Loader2,
   type LucideIcon,
   Play,
@@ -78,9 +78,11 @@ function RunButton() {
   );
 }
 
-/** Confirmations ("Saved") pass by; an error stays until it is dismissed. */
+/** Notifications as VS Code draws them, in the bottom left corner.
+ * Confirmations ("Saved") pass by; an error stays until it is dismissed. */
 function Toast() {
   const { state } = usePlayground();
+  const { mode } = useWorkspace();
   const [dismissed, setDismissed] = useState<string | null>(null);
   // Stays dismissed: every edit retries, and must not nag with the same error.
   const error = state.actionError !== dismissed ? state.actionError : null;
@@ -88,22 +90,28 @@ function Toast() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 top-[calc(var(--topbar)+0.75rem)] z-50 flex justify-center"
+      className={cn(
+        "pointer-events-none fixed left-2 z-50 w-[min(450px,calc(100vw-1rem))]",
+        // Phones have the panel switches along the bottom.
+        mode === "pair"
+          ? "bottom-[calc(3.75rem+env(safe-area-inset-bottom))]"
+          : "bottom-2",
+      )}
     >
       {text && (
-        <div className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-lg bg-popover py-2 pr-2 pl-3.5 text-[13px] font-medium text-popover-foreground shadow-pop animate-in fade-in-0 slide-in-from-top-2">
+        <div className="pointer-events-auto flex min-h-[42px] items-start gap-2.5 rounded-md bg-popover py-2.5 pr-1.5 pl-2.5 text-[13px] leading-[22px] text-popover-foreground shadow-pop animate-in fade-in-0 slide-in-from-bottom-2">
           {error ? (
-            <CircleAlert className="size-4 shrink-0 text-destructive" />
+            <CircleX className="mt-[3px] size-4 shrink-0 text-destructive" />
           ) : (
-            <CheckCircle2 className="size-4 shrink-0 text-success" />
+            <Info className="mt-[3px] size-4 shrink-0 text-link" />
           )}
-          <span className="pr-1.5">{text}</span>
+          <span className="min-w-0 flex-1 break-words">{text}</span>
           {error && (
             <button
               type="button"
               aria-label="Dismiss"
               onClick={() => setDismissed(error)}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-5.5 shrink-0 items-center justify-center rounded-md outline-none pointer-coarse:-my-2 pointer-coarse:size-9 hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring"
             >
               <X className="size-4" />
             </button>
