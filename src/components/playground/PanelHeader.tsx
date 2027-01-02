@@ -1,21 +1,10 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import {
-  Check,
-  Columns2,
-  Ellipsis,
-  Maximize,
-  Minimize,
-  PanelBottom,
-  PanelLeft,
-  PanelRight,
-  Square,
-  X,
-} from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { usePlayground } from "@/context/playground-context";
-import { DOCK_IDS, type DockId, type PanelId } from "@/lib/layout";
+import { DOCK_IDS, type PanelId } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import {
   FileTabs,
@@ -23,28 +12,16 @@ import {
   TAB_ACTIVE,
   TAB_BUTTON,
   TAB_INACTIVE,
+  TAB_INACTIVE_FILE,
   tabClose,
 } from "./FileTabs";
+import { MENU_ITEM, MENU_POPUP, MENU_SEPARATOR } from "./menu";
+import { PanelButton } from "./PanelButton";
 import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
-
-/** An icon button in a panel's header. */
-export const PANEL_BUTTON =
-  "flex size-6 shrink-0 items-center justify-center rounded-md text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9";
 
 /** VS Code's round counter. */
 const BADGE =
   "flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-normal text-primary-foreground";
-
-const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
-  left: PanelLeft,
-  main: Square,
-  right: Columns2,
-  bottom: PanelBottom,
-  aux: PanelRight,
-};
-
-const MENU_ITEM =
-  "flex h-6.5 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-selection data-highlighted:text-primary-foreground";
 
 /** Every panel's top row, as VS Code draws it where the panel is: a title in the
  * side bar, a strip of tabs anywhere else. In the editor's place its files are tabs
@@ -109,8 +86,10 @@ export function PanelHeader({
   return (
     <header
       className={cn(
-        "flex h-8 shrink-0 items-center gap-0.5 pr-1 pointer-coarse:h-11",
-        dock === "left" ? "pl-3" : "bg-border",
+        "flex h-8 shrink-0 items-center gap-1 pr-1 pointer-coarse:h-11",
+        dock === "left"
+          ? "pl-[13px]"
+          : "bg-border shadow-[inset_0_-1px_var(--card-edge)]",
       )}
     >
       <div
@@ -120,7 +99,7 @@ export function PanelHeader({
         }}
         className="flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
       >
-        {tabs.map(({ id: tab, label: name, icon: Icon }) => {
+        {tabs.map(({ id: tab, label: name }) => {
           const active = tab === id;
           if (tab === "editor" && filesAreTabs)
             return (
@@ -139,7 +118,14 @@ export function PanelHeader({
               className={cn(
                 dock === "left"
                   ? "min-w-0 text-xs font-semibold"
-                  : cn(TAB, active ? TAB_ACTIVE : TAB_INACTIVE),
+                  : cn(
+                      TAB,
+                      active ? TAB_ACTIVE : TAB_INACTIVE,
+                      !active &&
+                        (inEditors
+                          ? TAB_INACTIVE_FILE
+                          : "dark:text-muted-foreground dark:hover:text-foreground"),
+                    ),
               )}
             >
               <Title
@@ -150,11 +136,11 @@ export function PanelHeader({
                 className={cn(
                   dock === "left" ? "block truncate" : TAB_BUTTON,
                   panelBar && "px-4",
+                  inEditors && "pl-3",
                   "cursor-pointer select-none",
                   !inEditors && "touch-none",
                 )}
               >
-                {inEditors && <Icon className="size-4 shrink-0" />}
                 <span className="truncate">{name}</span>
                 {tab === "console" && errors > 0 && (
                   <span
@@ -173,7 +159,7 @@ export function PanelHeader({
                   title={`Close ${name}`}
                   className={tabClose(active)}
                 >
-                  <X className="size-4" />
+                  <Codicon name="close" />
                 </button>
               )}
             </div>
@@ -183,70 +169,51 @@ export function PanelHeader({
       {children}
       <Menu.Root>
         <Menu.Trigger
-          aria-label={`Arrange ${label}`}
-          title="Move, maximize or close"
-          className={PANEL_BUTTON}
-        >
-          <Ellipsis className="size-4" />
-        </Menu.Trigger>
+          render={<PanelButton icon="ellipsis" label={`Arrange ${label}`} />}
+        />
         <Menu.Portal>
           <Menu.Positioner align="end" sideOffset={4} className="z-50 outline-none">
-            <Menu.Popup className="min-w-48 rounded-xl bg-popover p-1 text-popover-foreground shadow-pop outline-none">
+            <Menu.Popup className={MENU_POPUP}>
               <Menu.Item className={MENU_ITEM} onClick={() => ws.toggleMaximize(id)}>
-                {maximized ? (
-                  <Minimize className="size-4" />
-                ) : (
-                  <Maximize className="size-4" />
-                )}
                 {maximized ? "Restore size" : "Fill the workspace"}
               </Menu.Item>
               <Menu.Item className={MENU_ITEM} onClick={() => ws.close(id)}>
-                <X className="size-4" />
                 Close {label}
               </Menu.Item>
-              <div className="my-1 h-px bg-border" />
-              {DOCK_IDS.map((to) => {
-                const Icon = DOCK_ICONS[to];
-                return (
-                  <Menu.Item
-                    key={to}
-                    className={MENU_ITEM}
-                    onClick={() => ws.move(id, to)}
-                  >
-                    <Icon className="size-4" />
-                    Move to {DOCK_LABELS[to].toLowerCase()}
-                    {dock === to && (
-                      <Check aria-label="Current place" className="ml-auto size-4" />
-                    )}
-                  </Menu.Item>
-                );
-              })}
+              <div className={MENU_SEPARATOR} />
+              {DOCK_IDS.map((to) => (
+                <Menu.Item key={to} className={MENU_ITEM} onClick={() => ws.move(id, to)}>
+                  {dock === to && (
+                    <>
+                      <Codicon name="check" className="absolute left-[5px]" />
+                      <span className="sr-only">Current place:</span>
+                    </>
+                  )}
+                  Move to {DOCK_LABELS[to].toLowerCase()}
+                </Menu.Item>
+              ))}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
       {(maximized || panelBar) && (
-        <button
-          type="button"
+        <span aria-hidden className="ml-1 h-4 w-px shrink-0 bg-foreground/50" />
+      )}
+      {(maximized || panelBar) && (
+        <PanelButton
+          icon={maximized ? "screen-normal" : "screen-full"}
+          label={maximized ? "Restore size" : "Maximize"}
           onClick={() => ws.toggleMaximize(id)}
-          aria-label={maximized ? "Restore size" : "Maximize"}
-          title={maximized ? "Restore size" : "Maximize"}
           // Without room for it and the title, it is still in the menu.
-          className={cn(PANEL_BUTTON, !maximized && "@max-[12rem]:hidden")}
-        >
-          {maximized ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
-        </button>
+          className={cn(!maximized && "@max-[12rem]:hidden")}
+        />
       )}
       {panelBar && (
-        <button
-          type="button"
+        <PanelButton
+          icon="close"
+          label={`Close ${DOCK_LABELS[dock].toLowerCase()}`}
           onClick={() => ws.toggleDock(dock)}
-          aria-label={`Close ${DOCK_LABELS[dock].toLowerCase()}`}
-          title={`Close ${DOCK_LABELS[dock].toLowerCase()}`}
-          className={PANEL_BUTTON}
-        >
-          <X className="size-4" />
-        </button>
+        />
       )}
     </header>
   );

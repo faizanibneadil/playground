@@ -33,18 +33,25 @@
   --card-edge: #e5e5e5; /* modernActivityBar.border */
   --input: #cecece;
   --ring: #005fb8; /* focusBorder */
-  --scrim: rgb(0 0 0 / 30%);
+  --scrim: rgb(0 0 0 / 50%);
+  --primary-hover: #0258a8;
+  --toolbar-hover: rgb(184 184 184 / 31%);
+  --status-hover: rgb(31 31 31 / 6.7%);
+  --row-hover: #f2f2f2; /* list, menu */
+  --tab-hover: #dbdbdb;
+  --activity-on: #e4e6f1;
+  --activity-off: #616161;
+  --activity-hover: #f2f2f2;
+  --tree-guide: #a9a9a9;
+  --input-fill: #ffffff;
+  --hover-widget: #f8f8f8; /* also dialogs */
+  --menu-edge: rgb(59 59 59 / 20%);
 
-  /* Light+ and Dark+ code colours. Monaco's own themes have the rest. */
-  --code-comment: #008000;
-  --code-number: #098658;
-  --code-type: #267f99;
-  --code-string: #a31515;
-  --code-function: #795e26;
   --code-line-number: #6e7681;
   --code-line-number-active: #171184;
 
   --panel-shadow: 0 0 0 1px var(--input);
+  --widget-shadow: 0 0 12px rgb(0 0 0 / 14%);
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 16%);
 }
 
@@ -66,13 +73,19 @@
   --card-edge: #252526;
   --input: #454545; /* menu.border */
   --ring: #0078d4;
-  --scrim: rgb(0 0 0 / 50%);
+  --primary-hover: #026ec1;
+  --toolbar-hover: rgb(90 93 94 / 31%);
+  --status-hover: rgb(241 241 241 / 20%);
+  --row-hover: #2a2d2e;
+  --tab-hover: #353535;
+  --activity-on: #363636;
+  --activity-off: #868686;
+  --activity-hover: #282828;
+  --tree-guide: #585858;
+  --input-fill: #313131;
+  --hover-widget: #202020;
+  --menu-edge: #454545;
 
-  --code-comment: #6a9955;
-  --code-number: #b5cea8;
-  --code-type: #4ec9b0;
-  --code-string: #ce9178;
-  --code-function: #dcdcaa;
   --code-line-number-active: #cccccc;
 
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 36%);
@@ -90,6 +103,23 @@
   --editor: var(--card);
   --editor-gutter: var(--card);
   --css-accent: var(--primary);
+}
+
+/* JetBrains Mono at 14px with 17px lines. */
+@font-face {
+  font-family: "JetBrains Mono Terminal";
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2")
+    format("woff2");
+  ascent-override: 94%;
+  descent-override: 27%;
+}
+@font-face {
+  font-family: "JetBrains Mono Terminal";
+  font-weight: 700;
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2")
+    format("woff2");
+  ascent-override: 94%;
+  descent-override: 27%;
 }
 
 @theme inline {
@@ -122,7 +152,6 @@
   --color-warning: var(--warning);
   --color-link: var(--link);
   --color-scrim: var(--scrim);
-  --color-code-type: var(--code-type);
   --shadow-panel: var(--panel-shadow);
   --shadow-pop: var(--pop-shadow);
 

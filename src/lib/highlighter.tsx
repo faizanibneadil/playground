@@ -3,20 +3,32 @@ import {
   createHighlighterCore,
   type GrammarState,
   type HighlighterCore,
+  type ThemeRegistrationAny,
 } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 // The playground's languages. Each one loads the first time it is used.
 const languages = {
+  astro: () => import("shiki/langs/astro.mjs"),
   css: () => import("shiki/langs/css.mjs"),
   html: () => import("shiki/langs/html.mjs"),
   javascript: () => import("shiki/langs/javascript.mjs"),
+  json: () => import("shiki/langs/json.mjs"),
   jsx: () => import("shiki/langs/jsx.mjs"),
+  markdown: () => import("shiki/langs/markdown.mjs"),
   python: () => import("shiki/langs/python.mjs"),
+  shellscript: () => import("shiki/langs/shellscript.mjs"),
   sql: () => import("shiki/langs/sql.mjs"),
+  svelte: () => import("shiki/langs/svelte.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
   tsx: () => import("shiki/langs/tsx.mjs"),
   typescript: () => import("shiki/langs/typescript.mjs"),
+  vue: () => import("shiki/langs/vue.mjs"),
+  xml: () => import("shiki/langs/xml.mjs"),
+  yaml: () => import("shiki/langs/yaml.mjs"),
 };
+
+export type CodeLanguage = keyof typeof languages;
 
 const aliases: Record<string, keyof typeof languages> = {
   js: "javascript",
@@ -26,9 +38,21 @@ const aliases: Record<string, keyof typeof languages> = {
 
 let highlighter: Promise<HighlighterCore> | undefined;
 
+// Light+ and Dark+ with the text colour that Light Modern and Dark Modern give them.
+async function modern(
+  theme: Promise<{ default: ThemeRegistrationAny }>,
+  foreground: string,
+) {
+  const { default: plus } = await theme;
+  return { ...plus, colors: { ...plus.colors, "editor.foreground": foreground } };
+}
+
 function getHighlighter() {
   highlighter ??= createHighlighterCore({
-    themes: [import("shiki/themes/light-plus.mjs"), import("shiki/themes/dark-plus.mjs")],
+    themes: [
+      modern(import("shiki/themes/light-plus.mjs"), "#3b3b3b"),
+      modern(import("shiki/themes/dark-plus.mjs"), "#cccccc"),
+    ],
     langs: [],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   });
@@ -50,6 +74,17 @@ function getLanguage(language: string) {
   return aliases[name] ?? null;
 }
 
+// Returns the highlighter with this language in it.
+export async function loadCodeLanguage(language: CodeLanguage) {
+  const shiki = await getHighlighter();
+
+  if (!shiki.getLoadedLanguages().includes(language)) {
+    await shiki.loadLanguage(languages[language]);
+  }
+
+  return shiki;
+}
+
 // Loads a language and returns a highlighter for it, or null for a language
 // that is not listed.
 export async function loadHighlighter(language: string) {
@@ -59,11 +94,7 @@ export async function loadHighlighter(language: string) {
     return null;
   }
 
-  const shiki = await getHighlighter();
-
-  if (lang !== "ansi" && !shiki.getLoadedLanguages().includes(lang)) {
-    await shiki.loadLanguage(languages[lang]);
-  }
+  const shiki = await (lang === "ansi" ? getHighlighter() : loadCodeLanguage(lang));
 
   return {
     // Returns one React node per line, and the grammar state after the last

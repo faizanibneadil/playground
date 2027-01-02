@@ -1,31 +1,24 @@
 "use client";
 
-import {
-  Ban,
-  CircleCheck,
-  CirclePlay,
-  CircleX,
-  LoaderCircle,
-  type LucideIcon,
-} from "lucide-react";
 import type { ReactNode } from "react";
+import { Codicon, type CodiconName } from "@/components/icons/Codicon";
 import { usePlayground } from "@/context/playground-context";
 import { useEditorStatus } from "@/lib/monaco/status";
 import { cn } from "@/lib/utils";
 import { useVmStatus, type VmStatus } from "@/lib/vivari/session";
 import { useWorkspace } from "./workspace";
 
-const WEB: Record<VmStatus["phase"], [string, LucideIcon]> = {
-  booting: ["Starting", LoaderCircle],
-  installing: ["Installing packages", LoaderCircle],
-  starting: ["Starting the server", LoaderCircle],
-  ready: ["Server running", CircleCheck],
-  stopped: ["Server stopped", Ban],
-  failed: ["Could not start", CircleX],
+const WEB: Record<VmStatus["phase"], [string, CodiconName]> = {
+  booting: ["Starting", "loading"],
+  installing: ["Installing packages", "loading"],
+  starting: ["Starting the server", "loading"],
+  ready: ["Server running", "pass"],
+  stopped: ["Server stopped", "circle-slash"],
+  failed: ["Could not start", "error"],
 };
 
 const ITEM =
-  "flex h-full shrink-0 items-center gap-1 rounded-md px-1.5 whitespace-nowrap text-foreground";
+  "flex h-full shrink-0 items-center mx-[3px] gap-1 rounded-md px-[5px] whitespace-nowrap text-foreground";
 
 function Item({
   title,
@@ -43,7 +36,7 @@ function Item({
       onClick={onClick}
       className={cn(
         ITEM,
-        "outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+        "outline-none hover:bg-(--status-hover) focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
       )}
     >
       {children}
@@ -61,22 +54,22 @@ export function StatusBar() {
   const web = lang.kind === "web";
   const errors = state.logs.filter((l) => l.level === "error").length;
 
-  const [text, Icon]: [string, LucideIcon] =
+  const [text, icon]: [string, CodiconName] =
     web || vm.phase === "failed"
       ? WEB[vm.phase]
       : runner?.running
-        ? ["Program running", LoaderCircle]
-        : ["Not running", CirclePlay];
+        ? ["Program running", "loading"]
+        : ["Not running", "play"];
 
   return (
-    <footer className="flex h-7 shrink-0 items-center overflow-hidden px-3 pb-1 text-xs">
+    <footer className="flex h-7 shrink-0 items-center overflow-hidden pr-3 pb-1 pl-2.5 text-xs">
       <Item title="Show the terminal" onClick={() => open("terminal")}>
-        <Icon className={cn("size-3.5", Icon === LoaderCircle && "animate-spin")} />
+        <Codicon name={icon} />
         {text}
       </Item>
       {web && (
         <Item title="Show the console" onClick={() => open("console")}>
-          <CircleX className={cn("size-3.5", errors > 0 && "text-destructive")} />
+          <Codicon name="error" />
           {errors}
           <span className="sr-only">{errors === 1 ? "error" : "errors"}</span>
         </Item>

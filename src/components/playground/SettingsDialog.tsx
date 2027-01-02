@@ -1,31 +1,9 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  Code2,
-  FolderCode,
-  Info,
-  Keyboard,
-  LayoutDashboard,
-  type LucideIcon,
-  Minus,
-  PanelsTopLeft,
-  Plus,
-  RotateCcw,
-  X,
-} from "lucide-react";
 import { type ReactElement, type ReactNode, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { Codicon } from "@/components/icons/Codicon";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,17 +14,22 @@ import { PRESETS } from "@/lib/layout";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { LayoutMap } from "./LayoutMap";
+import { PanelButton } from "./PanelButton";
 import { ProjectNameField } from "./ProjectNameField";
 import { ShortcutKeys } from "./ShortcutKeys";
 import { useWorkspace } from "./workspace";
 
-const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
-  { id: "layout", label: "Layout", icon: LayoutDashboard },
-  { id: "panels", label: "Panels", icon: PanelsTopLeft },
-  { id: "editor", label: "Editor", icon: Code2 },
-  { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
-  { id: "project", label: "Project", icon: FolderCode },
+const SECTIONS: { id: string; label: string }[] = [
+  { id: "layout", label: "Layout" },
+  { id: "panels", label: "Panels" },
+  { id: "editor", label: "Editor" },
+  { id: "shortcuts", label: "Shortcuts" },
+  { id: "project", label: "Project" },
 ];
+
+/** A line of VS Code's settings tree: the open one is bold, without a fill. */
+const NAV_ROW =
+  "h-[22px] flex-none justify-start rounded-md border-0 px-2 py-0 text-[13px] leading-[22px] font-normal text-foreground/90 outline-none hover:bg-(--row-hover) hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-active:bg-transparent data-active:font-bold data-active:text-foreground data-active:shadow-none! dark:text-foreground/90 dark:data-active:bg-transparent dark:data-active:text-foreground pointer-coarse:h-10";
 
 function Row({
   title,
@@ -182,7 +165,7 @@ function EditorSection() {
             aria-label="Smaller"
             onClick={() => zoomFont(-1)}
           >
-            <Minus />
+            <Codicon name="remove" />
           </Button>
           <output className="w-12 text-center text-sm font-medium tabular-nums">
             {fontSize}px
@@ -193,7 +176,7 @@ function EditorSection() {
             aria-label="Bigger"
             onClick={() => zoomFont(1)}
           >
-            <Plus />
+            <Codicon name="add" />
           </Button>
         </div>
       </Row>
@@ -239,31 +222,20 @@ function ShortcutsSection() {
 function ResetProject({ onDone }: { onDone: () => void }) {
   const { actions } = usePlayground();
   return (
-    <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="destructive" />}>
-        <RotateCcw /> Reset
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Reset this playground?</AlertDialogTitle>
-          <AlertDialogDescription>
-            All files will be replaced with the starter files. This can&apos;t be undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              actions.reset();
-              onDone();
-            }}
-          >
-            Reset
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <AlertDialog
+      trigger={
+        <Button variant="destructive">
+          <Codicon name="discard" /> Reset
+        </Button>
+      }
+      title="Reset this playground?"
+      description="All files will be replaced with the starter files. This can't be undone."
+      action="Reset"
+      onAction={() => {
+        actions.reset();
+        onDone();
+      }}
+    />
   );
 }
 
@@ -296,30 +268,26 @@ export function SettingsDialog({ trigger }: { trigger: ReactElement }) {
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           className={cn(
-            "fixed z-50 flex flex-col overflow-hidden bg-popover text-popover-foreground shadow-pop outline-none transition-[transform,opacity] duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0",
+            "fixed z-50 flex flex-col overflow-hidden border border-(--card-edge) bg-popover text-popover-foreground shadow-(--widget-shadow) outline-none transition-[transform,opacity] duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0",
             // A sheet from the bottom on phones, a centred window otherwise.
             "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)] max-sm:data-ending-style:translate-y-8 max-sm:data-starting-style:translate-y-8",
-            "sm:inset-0 sm:m-auto sm:h-[min(36rem,calc(100dvh-2rem))] sm:w-[min(46rem,calc(100vw-2rem))] sm:rounded-2xl sm:pb-0 sm:data-ending-style:scale-[0.98] sm:data-starting-style:scale-[0.98]",
+            "sm:inset-0 sm:m-auto sm:h-[calc((100dvh-35px)*0.8)] sm:max-h-none sm:w-[min(80vw,64rem)] sm:rounded-2xl sm:pb-0 sm:data-ending-style:scale-[0.98] sm:data-starting-style:scale-[0.98]",
           )}
         >
+          <div className="flex h-[34px] shrink-0 items-center justify-between border-b border-border bg-background pr-2 pl-3 pointer-coarse:h-11">
+            <Dialog.Title className="text-xs font-semibold">Settings</Dialog.Title>
+            <Dialog.Close render={<PanelButton icon="close" label="Close settings" />} />
+          </div>
           <Tabs
             value={section}
             onValueChange={(v) => setSection(String(v))}
             orientation={wide ? "vertical" : "horizontal"}
             className="min-h-0 flex-1 flex-col gap-0 sm:flex-row"
           >
-            <div className="flex shrink-0 flex-col gap-3 border-border bg-muted p-3 max-sm:border-b sm:border-r sm:w-44">
-              <Dialog.Title className="px-2 pt-1 text-base font-medium">
-                Settings
-              </Dialog.Title>
-              <TabsList className="grid h-auto! w-full grid-cols-5 gap-1 bg-transparent p-0 sm:grid-cols-1">
-                {SECTIONS.map(({ id, label, icon: Icon }) => (
-                  <TabsTrigger
-                    key={id}
-                    value={id}
-                    className="h-8 flex-none px-1 sm:px-2 text-[13px] pointer-coarse:h-10 data-active:bg-foreground/8 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/8 data-active:text-foreground sm:justify-start sm:gap-2.5"
-                  >
-                    <Icon className="max-sm:hidden" />
+            <div className="flex shrink-0 flex-col border-border p-3 max-sm:border-b sm:my-4 sm:w-48 sm:border-r sm:py-0 sm:pl-6">
+              <TabsList className="flex h-auto! w-full flex-wrap justify-start gap-0 bg-transparent p-0 sm:flex-col sm:flex-nowrap">
+                {SECTIONS.map(({ id, label }) => (
+                  <TabsTrigger key={id} value={id} className={NAV_ROW}>
                     {label}
                   </TabsTrigger>
                 ))}
@@ -330,12 +298,12 @@ export function SettingsDialog({ trigger }: { trigger: ReactElement }) {
                   done();
                   document.getElementById("about")?.showPopover();
                 }}
-                className="mt-auto flex h-10 items-center gap-2.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:hidden"
+                className={cn(NAV_ROW, "mt-auto text-left max-sm:hidden")}
               >
-                <Info className="size-4" /> About and FAQ
+                About and FAQ
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2 sm:pr-14">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2 sm:px-8">
               <TabsContent value="layout">
                 <LayoutSection onDone={done} />
               </TabsContent>
@@ -366,12 +334,6 @@ export function SettingsDialog({ trigger }: { trigger: ReactElement }) {
               </TabsContent>
             </div>
           </Tabs>
-          <Dialog.Close
-            aria-label="Close settings"
-            className="absolute top-3 right-3 flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-4.5" />
-          </Dialog.Close>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

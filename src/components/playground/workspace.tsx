@@ -1,16 +1,6 @@
 "use client";
 
 import {
-  BookOpen,
-  Bot,
-  Code2,
-  Files,
-  type LucideIcon,
-  MonitorPlay,
-  SquareTerminal,
-  TextQuote,
-} from "lucide-react";
-import {
   createContext,
   type ReactNode,
   useContext,
@@ -20,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Codicon, type CodiconName } from "@/components/icons/Codicon";
 import { usePlayground } from "@/context/playground-context";
 import { useFontZoom } from "@/hooks/use-font-zoom";
 import {
@@ -53,34 +44,34 @@ export interface PanelInfo {
   label: string;
   /** What it is for, shown in Settings. */
   about: string;
-  icon: LucideIcon;
+  icon: CodiconName;
 }
 
 const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
   files: {
     label: "Explorer",
     about: "The project's files and folders.",
-    icon: Files,
+    icon: "files",
   },
-  editor: { label: "Editor", about: "Where you write the code.", icon: Code2 },
-  output: { label: "Preview", about: "Your page, live.", icon: MonitorPlay },
+  editor: { label: "Editor", about: "Where you write the code.", icon: "code" },
+  output: { label: "Preview", about: "Your page, live.", icon: "open-preview" },
   console: {
     label: "Console",
     about: "Messages and errors from your page.",
-    icon: TextQuote,
+    icon: "debug-console",
   },
   terminal: {
     label: "Terminal",
     about: "A shell for your project: node, npm and more.",
-    icon: SquareTerminal,
+    icon: "terminal",
   },
   ai: {
     label: "Agent",
     about:
       "An AI helper that can edit a file. Your code is sent to Pollinations AI, so leave out passwords.",
-    icon: Bot,
+    icon: "chat-sparkle",
   },
-  theory: { label: "Theory", about: "Lesson notes next to the code.", icon: BookOpen },
+  theory: { label: "Theory", about: "Lesson notes next to the code.", icon: "book" },
 };
 
 const STORAGE_KEY = "playground:v4:layout";
@@ -160,7 +151,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const first = () => firstLayout(isWeb, window.innerWidth, window.innerHeight);
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
   const fullLayout = (next: LayoutChange) => {
-    const full = { ...DEFAULT_LAYOUT, ...next, size: { ...layout.size, ...next.size } };
+    const full = { ...DEFAULT_LAYOUT, ...next, size: layout.size };
     return isWeb ? full : programLayout(full);
   };
   // Saving starts once the stored layout is in, so defaults never overwrite it.
@@ -287,7 +278,7 @@ function DividerHandle({
 }) {
   const { layout, resize, toggleDock } = useWorkspace();
   const [active, setActive] = useState(false);
-  const { key, axis, sign, rest, restMin } = divider;
+  const { key, axis, sign, rest } = divider;
   const horizontal = axis === "x";
 
   /** Starts a change from what is on screen now. The result sets a new size in px,
@@ -298,13 +289,16 @@ function DividerHandle({
       .split(" ")
       .map(Number.parseFloat);
     const start = tracks[TRACK[key]];
-    const others = rest.reduce((sum, i) => sum + tracks[i], 0);
+    const room = rest.reduce(
+      (sum, [i, least]) => sum + Math.max(0, tracks[i] - least),
+      0,
+    );
     const min = key === "right" ? MIN_PX.group : MIN_PX[key];
     return (change: number) => {
       const size = start + change * sign;
       if (key !== "right" && size < Math.min(min, start) / 2) return false;
-      const px = Math.round(Math.max(min, Math.min(size, start + others - restMin)));
-      resize(key, key === "right" ? Math.min(0.9, px / (start + others)) : px);
+      const px = Math.round(Math.max(min, Math.min(size, start + room)));
+      resize(key, key === "right" ? px / (start + tracks[TRACK.main]) : px);
       return true;
     };
   }
@@ -591,14 +585,14 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
             All panels are closed. Pick one to start.
           </p>
           <div className="flex max-w-lg flex-wrap justify-center gap-2">
-            {ws.panels.map(({ id, label, icon: Icon }) => (
+            {ws.panels.map(({ id, label, icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => ws.open(id)}
                 className="flex h-10 items-center gap-2 rounded-md bg-panel px-3.5 text-[13px] shadow-panel outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Icon className="size-4 text-muted-foreground" />
+                <Codicon name={icon} className="text-muted-foreground" />
                 {label}
               </button>
             ))}

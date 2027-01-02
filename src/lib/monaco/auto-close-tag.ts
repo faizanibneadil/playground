@@ -24,9 +24,9 @@ export function registerAutoCloseTag(
     provideOnTypeFormattingEdits(model:any, position:any): languages.TextEdit[] {
       const lineContent = model.getLineContent(position.lineNumber);
       const before = lineContent.slice(0, position.column - 1);
-      if (before.endsWith("/")) return []; // self-closing "/>"
+      if (before.endsWith("/>")) return [];
 
-      const match = before.match(/<([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*)?$/);
+      const match = before.match(/<([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^<>]*)?>$/);
       if (!match) return [];
       const tagName = match[1];
       if (VOID_TAGS.has(tagName.toLowerCase())) return [];

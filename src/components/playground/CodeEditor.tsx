@@ -15,6 +15,7 @@ import { fontZoomStep } from "@/hooks/use-font-zoom";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
 import { EDITOR_FONT_FAMILY, lineHeightFor } from "@/lib/monaco/font";
+import { registerGrammars, setGrammarTheme } from "@/lib/monaco/grammars";
 import { trackEditorStatus } from "@/lib/monaco/status";
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
@@ -99,6 +100,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
     useEffect(() => {
       if (!monacoRef.current) return;
       applyMonacoTheme(monacoRef.current, theme);
+      setGrammarTheme(monacoRef.current, theme);
     }, [theme]);
 
     useEffect(() => {
@@ -191,6 +193,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           smoothScrolling: true,
           cursorBlinking: "smooth",
           cursorSmoothCaretAnimation: "on",
+          // With these the code starts where it does in VS Code.
+          glyphMargin: true,
           lineNumbersMinChars: 3,
           scrollbar: {
             verticalScrollbarSize: 10,
@@ -218,6 +222,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
         beforeMount={(monaco) => {
           // The theme may have changed while Monaco was loading.
           applyMonacoTheme(monaco, themeRef.current);
+          setGrammarTheme(monaco, themeRef.current);
+          registerGrammars(monaco, () => activeRef.current);
           const ts = monaco.languages.typescript;
           const compilerOptions = {
             target: ts.ScriptTarget.ESNext,

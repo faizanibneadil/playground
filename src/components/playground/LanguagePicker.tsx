@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePlayground } from "@/context/playground-context";
@@ -24,7 +24,7 @@ export function LanguagePicker() {
       <PopoverTrigger
         aria-label={`Language: ${lang.name}. Change language`}
         title={`${lang.name}: change language`}
-        className="flex h-6 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/10"
+        className="flex h-6 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] pointer-coarse:h-9 outline-none transition-colors hover:bg-(--toolbar-hover) focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-(--toolbar-hover)"
       >
         <LanguageIcon {...lang} className="size-4 text-[8px]" />
         <span className="max-sm:hidden">playground</span>
@@ -69,7 +69,7 @@ export function LanguagePicker() {
                   >
                     <LanguageIcon {...l} className="size-5 text-[10px]" />
                     <span className="min-w-0 flex-1 truncate">{l.name}</span>
-                    {active && <Check className="size-4 shrink-0 text-link" />}
+                    {active && <Codicon name="check" className="text-link" />}
                   </Link>
                 );
               })}

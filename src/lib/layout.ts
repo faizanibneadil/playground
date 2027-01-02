@@ -35,10 +35,8 @@ export interface Layout {
   size: Record<SizeKey, number>;
 }
 
-/** A change to a layout: what it leaves out is the default, or for a size what it was. */
-export type LayoutChange = Partial<Omit<Layout, "size">> & {
-  size?: Partial<Layout["size"]>;
-};
+/** A change to a layout: what it leaves out is the default. Sizes stay the user's. */
+export type LayoutChange = Partial<Omit<Layout, "size">>;
 
 export const PANEL_IDS: PanelId[] = [
   "files",
@@ -66,8 +64,8 @@ export const DEFAULT_LAYOUT: Layout = {
   size: { left: 300, right: 0.5, bottom: 292, aux: 300 },
 };
 
-/** Smallest sizes in px. Less room than that is shared out in proportion. */
-export const MIN_PX = { left: 170, aux: 170, bottom: 77, group: 170, upper: 70 };
+/** Smallest sizes in px, VS Code's. Less room than that is shared out in proportion. */
+export const MIN_PX = { left: 170, aux: 170, bottom: 77, group: 216, upper: 70 };
 
 /** How the workspace looks on the first visit. Side bars start closed where they
  * would leave the editor no room. */
@@ -102,13 +100,12 @@ export const PRESETS: { id: string; name: string; layout: LayoutChange }[] = [
     layout: {
       open: ["files", "editor", "output"],
       dock: { ...DEFAULT_LAYOUT.dock, output: "bottom" },
-      size: { bottom: 400 },
     },
   },
   {
     id: "lesson",
     name: "Lesson",
-    layout: { open: ["theory", "editor", "output"], size: { left: 440 } },
+    layout: { open: ["theory", "editor", "output"] },
   },
   {
     id: "preview",
@@ -219,13 +216,18 @@ export interface Divider {
   axis: "x" | "y";
   sign: 1 | -1;
   area: string;
-  /** The tracks that give way to it, and the px they keep. */
-  rest: number[];
-  restMin: number;
+  /** The tracks that give way to it, and the px each keeps. */
+  rest: [track: number, min: number][];
 }
 
 /** Each dock's own grid track, counted from 0 along its axis. */
-export const TRACK: Record<SizeKey, number> = { left: 0, right: 4, aux: 6, bottom: 2 };
+export const TRACK: Record<DockId, number> = {
+  left: 0,
+  main: 2,
+  right: 4,
+  aux: 6,
+  bottom: 2,
+};
 
 export interface Arrangement {
   columns: string;
@@ -260,37 +262,67 @@ export function arrange(layout: Layout, available: PanelId[]): Arrangement {
   const upper = main || right;
   const body = upper || bottom;
 
-  /** A dock's track: its px, or its share when they don't fit beside the rest. */
-  const track = (key: "left" | "aux" | "bottom", sum: number) =>
-    `min(calc(${size[key]}px * var(--scale-${key === "bottom" ? "y" : "x"}, 1)), ${+((size[key] / sum) * 100).toFixed(2)}%)`;
-
   // Without a body the last side bar takes the rest.
   const leftSized = left && (body || aux);
   const auxSized = aux && body;
-  const restMin = MIN_PX.group * (main && right ? 2 : 1);
-  const width = (leftSized ? size.left : 0) + (auxSized ? size.aux : 0) + restMin;
+  const groups = main && right ? 2 : 1;
+
+  const gaps = (leftSized ? 4 : 0) + (auxSized ? 4 : 0) + groups - 1;
+
+  const px = (n: number, axis: "x" | "y") => `calc(${n}px * var(--scale-${axis}, 1))`;
+  /** At least its px, or its share of them all where the window has less: 20 is more
+   * than the gaps ever take. */
+  const least = (n: number, all: number, axis: "x" | "y") =>
+    `min(${px(n, axis)}, ${+((n / (all + 20)) * 100).toFixed(2)}%)`;
+  const widths =
+    (leftSized ? MIN_PX.left : 0) +
+    (auxSized ? MIN_PX.aux : 0) +
+    (body ? MIN_PX.group * groups : MIN_PX.aux);
+  const rest = (n: number, fr = 1) => `minmax(${least(n, widths, "x")}, ${fr}fr)`;
 
   const share = +(size.right * 100).toFixed(2);
   const bodyColumns = !body
     ? [NONE, NONE, NONE]
     : main && right
-      ? [`minmax(0, ${100 - share}fr)`, "1px", `minmax(0, ${share}fr)`]
+      ? [rest(MIN_PX.group, 100 - share), "1px", rest(MIN_PX.group, share)]
       : right
-        ? [NONE, NONE, REST]
-        : [REST, NONE, NONE];
+        ? [NONE, NONE, rest(MIN_PX.group)]
+        : [rest(MIN_PX.group), NONE, NONE];
+  // In a smaller window the left side bar gives way first, then the right one, then
+  // the editor: VS Code's order.
   const columns = [
-    leftSized ? track("left", width) : left ? REST : NONE,
+    leftSized
+      ? `minmax(${least(MIN_PX.left, widths, "x")}, ${px(size.left, "x")})`
+      : left
+        ? REST
+        : NONE,
     leftSized ? GAP : NONE,
     ...bodyColumns,
     auxSized ? GAP : NONE,
-    auxSized ? track("aux", width) : aux ? REST : NONE,
+    auxSized
+      ? `clamp(${least(MIN_PX.aux, widths, "x")}, 100% - ${px(widths - MIN_PX.aux + gaps, "x")}, ${px(size.aux, "x")})`
+      : aux
+        ? rest(MIN_PX.aux)
+        : NONE,
   ];
+  const heights = MIN_PX.bottom + MIN_PX.upper;
   const rows = !bottom
     ? [REST, NONE, NONE]
     : upper
-      ? [REST, GAP, track("bottom", size.bottom + MIN_PX.upper)]
+      ? [
+          REST,
+          GAP,
+          `clamp(${least(MIN_PX.bottom, heights, "y")}, 100% - ${px(MIN_PX.upper + 4, "y")}, ${px(size.bottom, "y")})`,
+        ]
       : [NONE, NONE, REST];
 
+  const editors: Divider["rest"] =
+    groups === 2
+      ? [
+          [TRACK.main, MIN_PX.group],
+          [TRACK.right, MIN_PX.group],
+        ]
+      : [[right ? TRACK.right : TRACK.main, MIN_PX.group]];
   const dividers: Divider[] = [];
   if (leftSized)
     dividers.push({
@@ -298,8 +330,7 @@ export function arrange(layout: Layout, available: PanelId[]): Arrangement {
       axis: "x",
       sign: 1,
       area: "1 / 2 / -1 / auto",
-      rest: body ? [2, 4] : [6],
-      restMin,
+      rest: body ? editors : [[TRACK.aux, MIN_PX.aux]],
     });
   if (auxSized)
     dividers.push({
@@ -307,8 +338,8 @@ export function arrange(layout: Layout, available: PanelId[]): Arrangement {
       axis: "x",
       sign: -1,
       area: "1 / 6 / -1 / auto",
-      rest: [2, 4],
-      restMin,
+      // Once the editor is at its smallest, the left side bar gives way too.
+      rest: leftSized ? [...editors, [TRACK.left, MIN_PX.left]] : editors,
     });
   if (main && right)
     dividers.push({
@@ -316,8 +347,7 @@ export function arrange(layout: Layout, available: PanelId[]): Arrangement {
       axis: "x",
       sign: -1,
       area: "1 / 4",
-      rest: [2],
-      restMin: MIN_PX.group,
+      rest: [[TRACK.main, MIN_PX.group]],
     });
   if (upper && bottom)
     dividers.push({
@@ -325,8 +355,7 @@ export function arrange(layout: Layout, available: PanelId[]): Arrangement {
       axis: "y",
       sign: -1,
       area: "2 / 3 / auto / 6",
-      rest: [0],
-      restMin: MIN_PX.upper,
+      rest: [[0, MIN_PX.upper]],
     });
   return { columns: columns.join(" "), rows: rows.join(" "), areas, dividers };
 }

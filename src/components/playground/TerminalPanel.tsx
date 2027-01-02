@@ -5,7 +5,7 @@ import type { ITheme, Terminal } from "@xterm/xterm";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { type Theme, useTheme } from "@/context/theme-context";
-import { EDITOR_FONT_FAMILY, EDITOR_FONT_SIZE } from "@/lib/monaco/font";
+import { EDITOR_FONT_SIZE, TERMINAL_FONT_FAMILY } from "@/lib/monaco/font";
 import { resolveCssVar } from "@/lib/monaco/theme";
 import { usePlatform } from "@/lib/shortcuts";
 import { Session } from "@/lib/vivari/session";
@@ -86,15 +86,14 @@ export function TerminalPanel() {
       import("@xterm/xterm"),
       import("@xterm/addon-fit"),
       // xterm measures its cells once, with the font that is there.
-      document.fonts.load(`${EDITOR_FONT_SIZE}px ${EDITOR_FONT_FAMILY}`),
+      document.fonts.load(`${EDITOR_FONT_SIZE}px ${TERMINAL_FONT_FAMILY}`),
     ]);
     if (signal.aborted) return;
     const xterm = new Terminal({
       convertEol: true,
       cursorBlink: true,
-      fontFamily: EDITOR_FONT_FAMILY,
+      fontFamily: TERMINAL_FONT_FAMILY,
       fontSize: EDITOR_FONT_SIZE,
-      lineHeight: 1.15,
       // Readable on both backgrounds, whatever colour a program asks for.
       minimumContrastRatio: 4.5,
       scrollback: 5000,
@@ -177,8 +176,9 @@ export function TerminalPanel() {
   return (
     <section className="flex h-full min-w-0 flex-col" aria-label="Terminal">
       <PanelHeader id="terminal" />
-      <div className="min-h-0 flex-1 py-2 pl-3">
-        <div ref={host} className="h-full" />
+      <div className="min-h-0 flex-1 py-2 pl-5">
+        {/* Its own black would show at the edges when the page is zoomed. */}
+        <div ref={host} className="h-full [&_.xterm-viewport]:bg-transparent!" />
       </div>
     </section>
   );

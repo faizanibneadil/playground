@@ -3,13 +3,29 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "@/lib/utils";
 
-/** Shares the open delay between the tooltips inside it. */
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-  return <TooltipPrimitive.Provider delay={delay} {...props} />;
-}
+let lastKey = "";
+if (typeof window !== "undefined")
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      lastKey = e.key;
+    },
+    true,
+  );
 
-function Tooltip({ ...props }: TooltipPrimitive.Root.Props) {
-  return <TooltipPrimitive.Root {...props} />;
+/** Opens on hover, or when Tab brings the focus: not when a dialog or a menu that
+ * closes gives it back. */
+function Tooltip({ onOpenChange, ...props }: TooltipPrimitive.Root.Props) {
+  return (
+    <TooltipPrimitive.Root
+      onOpenChange={(open, details) => {
+        if (open && details.reason === "trigger-focus" && lastKey !== "Tab")
+          details.cancel();
+        else onOpenChange?.(open, details);
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
@@ -19,7 +35,8 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
 function TooltipContent({
   className,
   side = "top",
-  sideOffset = 4,
+  sideOffset = 3,
+  children,
   ...props
 }: TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "sideOffset">) {
@@ -33,14 +50,17 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "w-fit origin-(--transform-origin) rounded-md bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+            "w-fit max-w-xs rounded-sm border border-foreground/20 bg-(--hover-widget) bg-clip-padding px-2 py-0.5 text-xs leading-[19px] text-foreground shadow-(--widget-shadow)",
             className,
           )}
           {...props}
-        />
+        >
+          {children}
+          <TooltipPrimitive.Arrow className="size-1.5 rotate-45 border border-foreground/20 bg-(--hover-widget) bg-clip-padding data-[side=bottom]:-top-[4px] data-[side=bottom]:border-r-0 data-[side=bottom]:border-b-0 data-[side=left]:-right-[4px] data-[side=left]:border-b-0 data-[side=left]:border-l-0 data-[side=right]:-left-[4px] data-[side=right]:border-t-0 data-[side=right]:border-r-0 data-[side=top]:-bottom-[4px] data-[side=top]:border-t-0 data-[side=top]:border-l-0" />
+        </TooltipPrimitive.Popup>
       </TooltipPrimitive.Positioner>
     </TooltipPrimitive.Portal>
   );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+export { Tooltip, TooltipContent, TooltipTrigger };

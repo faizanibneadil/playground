@@ -1,7 +1,7 @@
 "use client";
 
-import { Settings } from "lucide-react";
 import type { ReactNode } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { SettingsDialog } from "./SettingsDialog";
@@ -15,9 +15,7 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Tooltip>
       {children}
-      <TooltipContent side="right" className="text-[13px] font-normal">
-        {label}
-      </TooltipContent>
+      <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -39,7 +37,7 @@ export function ActivityBar() {
         .filter(
           ({ id }) => id === "files" || id === "theory" || layout.dock[id] === "left",
         )
-        .map(({ id, label, icon: Icon }) => {
+        .map(({ id, label, icon }) => {
           const on = isVisible(id);
           return (
             <Hint key={id} label={label}>
@@ -47,12 +45,15 @@ export function ActivityBar() {
                 aria-label={label}
                 aria-pressed={on}
                 onClick={() => (on ? close(id) : open(id))}
-                className={cn(ITEM, on ? "text-foreground" : "text-muted-foreground")}
+                className={cn(ITEM, on ? "text-foreground" : "text-(--activity-off)")}
               >
                 <span
-                  className={cn(FILL, on ? "bg-accent" : "group-hover:bg-foreground/5")}
+                  className={cn(
+                    FILL,
+                    on ? "bg-(--activity-on)" : "group-hover:bg-(--activity-hover)",
+                  )}
                 >
-                  <Icon className="size-6" strokeWidth={1.5} />
+                  <Codicon name={icon} className="text-2xl leading-none" />
                 </span>
               </TooltipTrigger>
             </Hint>
@@ -63,10 +64,10 @@ export function ActivityBar() {
           trigger={
             <TooltipTrigger
               aria-label="Settings"
-              className={cn(ITEM, "mt-auto text-muted-foreground")}
+              className={cn(ITEM, "mt-auto text-(--activity-off)")}
             >
-              <span className={cn(FILL, "group-hover:bg-foreground/5")}>
-                <Settings className="size-6" strokeWidth={1.5} />
+              <span className={cn(FILL, "group-hover:bg-(--activity-hover)")}>
+                <Codicon name="settings-gear" className="text-2xl leading-none" />
               </span>
             </TooltipTrigger>
           }

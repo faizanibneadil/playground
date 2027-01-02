@@ -1,7 +1,7 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { Input } from "@/components/ui/input";
 import { usePlayground } from "@/context/playground-context";
 import { DEFAULT_PROJECT_NAME, sanitizeProjectNameInput } from "@/lib/slugify";
@@ -77,7 +77,10 @@ export function ProjectNameField({ className }: { className?: string }) {
       )}
     >
       <span className="truncate">{projectName}</span>
-      <Pencil className="absolute right-2 max-md:hidden size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+      <Codicon
+        name="edit"
+        className="absolute right-2 text-sm leading-none text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 max-md:hidden"
+      />
     </button>
   );
 }

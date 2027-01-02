@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Codicon } from "@/components/icons/Codicon";
 import { PlaygroundProvider } from "@/context/playground-context";
 import type { LanguageSeo } from "@/lib/language-seo";
 import { Playground } from "./Playground";
@@ -41,7 +41,7 @@ export function PlaygroundPage({
           aria-label="Close"
           className="float-right -mt-2 -mr-2 flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-4.5" />
+          <Codicon name="close" />
         </button>
         <h1 className="text-lg font-semibold tracking-tight">{seo.h1}</h1>
         <p className="mt-2 text-muted-foreground">{seo.intro}</p>
@@ -54,6 +54,23 @@ export function PlaygroundPage({
             </div>
           ))}
         </dl>
+        <p className="mt-5 text-xs text-muted-foreground">
+          Icons:{" "}
+          <a
+            href="https://github.com/microsoft/vscode-codicons"
+            className="text-link hover:underline"
+          >
+            Codicons
+          </a>{" "}
+          by Microsoft,{" "}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            className="text-link hover:underline"
+          >
+            CC BY 4.0
+          </a>
+          .
+        </p>
       </article>
     </>
   );

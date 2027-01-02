@@ -1,19 +1,10 @@
 "use client";
 
 import { ContextMenu } from "@base-ui/react/context-menu";
-import { ChevronRight, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import {
@@ -26,7 +17,9 @@ import {
   type TreeNode,
 } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
+import { MENU_ITEM, MENU_POPUP, MENU_SEPARATOR } from "./menu";
+import { PanelButton } from "./PanelButton";
+import { PanelHeader } from "./PanelHeader";
 
 type Draft =
   | { kind: "new-file" | "new-folder"; parent: string }
@@ -38,9 +31,12 @@ interface MenuTarget {
 }
 
 const NEW = [
-  { kind: "new-file", label: "New file", icon: FilePlus },
-  { kind: "new-folder", label: "New folder", icon: FolderPlus },
+  { kind: "new-file", label: "New file", icon: "new-file" },
+  { kind: "new-folder", label: "New folder", icon: "new-folder" },
 ] as const;
+
+/** A folder's arrow sits 3px further in than a file's icon. */
+const FOLDER_ICON = "-mr-[3px] ml-[3px]";
 
 /** VS Code's: a nested name starts 8px further in. */
 const indent = (depth: number) => depth * 8 + 8;
@@ -86,8 +82,8 @@ function NameInput({
   }
 
   return (
-    <div style={{ paddingLeft: indent(depth) }} className="pr-2">
-      <div className="flex h-5.5 items-center gap-1 pointer-coarse:h-10">
+    <div style={{ paddingLeft: indent(depth) }}>
+      <div className="flex h-5.5 items-center gap-1.5 pointer-coarse:h-10">
         {icon}
         <input
           ref={ref}
@@ -111,7 +107,7 @@ function NameInput({
             }
           }}
           className={cn(
-            "h-5.5 min-w-0 flex-1 border bg-editor px-1 text-[13px] text-foreground outline-none",
+            "h-5.5 min-w-0 flex-1 rounded-md border bg-(--input-fill) text-[13px] text-foreground outline-none",
             error ? "border-destructive" : "border-primary",
           )}
         />
@@ -131,7 +127,7 @@ function Branch({ depth, children }: { depth: number; children: ReactNode }) {
       <span
         aria-hidden
         style={{ left: indent(depth) + 8 }}
-        className="pointer-events-none absolute inset-y-0 w-px bg-foreground/15"
+        className="pointer-events-none absolute inset-y-0 w-px bg-(--tree-guide)"
       />
       {children}
     </ul>
@@ -155,6 +151,7 @@ export function FileExplorer() {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [menuTarget, setMenuTarget] = useState<MenuTarget>({ path: "", type: "root" });
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MenuTarget | null>(null);
   /** Folder last clicked in the tree — the header's New file/folder buttons create inside it. */
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
@@ -252,7 +249,7 @@ export function FileExplorer() {
         initial=""
         icon={
           isFolder ? (
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            <Codicon name="chevron-right" className={FOLDER_ICON} />
           ) : (
             <span className="size-4 shrink-0" />
           )
@@ -280,7 +277,7 @@ export function FileExplorer() {
             initial={node.name}
             icon={
               isFolder ? (
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                <Codicon name="chevron-right" className={FOLDER_ICON} />
               ) : (
                 <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
               )
@@ -303,7 +300,8 @@ export function FileExplorer() {
     }
 
     const isActive = node.path === state.activePath;
-    const isTarget = menuTarget.path === node.path && menuTarget.type !== "root";
+    const isTarget =
+      menuOpen && menuTarget.path === node.path && menuTarget.type !== "root";
 
     return (
       <li key={node.path} role="none">
@@ -337,18 +335,16 @@ export function FileExplorer() {
           }}
           style={{ paddingLeft: indent(depth) }}
           className={cn(
-            "flex h-5.5 w-full items-center gap-1 rounded-md pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
-            "hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
-            isActive ? "bg-accent text-foreground" : "text-foreground",
-            isTarget && !isActive && "bg-accent/50",
+            "flex h-5.5 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[13px] pointer-coarse:h-10 text-foreground outline-none",
+            "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+            isActive ? "bg-accent" : "hover:bg-(--row-hover)",
+            isTarget && "ring-1 ring-ring ring-inset",
           )}
         >
           {isFolder ? (
-            <ChevronRight
-              className={cn(
-                "size-4 shrink-0 text-muted-foreground transition-transform",
-                isOpen && "rotate-90",
-              )}
+            <Codicon
+              name={isOpen ? "chevron-down" : "chevron-right"}
+              className={FOLDER_ICON}
             />
           ) : (
             <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
@@ -365,8 +361,6 @@ export function FileExplorer() {
     );
   }
 
-  const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-selection data-[highlighted]:text-primary-foreground data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -377,39 +371,28 @@ export function FileExplorer() {
   return (
     <aside className="group/explorer flex h-full flex-col" aria-label="Explorer">
       <PanelHeader id="files" />
-      <div className="mx-[5px] flex h-7 shrink-0 items-center pr-1 pointer-coarse:h-10">
+      <div className="mx-[5px] flex h-7 shrink-0 items-center gap-0.5 pr-[3px] pointer-coarse:h-10">
         <button
           type="button"
           aria-expanded={projectOpen}
           onClick={() => setProjectOpen((open) => !open)}
-          className="flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md pl-1 text-left text-xs font-bold outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+          className="flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md pl-1.5 text-left text-xs font-semibold outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <ChevronRight
-            className={cn(
-              "size-4 shrink-0 transition-transform",
-              projectOpen && "rotate-90",
-            )}
-          />
+          <Codicon name={projectOpen ? "chevron-down" : "chevron-right"} />
           <span className="truncate">{state.projectName}</span>
         </button>
-        {NEW.map(({ kind, label, icon: Icon }) => (
-          <button
+        {NEW.map(({ kind, label, icon }) => (
+          <PanelButton
             key={kind}
-            type="button"
-            title={label}
-            aria-label={label}
+            icon={icon}
+            label={label}
             onClick={() => startCreate(kind, currentFolder())}
-            className={cn(
-              PANEL_BUTTON,
-              "opacity-0 group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100 pointer-coarse:opacity-100",
-            )}
-          >
-            <Icon className="size-4" />
-          </button>
+            className="opacity-0 group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100 pointer-coarse:opacity-100"
+          />
         ))}
       </div>
 
-      <ContextMenu.Root>
+      <ContextMenu.Root onOpenChange={setMenuOpen}>
         <ContextMenu.Trigger
           hidden={!projectOpen}
           className="min-h-0 flex-1 overflow-auto px-[5px] pb-1.5"
@@ -433,24 +416,22 @@ export function FileExplorer() {
         </ContextMenu.Trigger>
         <ContextMenu.Portal>
           <ContextMenu.Positioner className="z-50 outline-none">
-            <ContextMenu.Popup className="min-w-44 rounded-xl bg-popover p-1 shadow-pop outline-none">
+            <ContextMenu.Popup className={MENU_POPUP}>
               <ContextMenu.Item
-                className={menuItem}
+                className={MENU_ITEM}
                 onClick={() => startCreate("new-file", targetFolder)}
               >
-                <FilePlus className="size-3.5" />
                 New file
               </ContextMenu.Item>
               <ContextMenu.Item
-                className={menuItem}
+                className={MENU_ITEM}
                 onClick={() => startCreate("new-folder", targetFolder)}
               >
-                <FolderPlus className="size-3.5" />
                 New folder
               </ContextMenu.Item>
-              <div className="my-1 h-px bg-border" />
+              <div className={MENU_SEPARATOR} />
               <ContextMenu.Item
-                className={menuItem}
+                className={MENU_ITEM}
                 disabled={menuTarget.type === "root"}
                 onClick={() =>
                   setDraft({
@@ -460,21 +441,16 @@ export function FileExplorer() {
                   })
                 }
               >
-                <Pencil className="size-3.5" />
                 Rename
-                <span className="ml-auto text-xs opacity-70">F2</span>
+                <span className="ml-auto pl-10 opacity-60">F2</span>
               </ContextMenu.Item>
               <ContextMenu.Item
-                className={cn(
-                  menuItem,
-                  "text-destructive data-[highlighted]:text-primary-foreground",
-                )}
+                className={MENU_ITEM}
                 disabled={menuTarget.type === "root"}
                 onClick={() => setPendingDelete(menuTarget)}
               >
-                <Trash2 className="size-3.5" />
                 Delete
-                <span className="ml-auto text-xs opacity-70">Del</span>
+                <span className="ml-auto pl-10 opacity-60">Del</span>
               </ContextMenu.Item>
             </ContextMenu.Popup>
           </ContextMenu.Positioner>
@@ -484,33 +460,21 @@ export function FileExplorer() {
       <AlertDialog
         open={pendingDelete !== null}
         onOpenChange={(o) => !o && setPendingDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete {pendingDelete?.type === "folder" ? "folder" : "file"} “
-              {basename(pendingDelete?.path ?? "")}”?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete?.type === "folder"
-                ? "The folder and everything inside it will be removed."
-                : "This file will be removed from the project."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (pendingDelete) actions.deletePath(pendingDelete.path);
-                setPendingDelete(null);
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={
+          <>
+            Are you sure you want to delete{" "}
+            {pendingDelete?.type === "folder" && "the folder "}“
+            {basename(pendingDelete?.path ?? "")}”?
+          </>
+        }
+        description={
+          pendingDelete?.type === "folder"
+            ? "Everything inside it will be removed from the project too."
+            : "It will be removed from the project."
+        }
+        action="Delete"
+        onAction={() => pendingDelete && actions.deletePath(pendingDelete.path)}
+      />
     </aside>
   );
 }

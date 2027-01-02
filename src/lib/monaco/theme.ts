@@ -37,30 +37,16 @@ export function resolveCssVar(name: string): string {
   }
 }
 
-/** VS Code's colours where Monaco's built-in themes, which are VS Code's older
- * ones, differ. Everything else is inherited from those. */
-const CODE_COLORS: [string, string[]][] = [
-  ["--foreground", ["", "operator.sql"]],
-  ["--code-comment", ["comment"]],
-  ["--code-number", ["number"]],
-  ["--code-type", ["type", "type.identifier"]],
-  ["--code-string", ["string.sql"]],
-  ["--code-function", ["predefined.sql"]],
-];
-
 /** Defines/redefines a single "app" Monaco theme from the app's current
- * CSS custom properties and switches every mounted editor to it. Called
- * again on every theme toggle rather than pre-baking two static palettes,
+ * CSS custom properties and switches every mounted editor to it (the code's own
+ * colours are in grammars.ts). Called again on every theme toggle rather than pre-baking two static palettes,
  * since light/dark values live under the same variable names and can only
  * be read one mode at a time from the live DOM. */
 export function applyMonacoTheme(monaco: Monaco, mode: "dark" | "light") {
   monaco.editor.defineTheme("app", {
     base: mode === "dark" ? "vs-dark" : "vs",
     inherit: true,
-    rules: CODE_COLORS.flatMap(([name, tokens]) => {
-      const foreground = resolveCssVar(name).slice(1);
-      return tokens.map((token) => ({ token, foreground }));
-    }),
+    rules: [],
     colors: {
       "editor.background": resolveCssVar("--color-editor"),
       "editor.foreground": resolveCssVar("--foreground"),

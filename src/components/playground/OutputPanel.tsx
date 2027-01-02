@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  ChevronRight,
-  CircleAlert,
-  CircleX,
-  Info,
-  Loader2,
-  type LucideIcon,
-  RotateCw,
-} from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Codicon, type CodiconName } from "@/components/icons/Codicon";
 import { Button } from "@/components/ui/button";
 import { type ConsoleLogEntry, usePlayground } from "@/context/playground-context";
 import { basename } from "@/lib/project-files";
@@ -17,7 +9,8 @@ import { usePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { boot } from "@/lib/vivari/engine";
 import { useVmStatus } from "@/lib/vivari/session";
-import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
+import { PanelButton } from "./PanelButton";
+import { PanelHeader } from "./PanelHeader";
 
 /** Console entries longer than this are shortened, with a "Show more" button. */
 const LONG_ENTRY_CHARS = 5000;
@@ -28,15 +21,15 @@ const LONG_ENTRY_CHARS = 5000;
 
 const LEVEL_STYLES: Record<string, string> = {
   log: "text-foreground",
-  info: "text-code-type",
+  info: "text-link",
   warn: "bg-warning/10 text-foreground",
   error: "bg-destructive/10 text-destructive",
 };
-const LEVEL_ICON: Record<string, LucideIcon> = {
-  log: ChevronRight,
-  info: Info,
-  warn: CircleAlert,
-  error: CircleX,
+const LEVEL_ICON: Record<string, CodiconName> = {
+  log: "chevron-right",
+  info: "info",
+  warn: "warning",
+  error: "error",
 };
 
 /** A console message; very long ones start collapsed. */
@@ -86,7 +79,6 @@ export function ConsoleView({
         </p>
       )}
       {logs.map((entry) => {
-        const Icon = LEVEL_ICON[entry.level] ?? ChevronRight;
         return (
           <div
             key={entry.id}
@@ -95,9 +87,10 @@ export function ConsoleView({
               LEVEL_STYLES[entry.level] ?? "text-foreground",
             )}
           >
-            <Icon
+            <Codicon
+              name={LEVEL_ICON[entry.level] ?? "chevron-right"}
               className={cn(
-                "mt-[3px] size-3.5 shrink-0",
+                "mt-0.5",
                 entry.level === "log" && "text-muted-foreground",
                 entry.level === "warn" && "text-warning",
               )}
@@ -273,16 +266,12 @@ export function OutputPanel() {
             ))}
           </select>
         )}
-        <button
-          type="button"
+        <PanelButton
+          icon="refresh"
+          label="Refresh preview"
           onClick={() => load()}
           disabled={!ready}
-          title="Refresh preview"
-          aria-label="Refresh preview"
-          className={PANEL_BUTTON}
-        >
-          <RotateCw className="size-4" />
-        </button>
+        />
       </PanelHeader>
 
       <div className="relative min-h-0 flex-1">
@@ -322,7 +311,7 @@ export function OutputPanel() {
               role="status"
               className="absolute inset-0 flex items-center justify-center gap-2 p-6 text-[13px] text-muted-foreground"
             >
-              <Loader2 className="size-3.5 shrink-0 animate-spin" />
+              <Codicon name="loading" />
               {WAITING[status.phase]}
             </p>
           )
@@ -345,7 +334,7 @@ function Problem({
 }) {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-(--surface) p-6 text-center">
-      <CircleAlert className="size-6 text-warning" />
+      <Codicon name="warning" className="text-2xl leading-none text-warning" />
       <div>
         <p className="text-sm font-semibold text-foreground">{title}</p>
         <p className="mt-1 max-w-80 text-[13px] text-muted-foreground">{text}</p>

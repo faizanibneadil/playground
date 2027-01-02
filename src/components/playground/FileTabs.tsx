@@ -1,25 +1,24 @@
 "use client";
 
-import { X } from "lucide-react";
 import type { PointerEventHandler } from "react";
-import { LanguageIcon } from "@/components/icons/LanguageIcon";
+import { Codicon } from "@/components/icons/Codicon";
 import { usePlayground } from "@/context/playground-context";
-import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
 
 /** A tab as in VS Code. It never shrinks: the strip (PanelHeader) scrolls. The
  * open one has the colour of what is under it. */
-export const TAB =
-  "group relative flex h-full max-w-full shrink-0 items-center text-[13px]";
-export const TAB_ACTIVE = "tab-open text-foreground";
-export const TAB_INACTIVE = "text-muted-foreground hover:text-foreground";
+export const TAB = "group relative flex max-w-full shrink-0 items-center text-[13px]";
+export const TAB_ACTIVE = "tab-open h-full text-foreground";
+/** Leaves the line under the strip free. */
+export const TAB_INACTIVE = "mb-px h-[calc(100%-1px)] rounded-md hover:text-foreground";
+export const TAB_INACTIVE_FILE = "text-muted-foreground hover:bg-(--tab-hover)";
 export const TAB_BUTTON =
-  "flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset";
+  "flex h-full min-w-0 items-center gap-1.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset";
 /** Keeps its place while hidden, so a tab never changes width. */
 export const tabClose = (active: boolean) =>
   cn(
-    "mr-1.5 -ml-1 flex size-5 shrink-0 items-center justify-center rounded-md outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:size-7",
+    "mr-1.5 ml-1 flex size-5 shrink-0 items-center justify-center rounded-md outline-none hover:bg-(--toolbar-hover) focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:size-7",
     !active &&
       "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:invisible",
   );
@@ -46,7 +45,7 @@ export function FileTabs({
           <div
             key={path}
             data-active={active}
-            className={cn(TAB, active ? TAB_ACTIVE : TAB_INACTIVE)}
+            className={cn(TAB, active ? TAB_ACTIVE : cn(TAB_INACTIVE, TAB_INACTIVE_FILE))}
           >
             <button
               type="button"
@@ -61,9 +60,8 @@ export function FileTabs({
               onKeyDown={(e) => {
                 if (e.key === "Delete") actions.closeTab(path);
               }}
-              className={TAB_BUTTON}
+              className={cn(TAB_BUTTON, "pl-3")}
             >
-              <LanguageIcon {...iconForPath(path)} className="size-4 text-[8px]" />
               <span className="truncate">{basename(path)}</span>
             </button>
             {/* A tab list may only hold tabs; the keyboard has Delete. */}
@@ -75,7 +73,7 @@ export function FileTabs({
               onClick={() => actions.closeTab(path)}
               className={tabClose(active)}
             >
-              <X className="size-4" />
+              <Codicon name="close" />
             </button>
           </div>
         );

@@ -18,22 +18,43 @@ import {
 } from "../src/lib/layout.ts";
 import { sanitizeProjectNameInput } from "../src/lib/slugify.ts";
 
-/** The px a list of tracks gets in `total` px, worked out as the browser does. */
+/** The px a list of tracks gets in `total` px, worked out as the browser does: first
+ * every track's least, then the rest up to each one's most, then the shares. */
 function solve(tracks, total) {
-  const parts = tracks.match(/min\(calc\(.*?\)\), [\d.]+%\)|minmax\(.*?fr\)|\S+/g);
-  const px = parts.map((t) => {
-    if (t === "var(--gutter)") return 4;
-    const [size, share] = t.match(/calc\((\d+)px.*, ([\d.]+)%/)?.slice(1) ?? [];
-    return size
-      ? Math.min(+size, (total * share) / 100)
-      : t.includes("fr")
-        ? 0
-        : +t.slice(0, -2);
-  });
-  const fr = parts.map((t) => +(t.match(/([\d.]+)fr/)?.[1] ?? 0));
-  const left = total - px.reduce((a, b) => a + b, 0);
+  // Spaces between tracks are those outside brackets.
+  const parts = tracks
+    .replaceAll("var(--gutter)", "4px")
+    .replace(/ \* var\(--scale-\w, 1\)/g, "")
+    .match(/(?:[^\s()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))+/g);
+  const read = (t) =>
+    new Function(
+      "min",
+      "clamp",
+      "minmax",
+      `return ${t
+        .replaceAll("calc", "")
+        .replace(/([\d.]+)%/g, (_, n) => (n * total) / 100)
+        .replace(/([\d.]+)fr/g, '"$1"')
+        .replace(/(\d)px/g, "$1")}`,
+    )(
+      Math.min,
+      (low, n, high) => Math.max(low, Math.min(n, high)),
+      (low, high) => [low, high],
+    );
+  const sizes = parts.map((t) => [read(t)].flat());
+  const px = sizes.map(([low]) => low);
+  const left = () => total - px.reduce((a, b) => a + b, 0);
+  let growing = sizes.flatMap(([, high], i) => (high > px[i] ? [i] : []));
+  growing = growing.filter((i) => typeof sizes[i][1] === "number");
+  while (growing.length && left() > 0.01) {
+    const each = left() / growing.length;
+    for (const i of growing) px[i] = Math.min(sizes[i][1], px[i] + each);
+    growing = growing.filter((i) => px[i] < sizes[i][1]);
+  }
+  const fr = sizes.map(([, high]) => (typeof high === "string" ? +high : 0));
   const sum = fr.reduce((a, b) => a + b, 0);
-  return px.map((n, i) => n + (sum ? (left * fr[i]) / sum : 0));
+  const spare = left() + px.reduce((a, n, i) => a + (fr[i] ? n : 0), 0);
+  return px.map((n, i) => (fr[i] ? (spare * fr[i]) / sum : n));
 }
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} is not ${b}`);
 
@@ -81,15 +102,39 @@ test("every combination of open panels fills the screen at every width", () => {
     }
 });
 
-test("sizes are px while there is room, and shrink in proportion when there is not", () => {
+test("the left side bar gives way first, then the right one, then the editor", () => {
   const { columns, rows } = arrange(DEFAULT_LAYOUT, PANEL_IDS);
-  const wide = solve(columns, 1392);
-  assert.equal(wide[TRACK.left], 300);
-  assert.equal(wide[TRACK.aux], 300);
-  const narrow = solve(columns, 385);
-  near(narrow[TRACK.left], 150);
-  near(narrow[TRACK.aux], 150);
-  near(solve(rows, 181)[TRACK.bottom], 146);
+  const widths = (total) => {
+    const px = solve(columns, total);
+    return [px[TRACK.left], px[TRACK.main], px[TRACK.aux]];
+  };
+  assert.deepEqual(widths(1392), [300, 784, 300]);
+  // Nothing moves but the left one until it is at its smallest.
+  const [left, main, aux] = widths(760);
+  assert.ok(left < 300 && left > 170, `${left}`);
+  assert.ok(main >= 216 && main < 240, `${main}`);
+  assert.equal(aux, 300);
+  const tight = widths(650);
+  near(tight[0], 170);
+  assert.ok(tight[1] >= 216 && tight[2] < 300 && tight[2] > 170, `${tight}`);
+  const phone = widths(385);
+  for (const n of phone) assert.ok(n > 100, `${phone}`);
+  assert.equal(solve(rows, 620)[TRACK.bottom], 292);
+  near(solve(rows, 250)[TRACK.bottom], 176);
+});
+
+test("the right side bar can push the left one to its smallest", () => {
+  const { dividers } = arrange(DEFAULT_LAYOUT, PANEL_IDS);
+  const rest = (key) => dividers.find((d) => d.key === key).rest;
+  assert.deepEqual(rest("left"), [[TRACK.main, 216]]);
+  assert.deepEqual(rest("aux"), [
+    [TRACK.main, 216],
+    [TRACK.left, 170],
+  ]);
+});
+
+test("a preset has no sizes of its own, so the user's stay", () => {
+  for (const { id, layout } of PRESETS) assert.equal(layout.size, undefined, id);
 });
 
 test("moving a panel opens it in front of its new dock", () => {

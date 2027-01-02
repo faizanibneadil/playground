@@ -1,15 +1,16 @@
 "use client";
 
-import { ChevronRight, Sparkles } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Fragment, useRef } from "react";
+import { Codicon } from "@/components/icons/Codicon";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import { usePlayground } from "@/context/playground-context";
 import { iconForPath, monacoLanguageForPath } from "@/lib/languages";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { BrandMark } from "./BrandMark";
 import type { CodeEditorHandle } from "./CodeEditor";
-import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
+import { PanelButton } from "./PanelButton";
+import { PanelHeader } from "./PanelHeader";
 import { ShortcutKeys } from "./ShortcutKeys";
 import { useWorkspace } from "./workspace";
 
@@ -48,15 +49,11 @@ export function EditorPanel() {
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
       <PanelHeader id="editor">
         {canFormat && (
-          <button
-            type="button"
-            className={PANEL_BUTTON}
+          <PanelButton
+            icon="wand"
+            label="Format document (Shift+Alt+F)"
             onClick={() => void editorRef.current?.format()}
-            title="Format document (Shift+Alt+F)"
-            aria-label="Format document"
-          >
-            <Sparkles className="size-4" />
-          </button>
+          />
         )}
       </PanelHeader>
 
@@ -91,15 +88,15 @@ function Breadcrumbs({ path }: { path: string }) {
   return (
     <p
       title={path}
-      className="flex h-5.5 shrink-0 items-center gap-1 overflow-hidden px-4 text-[13px] whitespace-nowrap text-muted-foreground"
+      className="flex h-5.5 shrink-0 items-center overflow-hidden px-4 text-[13px] whitespace-nowrap text-foreground/80"
     >
       {folders.map((folder, i) => (
         <Fragment key={folders.slice(0, i + 1).join("/")}>
           <span className="truncate">{folder}</span>
-          <ChevronRight className="size-3.5 shrink-0" />
+          <Codicon name="chevron-right" />
         </Fragment>
       ))}
-      <LanguageIcon {...iconForPath(path)} className="size-4 text-[8px]" />
+      <LanguageIcon {...iconForPath(path)} className="mr-1.5 size-4 text-[8px]" />
       <span className="truncate">{name}</span>
     </p>
   );
