@@ -145,6 +145,35 @@
       .join("\n");
   }
 
+  // Every loop of the page's own scripts calls this (scripts/loop-guard.mjs). Only time
+  // without a pause counts, and none of it while a dialog is open.
+  const LOOP_MS = 3000;
+  let since = 0;
+  const pause = new MessageChannel();
+  pause.port1.onmessage = () => {
+    since = 0;
+  };
+  window.__vvLoop = () => {
+    const now = performance.now();
+    if (!since) {
+      since = now;
+      pause.port2.postMessage(0);
+    } else if (now - since > LOOP_MS) {
+      since = 0;
+      throw new Error(
+        "Endless loop stopped: it ran for 3 seconds without a pause. Check its condition.",
+      );
+    }
+  };
+  for (const name of ["alert", "confirm", "prompt"]) {
+    const dialog = window[name];
+    window[name] = (...args) => {
+      const answer = dialog.apply(window, args);
+      if (since) since = performance.now();
+      return answer;
+    };
+  }
+
   // In batches, not one message per call. The first after a quiet spell goes at
   // once, so what is printed just before an endless loop still arrives.
   const queue = [];

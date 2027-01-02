@@ -180,7 +180,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           automaticLayout: true,
           // Suggest/hover widgets render on <body>, so panel overflow can't clip them.
           fixedOverflowWidgets: true,
-          tabSize: 2,
+          tabSize: language === "python" ? 4 : 2,
           insertSpaces: true,
           wordWrap: wordWrap ? "on" : "off",
           readOnly,

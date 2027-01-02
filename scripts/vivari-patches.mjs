@@ -536,6 +536,15 @@ function toPreview(port, url) {
 
 /** sw.js: answers for the previewed pages. */
 export const SERVICE_WORKER = [
+  [
+    '  let outBody = resp.body ?? "";\n',
+    `  let outBody = resp.body ?? "";
+  if (typeof outBody === "string" && resp.bodyEncoding !== "base64") {
+    const guarded = loopGuard.guardResponse(outBody, respHeaders.get("content-type"), path);
+    if (guarded !== outBody) respHeaders.delete("content-length");
+    outBody = guarded;
+  }\n`,
+  ],
   // A previewed page's address doesn't name its port (see chobitsu.js), so what it asks
   // for can look like a file of this site: only our own folders go around Vivari.
   [

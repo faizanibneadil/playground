@@ -19,6 +19,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { build } from "esbuild";
 import { KERNEL, SERVICE_WORKER, WORKER } from "./vivari-patches.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,9 +57,18 @@ for (const [name, pairs] of [
   );
   writeFileSync(file, patchAll(read(file), pairs));
 }
+const loopGuard = await build({
+  entryPoints: [path.join(root, "scripts", "loop-guard.mjs")],
+  bundle: true,
+  minify: true,
+  format: "iife",
+  globalName: "loopGuard",
+  write: false,
+});
 writeFileSync(
   path.join(pub, "sw.js"),
-  patchAll(read(vivari, "assets", "sw.js"), SERVICE_WORKER),
+  loopGuard.outputFiles[0].text +
+    patchAll(read(vivari, "assets", "sw.js"), SERVICE_WORKER),
 );
 // The names don't tell our changes, so the folder does: browsers keep these for good.
 const hash = createHash("sha256");
