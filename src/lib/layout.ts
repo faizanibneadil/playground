@@ -1,14 +1,13 @@
 /**
  * Where every panel sits. The workspace is always exactly one screen: a CSS
- * grid of docks whose tracks are shares of the screen, so it fits any width and
- * never scrolls sideways.
+ * grid of docks, as in VS Code, the same at every width.
  *
  *   left | main | right | aux
  *        | bottom       |
  *
- * As in VS Code: left is the side bar (one view at a time, chosen in the
- * activity bar), main and right the editor groups, bottom the panel, aux the
- * secondary side bar. Panels sharing another dock become tabs. `arrange` turns a layout into grid
+ * left is the side bar (one view at a time, chosen in the activity bar), main
+ * and right the editor groups, bottom the panel, aux the secondary side bar.
+ * Panels sharing another dock become tabs. `arrange` turns a layout into grid
  * tracks; panels are placed by grid-area only, so moving one never remounts
  * it (the preview, the editor and a running program keep their state).
  */
@@ -24,23 +23,22 @@ export type PanelId =
 
 export type DockId = "left" | "main" | "right" | "bottom" | "aux";
 
-/** columns: docks side by side. stacked: portrait tablets, editor over
- * preview. pair: phones, at most two panels. */
-export type LayoutMode = "columns" | "stacked" | "pair";
-
-export type SizeKey = "left" | "right" | "stack" | "bottom" | "aux" | "pair";
+/** The docks that have a size of their own; main gets the rest. */
+export type SizeKey = Exclude<DockId, "main">;
 
 export interface Layout {
   dock: Record<PanelId, DockId>;
   open: PanelId[];
   /** The visible tab of a dock; the first open panel when missing. */
   front: Partial<Record<DockId, PanelId>>;
-  /** Shares (0 to 1) of the workspace; right and stack: of what the side bars
-   * and the bottom panel leave. */
+  /** px; right is the second editor group's share (0 to 1) of both. */
   size: Record<SizeKey, number>;
-  /** Phones: the one or two panels on screen, in order. */
-  pair: PanelId[];
 }
+
+/** A change to a layout: what it leaves out is the default, or for a size what it was. */
+export type LayoutChange = Partial<Omit<Layout, "size">> & {
+  size?: Partial<Layout["size"]>;
+};
 
 export const PANEL_IDS: PanelId[] = [
   "files",
@@ -58,20 +56,40 @@ export const DEFAULT_LAYOUT: Layout = {
     files: "left",
     theory: "left",
     editor: "main",
-    output: "right",
+    output: "aux",
     terminal: "bottom",
     console: "bottom",
     ai: "aux",
   },
-  // Without the Agent, so that the editor and the preview both stay wide.
-  open: ["files", "editor", "output", "terminal", "console"],
+  open: ["files", "editor", "output", "terminal", "console", "ai"],
   front: {},
-  size: { left: 0.2, right: 0.5, stack: 0.45, bottom: 0.3, aux: 0.22, pair: 0.45 },
-  pair: ["editor", "output"],
+  size: { left: 300, right: 0.5, bottom: 292, aux: 300 },
 };
 
-/** One-click arrangements. Each replaces docks and open panels, not sizes. */
-export const PRESETS: { id: string; name: string; layout: Partial<Layout> }[] = [
+/** Smallest sizes in px. Less room than that is shared out in proportion. */
+export const MIN_PX = { left: 170, aux: 170, bottom: 77, group: 170, upper: 70 };
+
+/** How the workspace looks on the first visit. Side bars start closed where they
+ * would leave the editor no room. */
+export function firstLayout(web: boolean, width: number, height: number): Layout {
+  const between = (min: number, n: number, max: number) =>
+    Math.round(Math.min(max, Math.max(min, n)));
+  const layout: Layout = {
+    ...DEFAULT_LAYOUT,
+    size: {
+      ...DEFAULT_LAYOUT.size,
+      left: between(MIN_PX.left, width / 4, 300),
+      bottom: between(MIN_PX.bottom, height / 3, 292),
+      // The preview needs more room than the Agent alone.
+      aux: between(MIN_PX.aux, width * (web ? 0.36 : 0.25), web ? width : 300),
+    },
+  };
+  if (width < 768) layout.open = ["editor", "terminal", "console"];
+  return web ? layout : programLayout(layout);
+}
+
+/** One-click arrangements. */
+export const PRESETS: { id: string; name: string; layout: LayoutChange }[] = [
   { id: "standard", name: "Standard", layout: {} },
   {
     id: "code",
@@ -84,16 +102,13 @@ export const PRESETS: { id: string; name: string; layout: Partial<Layout> }[] = 
     layout: {
       open: ["files", "editor", "output"],
       dock: { ...DEFAULT_LAYOUT.dock, output: "bottom" },
-      size: { ...DEFAULT_LAYOUT.size, bottom: 0.45 },
+      size: { bottom: 400 },
     },
   },
   {
     id: "lesson",
     name: "Lesson",
-    layout: {
-      open: ["theory", "editor", "output"],
-      size: { ...DEFAULT_LAYOUT.size, left: 0.34 },
-    },
+    layout: { open: ["theory", "editor", "output"], size: { left: 440 } },
   },
   {
     id: "preview",
@@ -106,12 +121,7 @@ export const PRESETS: { id: string; name: string; layout: Partial<Layout> }[] = 
   {
     id: "agent",
     name: "Code with Agent",
-    layout: { open: ["editor", "output", "ai"] },
-  },
-  {
-    id: "everything",
-    name: "Everything",
-    layout: { open: [...DEFAULT_LAYOUT.open, "ai"] },
+    layout: { open: ["editor", "output", "ai"], front: { aux: "ai" } },
   },
   { id: "focus", name: "Editor only", layout: { open: ["editor"] } },
 ];
@@ -119,18 +129,18 @@ export const PRESETS: { id: string; name: string; layout: Partial<Layout> }[] = 
 /** A layout for programs, which have no preview or console: the terminal takes
  * the preview's place, unless it already has one of its own. */
 export function programLayout(layout: Layout): Layout {
-  const { open, dock, pair } = layout;
-  const standIn =
-    open.includes("output") && (!open.includes("terminal") || dock.output === "main");
+  const { dock, front } = layout;
+  const preview = layout.open.includes("output");
+  // The Agent that was only a tab behind the preview doesn't stay behind alone.
+  const open = layout.open.filter(
+    (id) => id !== "ai" || !preview || dock.ai !== dock.output || front[dock.ai] === "ai",
+  );
+  if (!preview || (open.includes("terminal") && dock.output !== "main"))
+    return { ...layout, open };
   return {
     ...layout,
-    open: standIn ? [...new Set<PanelId>([...open, "terminal"])] : open,
-    dock: standIn ? { ...dock, terminal: dock.output } : dock,
-    pair: [
-      ...new Set(
-        pair.map((id) => (id === "output" || id === "console" ? "terminal" : id)),
-      ),
-    ],
+    open: [...new Set<PanelId>([...open, "terminal"])],
+    dock: { ...dock, terminal: dock.output },
   };
 }
 
@@ -140,8 +150,6 @@ const isPanel = (v: unknown): v is PanelId => PANEL_IDS.includes(v as PanelId);
 export function sanitizeLayout(raw: unknown): Layout {
   const d = DEFAULT_LAYOUT;
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Layout>;
-  const list = (v: unknown, fallback: PanelId[]) =>
-    Array.isArray(v) ? [...new Set(v.filter(isPanel))] : fallback;
   const dock = { ...d.dock };
   for (const id of PANEL_IDS) {
     const to = r.dock?.[id];
@@ -150,22 +158,17 @@ export function sanitizeLayout(raw: unknown): Layout {
   const size = { ...d.size };
   for (const key of Object.keys(size) as SizeKey[]) {
     const n = r.size?.[key];
-    if (typeof n === "number" && n > 0 && n < 1) size[key] = n;
+    if (typeof n !== "number" || !Number.isFinite(n)) continue;
+    if (key === "right" ? n > 0 && n < 1 : n >= MIN_PX[key]) size[key] = n;
   }
   const front: Layout["front"] = {};
   for (const id of DOCK_IDS) if (isPanel(r.front?.[id])) front[id] = r.front[id];
   // The side bar has room for one view.
   let inSideBar = 0;
-  const open = list(r.open, d.open).filter(
-    (id) => dock[id] !== "left" || inSideBar++ === 0,
-  );
-  return {
-    dock,
-    size,
-    front,
-    open,
-    pair: list(r.pair, d.pair).slice(0, 2),
-  };
+  const open = (
+    Array.isArray(r.open) ? [...new Set(r.open.filter(isPanel))] : d.open
+  ).filter((id) => dock[id] !== "left" || inSideBar++ === 0);
+  return { dock, size, front, open };
 }
 
 export const inDock = (layout: Layout, dock: DockId, available: PanelId[]) =>
@@ -177,14 +180,7 @@ export function frontOf(layout: Layout, dock: DockId, available: PanelId[]) {
   return front && panels.includes(front) ? front : panels[0];
 }
 
-export function openPanel(layout: Layout, id: PanelId, mode: LayoutMode): Layout {
-  if (mode === "pair") {
-    if (layout.pair.includes(id)) return layout;
-    // Keep the editor (else the newest panel) beside the one being opened.
-    const keep = layout.pair.includes("editor") ? "editor" : layout.pair.at(-1);
-    const pair = keep ? [keep, id] : [id];
-    return { ...layout, pair: id === "editor" ? pair.reverse() : pair };
-  }
+export function openPanel(layout: Layout, id: PanelId): Layout {
   const dock = layout.dock[id];
   // The side bar shows one view: a new one takes the place of the last.
   const others = layout.open.filter(
@@ -197,10 +193,8 @@ export function openPanel(layout: Layout, id: PanelId, mode: LayoutMode): Layout
   };
 }
 
-export function closePanel(layout: Layout, id: PanelId, mode: LayoutMode): Layout {
-  return mode === "pair"
-    ? { ...layout, pair: layout.pair.filter((p) => p !== id) }
-    : { ...layout, open: layout.open.filter((p) => p !== id) };
+export function closePanel(layout: Layout, id: PanelId): Layout {
+  return { ...layout, open: layout.open.filter((p) => p !== id) };
 }
 
 /** Hides a whole dock, or brings its panels back with the last one in front. */
@@ -211,29 +205,27 @@ export function toggleDock(layout: Layout, dock: DockId, available: PanelId[]): 
   const last = layout.front[dock];
   const front = last && members.includes(last) ? last : members[0];
   if (!front) return layout;
-  const all = { ...layout, open: [...layout.open, ...members] };
-  return openPanel(all, front, "columns");
+  return openPanel({ ...layout, open: [...layout.open, ...members] }, front);
 }
 
-export function movePanel(
-  layout: Layout,
-  id: PanelId,
-  dock: DockId,
-  mode: LayoutMode = "columns",
-): Layout {
-  return openPanel({ ...layout, dock: { ...layout.dock, [id]: dock } }, id, mode);
+export function movePanel(layout: Layout, id: PanelId, dock: DockId): Layout {
+  return openPanel({ ...layout, dock: { ...layout.dock, [id]: dock } }, id);
 }
 
-/** A draggable divider: which share it changes, along which axis, and
- * whether dragging right/down makes that share bigger (1) or smaller (-1). */
+/** A draggable divider: which size it changes, along which axis, and whether
+ * dragging right/down makes that bigger (1) or smaller (-1). */
 export interface Divider {
   key: SizeKey;
   axis: "x" | "y";
   sign: 1 | -1;
   area: string;
-  /** The tracks its share is of (slice indexes); all of them when missing. */
-  tracks?: [number, number];
+  /** The tracks that give way to it, and the px they keep. */
+  rest: number[];
+  restMin: number;
 }
+
+/** Each dock's own grid track, counted from 0 along its axis. */
+export const TRACK: Record<SizeKey, number> = { left: 0, right: 4, aux: 6, bottom: 2 };
 
 export interface Arrangement {
   columns: string;
@@ -243,145 +235,98 @@ export interface Arrangement {
   dividers: Divider[];
 }
 
-/** Smallest track in px, and the largest share one may take. */
-export const MIN_PX: Record<SizeKey, number> = {
-  left: 170,
-  right: 180,
-  stack: 110,
-  bottom: 96,
-  aux: 170,
-  pair: 90,
-};
-export const MAX_SHARE: Record<SizeKey, number> = {
-  left: 0.4,
-  right: 0.8,
-  stack: 0.75,
-  bottom: 0.75,
-  aux: 0.4,
-  pair: 0.8,
-};
-
 const GAP = "var(--gutter)";
 const NONE = "0px";
 const REST = "minmax(0, 1fr)";
 
-export function arrange(
-  layout: Layout,
-  mode: LayoutMode,
-  available: PanelId[],
-  /** Phones held sideways put the two panels next to each other. */
-  landscape = false,
-): Arrangement {
-  const percent = (n: number) => +(n * 100).toFixed(2);
-  /** A dock's track; `beside` are tracks its share doesn't count. */
-  const share = (key: SizeKey, beside: string[] = []): string => {
-    const of = (n: number) =>
-      beside.length
-        ? `calc((100% - ${beside.join(" - ")}) * ${+n.toFixed(4)})`
-        : `${percent(n)}%`;
-    return `clamp(min(calc(${MIN_PX[key]}px * var(--map-scale, 1)), ${of(0.45)}), ${of(layout.size[key])}, ${of(MAX_SHARE[key])})`;
-  };
+const PLACE: Record<DockId, string> = {
+  left: "1 / 1 / -1 / auto",
+  main: "1 / 3",
+  right: "1 / 5",
+  bottom: "3 / 3 / auto / 6",
+  aux: "1 / 7 / -1 / auto",
+};
 
-  if (mode === "pair") {
-    const [a, b] = layout.pair.filter((id) => available.includes(id));
-    const tracks = b ? `${REST} ${GAP} ${share("pair")}` : `${REST} ${NONE} ${NONE}`;
-    const areas: Arrangement["areas"] = {};
-    if (a) areas[a] = "1 / 1";
-    if (b) areas[b] = landscape ? "1 / 3" : "3 / 1";
-    return {
-      columns: landscape ? tracks : REST,
-      rows: landscape ? REST : tracks,
-      areas,
-      dividers: b
-        ? [
-            {
-              key: "pair",
-              axis: landscape ? "x" : "y",
-              sign: -1,
-              area: landscape ? "1 / 2" : "2 / 1",
-            },
-          ]
-        : [],
-    };
-  }
-
+export function arrange(layout: Layout, available: PanelId[]): Arrangement {
+  const { size } = layout;
   const areas: Arrangement["areas"] = {};
-  const dividers: Divider[] = [];
-  const stacked = mode === "stacked";
-  // Columns: left | main | right | aux. Portrait tablets have right under main.
-  const auxColumn = stacked ? 5 : 7;
-  const place: Record<DockId, string> = {
-    left: "1 / 1 / -1 / auto",
-    main: "1 / 3",
-    right: stacked ? "3 / 3" : "1 / 5",
-    bottom: stacked ? "5 / 3" : "3 / 3 / auto / 6",
-    aux: `1 / ${auxColumn} / -1 / auto`,
-  };
   const on = {} as Record<DockId, boolean>;
   for (const dock of DOCK_IDS) {
     const id = frontOf(layout, dock, available);
     on[dock] = !!id;
-    if (id) areas[id] = place[dock];
+    if (id) areas[id] = PLACE[dock];
   }
   const { left, main, right, bottom, aux } = on;
   const upper = main || right;
   const body = upper || bottom;
 
-  /** Two docks along one axis; an empty one gives up its track. */
-  const pairOf = (a: boolean, b: boolean, size: string) =>
-    b
-      ? a
-        ? `${REST} ${GAP} ${size}`
-        : `${NONE} ${NONE} ${REST}`
-      : `${a ? REST : NONE} ${NONE} ${NONE}`;
+  /** A dock's track: its px, or its share when they don't fit beside the rest. */
+  const track = (key: "left" | "aux" | "bottom", sum: number) =>
+    `min(calc(${size[key]}px * var(--scale-${key === "bottom" ? "y" : "x"}, 1)), ${+((size[key] / sum) * 100).toFixed(2)}%)`;
 
-  const sides = [left && share("left"), aux && share("aux")].filter((s) => s !== false);
-  const leftTracks = left
-    ? body || aux
-      ? `${share("left")} ${GAP}`
-      : `${REST} ${NONE}`
-    : `${NONE} ${NONE}`;
-  const auxTracks = aux
-    ? body
-      ? `${GAP} ${share("aux")}`
-      : `${NONE} ${REST}`
-    : `${NONE} ${NONE}`;
-  const bodyColumns = stacked
-    ? body
-      ? REST
-      : NONE
-    : pairOf(main || (bottom && !right), right, share("right", sides));
-  const under = bottom ? [share("bottom")] : [];
-  const upperRows = stacked ? pairOf(main, right, share("stack", under)) : REST;
+  // Without a body the last side bar takes the rest.
+  const leftSized = left && (body || aux);
+  const auxSized = aux && body;
+  const restMin = MIN_PX.group * (main && right ? 2 : 1);
+  const width = (leftSized ? size.left : 0) + (auxSized ? size.aux : 0) + restMin;
+
+  const share = +(size.right * 100).toFixed(2);
+  const bodyColumns = !body
+    ? [NONE, NONE, NONE]
+    : main && right
+      ? [`minmax(0, ${100 - share}fr)`, "1px", `minmax(0, ${share}fr)`]
+      : right
+        ? [NONE, NONE, REST]
+        : [REST, NONE, NONE];
+  const columns = [
+    leftSized ? track("left", width) : left ? REST : NONE,
+    leftSized ? GAP : NONE,
+    ...bodyColumns,
+    auxSized ? GAP : NONE,
+    auxSized ? track("aux", width) : aux ? REST : NONE,
+  ];
   const rows = !bottom
-    ? upper || !stacked
-      ? `${upperRows} ${NONE} ${NONE}`
-      : REST
+    ? [REST, NONE, NONE]
     : upper
-      ? `${upperRows} ${GAP} ${share("bottom")}`
-      : `${stacked ? `${NONE} ${NONE} ` : ""}${NONE} ${NONE} ${REST}`;
+      ? [REST, GAP, track("bottom", size.bottom + MIN_PX.upper)]
+      : [NONE, NONE, REST];
 
-  if (left && (body || aux))
-    dividers.push({ key: "left", axis: "x", sign: 1, area: "1 / 2 / -1 / auto" });
-  if (aux && body)
+  const dividers: Divider[] = [];
+  if (leftSized)
+    dividers.push({
+      key: "left",
+      axis: "x",
+      sign: 1,
+      area: "1 / 2 / -1 / auto",
+      rest: body ? [2, 4] : [6],
+      restMin,
+    });
+  if (auxSized)
     dividers.push({
       key: "aux",
       axis: "x",
       sign: -1,
-      area: `1 / ${auxColumn - 1} / -1 / auto`,
+      area: "1 / 6 / -1 / auto",
+      rest: [2, 4],
+      restMin,
     });
   if (main && right)
-    dividers.push(
-      stacked
-        ? { key: "stack", axis: "y", sign: -1, area: "2 / 3", tracks: [0, 3] }
-        : { key: "right", axis: "x", sign: -1, area: "1 / 4", tracks: [2, 5] },
-    );
+    dividers.push({
+      key: "right",
+      axis: "x",
+      sign: -1,
+      area: "1 / 4",
+      rest: [2],
+      restMin: MIN_PX.group,
+    });
   if (upper && bottom)
     dividers.push({
       key: "bottom",
       axis: "y",
       sign: -1,
-      area: stacked ? "4 / 3" : "2 / 3 / auto / 6",
+      area: "2 / 3 / auto / 6",
+      rest: [0],
+      restMin: MIN_PX.upper,
     });
-  return { columns: `${leftTracks} ${bodyColumns} ${auxTracks}`, rows, areas, dividers };
+  return { columns: columns.join(" "), rows: rows.join(" "), areas, dividers };
 }

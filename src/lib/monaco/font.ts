@@ -4,5 +4,5 @@
  * so it's a literal stack rather than a CSS var().
  */
 export const EDITOR_FONT_FAMILY = '"JetBrains Mono", Menlo, Monaco, monospace';
-export const EDITOR_FONT_SIZE = 13;
-export const lineHeightFor = (fontSize: number) => Math.round(fontSize * 1.6);
+export const EDITOR_FONT_SIZE = 14;
+export const lineHeightFor = (fontSize: number) => Math.round(fontSize * 1.35);

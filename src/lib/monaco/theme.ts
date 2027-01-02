@@ -37,32 +37,15 @@ export function resolveCssVar(name: string): string {
   }
 }
 
-/** VS Code's default theme (see globals.css) in Monaco's token names. Monaco's
- * own themes are VS Code's older ones, so none of their rules are inherited. */
+/** VS Code's colours where Monaco's built-in themes, which are VS Code's older
+ * ones, differ. Everything else is inherited from those. */
 const CODE_COLORS: [string, string[]][] = [
-  ["--foreground", ["", "delimiter", "operator", "identifier", "attribute.value.html"]],
+  ["--foreground", ["", "operator.sql"]],
   ["--code-comment", ["comment"]],
-  ["--code-keyword", ["keyword", "string.escape", "operator.sql", "keyword.operator"]],
-  [
-    "--code-constant",
-    [
-      "number",
-      "constant",
-      "attribute.name",
-      "attribute.value.css",
-      "attribute.value.number",
-      "attribute.value.unit",
-      "attribute.value.hex",
-      "variable.predefined",
-      "keyword.json",
-      "string.link",
-    ],
-  ],
-  ["--code-type", ["type", "variable", "namespace", "annotation"]],
-  // Monaco calls Python's quotes escapes.
-  ["--code-string", ["string", "string.escape.python", "regexp", "attribute.value"]],
-  ["--code-tag", ["tag", "metatag", "string.key.json", "string.quote"]],
-  ["--code-function", ["predefined"]],
+  ["--code-number", ["number"]],
+  ["--code-type", ["type", "type.identifier"]],
+  ["--code-string", ["string.sql"]],
+  ["--code-function", ["predefined.sql"]],
 ];
 
 /** Defines/redefines a single "app" Monaco theme from the app's current
@@ -73,7 +56,7 @@ const CODE_COLORS: [string, string[]][] = [
 export function applyMonacoTheme(monaco: Monaco, mode: "dark" | "light") {
   monaco.editor.defineTheme("app", {
     base: mode === "dark" ? "vs-dark" : "vs",
-    inherit: false,
+    inherit: true,
     rules: CODE_COLORS.flatMap(([name, tokens]) => {
       const foreground = resolveCssVar(name).slice(1);
       return tokens.map((token) => ({ token, foreground }));
@@ -84,11 +67,6 @@ export function applyMonacoTheme(monaco: Monaco, mode: "dark" | "light") {
       "editorGutter.background": resolveCssVar("--color-editor-gutter"),
       "editorLineNumber.foreground": resolveCssVar("--code-line-number"),
       "editorLineNumber.activeForeground": resolveCssVar("--code-line-number-active"),
-      "editor.lineHighlightBackground": resolveCssVar("--code-line"),
-      "editor.selectionBackground": resolveCssVar("--code-selection"),
-      "editor.wordHighlightBackground": resolveCssVar("--code-same-word"),
-      "editor.wordHighlightStrongBackground": resolveCssVar("--code-same-word"),
-      "editor.selectionHighlightBackground": resolveCssVar("--code-same-word"),
       "editorWidget.background": resolveCssVar("--color-popover"),
       "editorWidget.border": resolveCssVar("--color-border"),
       "editorHoverWidget.background": resolveCssVar("--color-popover"),

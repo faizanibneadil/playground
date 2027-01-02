@@ -6,87 +6,74 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ---------------------------------------------------------------------
- * Design tokens: VS Code's default themes, "Light 2026" and "Dark 2026"
+ * Design tokens: VS Code's own "Light Modern" and "Dark Modern" themes
  * (microsoft/vscode, extensions/theme-defaults). Names on the right are
  * the theme keys each value comes from.
  * ------------------------------------------------------------------- */
 :root {
   --topbar: 35px;
-  /* The line between two panels. The dividers live in it. */
-  --gutter: 1px;
+  /* Between two cards. The dividers live in it. */
+  --gutter: 4px;
 
-  --background: #fafafd; /* sideBar, panel, titleBar, statusBar, tab.inactive */
-  --foreground: #202020;
+  --background: #f8f8f8; /* sideBar, panel, titleBar, statusBar */
+  --foreground: #3b3b3b;
   --card: #ffffff; /* editor, tab.active */
-  --popover: #fafafd; /* menu, quickInput, notifications */
-  --muted: #fafafd;
-  --muted-foreground: #606060; /* descriptionForeground */
-  --accent: #e7e7e9; /* list.inactiveSelection, on the side bar */
-  --selection: #0069cc1a; /* menu.selection */
-  --primary: #0069cc; /* button */
+  --popover: #ffffff;
+  --muted: #f8f8f8;
+  --muted-foreground: #616161; /* tab.inactiveForeground */
+  --accent: #e4e6f1; /* list.inactiveSelection */
+  --selection: #005fb8; /* menu.selection, quickInputList.focus */
+  --primary: #005fb8; /* button, tab.activeBorderTop */
   --primary-foreground: #ffffff;
-  --link: #0069cc; /* textLink */
-  --destructive: #ad0707; /* errorForeground */
+  --link: #005fb8; /* textLink */
+  --destructive: #b01011; /* list.errorForeground */
   --success: #007100;
-  --warning: #667309; /* list.warningForeground */
-  --border: #f0f1f2; /* sideBar.border, panel.border, tab.border */
-  --input: #d8d8d8; /* commandCenter.border, quickInput.border */
-  --ring: #0069cc; /* focusBorder */
+  --warning: #bf8803; /* editorWarning.foreground: icons, not text */
+  --border: #e5e5e5; /* also connectedTabsBackground */
+  --card-edge: #e5e5e5; /* modernActivityBar.border */
+  --input: #cecece;
+  --ring: #005fb8; /* focusBorder */
   --scrim: rgb(0 0 0 / 30%);
-  --tab-active: #000000; /* tab.activeBorderTop, panelTitle.activeBorder */
-  --activity-active: #000000; /* activityBar.activeBorder */
 
-  /* Code colours, from the themes' tokenColors. */
-  --code-comment: #6e7781;
-  --code-keyword: #cf222e;
-  --code-constant: #0550ae;
-  --code-type: #953800; /* entity.name */
-  --code-string: #0a3069;
-  --code-tag: #116329;
-  --code-function: #8250df;
-  --code-line-number: #606060;
-  --code-line-number-active: #202020;
-  --code-line: #eaeaea40; /* editor.lineHighlight */
-  --code-selection: #0069cc40;
-  --code-same-word: #0069cc26; /* editor.wordHighlight */
+  /* Light+ and Dark+ code colours. Monaco's own themes have the rest. */
+  --code-comment: #008000;
+  --code-number: #098658;
+  --code-type: #267f99;
+  --code-string: #a31515;
+  --code-function: #795e26;
+  --code-line-number: #6e7681;
+  --code-line-number-active: #171184;
 
   --panel-shadow: 0 0 0 1px var(--input);
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 16%);
 }
 
 .dark {
-  --background: #191a1b;
-  --foreground: #bfbfbf;
-  --card: #121314;
-  --popover: #202122;
-  --muted: #191a1b;
-  --muted-foreground: #8c8c8c;
-  --accent: #2c2d2e;
-  --selection: #3994bc26;
-  --primary: #297aa0;
-  --link: #48a0c7;
-  --destructive: #f48771;
+  --background: #181818;
+  --foreground: #cccccc;
+  --card: #1f1f1f;
+  --popover: #1f1f1f;
+  --muted: #181818;
+  --muted-foreground: #9d9d9d;
+  --accent: #37373d;
+  --selection: #0078d4;
+  --primary: #0078d4;
+  --link: #4daafc;
+  --destructive: #f88070;
   --success: #73c991;
-  --warning: #e5ba7d;
-  --border: #2a2b2c;
-  --input: #333536;
-  --ring: #3994bc;
+  --warning: #cca700;
+  --border: #2b2b2b;
+  --card-edge: #252526;
+  --input: #454545; /* menu.border */
+  --ring: #0078d4;
   --scrim: rgb(0 0 0 / 50%);
-  --tab-active: #3994bc;
-  --activity-active: #bfbfbf;
 
-  --code-comment: #8b949e;
-  --code-keyword: #ff7b72;
-  --code-constant: #79c0ff;
-  --code-type: #ffa657;
-  --code-string: #a5d6ff;
-  --code-tag: #7ee787;
-  --code-function: #d2a8ff;
-  --code-line-number: #858889;
-  --code-line-number-active: #bbbebf;
-  --code-line: #242526;
-  --code-selection: #276782dd;
-  --code-same-word: #27678250;
+  --code-comment: #6a9955;
+  --code-number: #b5cea8;
+  --code-type: #4ec9b0;
+  --code-string: #ce9178;
+  --code-function: #dcdcaa;
+  --code-line-number-active: #cccccc;
 
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 36%);
 }
@@ -200,34 +187,61 @@ body {
   background-clip: padding-box;
 }
 
-/* The line between two panels is the drag target. It has no visible handle:
- * the cursor tells, and the line darkens while it is dragged or focused. */
+/* The gap between two cards is the drag target. It shows while the pointer rests on
+ * it, and while it is dragged or focused. */
 .divider {
   position: relative;
   z-index: 1;
   outline: none;
   touch-action: none;
   cursor: col-resize;
-  background: var(--color-border);
+  transition: background-color 0.1s;
 }
 .divider[data-axis="y"] {
   cursor: row-resize;
+}
+/* The editor groups share a card, with a line between them. */
+.divider[data-divider="right"] {
+  background: var(--color-border);
+}
+.divider:hover {
+  background: var(--color-ring);
+  transition-delay: 0.3s;
 }
 /* A wider target than the line itself. */
 .divider::before {
   content: "";
   position: absolute;
-  inset: 0 -4px;
+  inset: 0 -2px;
 }
 .divider[data-axis="y"]::before {
-  inset: -4px 0;
+  inset: -2px 0;
 }
-.divider[data-dragging="true"] {
-  background: var(--color-ring);
-}
+.divider[data-dragging="true"],
 .divider:focus-visible {
   background: var(--color-ring);
-  box-shadow: 0 0 0 1px var(--color-ring);
+  transition-delay: 0s;
+}
+/* The open tab runs into what is under it, with a small curve on both sides. */
+.tab-open {
+  border-radius: 8px 8px 0 0;
+  background: var(--surface);
+}
+.tab-open::before,
+.tab-open::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+}
+.tab-open::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 0, transparent 5.5px, var(--surface) 6px);
+}
+.tab-open::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 0, transparent 5.5px, var(--surface) 6px);
 }
 @media (pointer: coarse) {
   :root {

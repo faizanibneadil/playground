@@ -33,6 +33,9 @@ const WRITE_MS = 300;
 const INTERRUPT_MS = 3000;
 /** A server that restarts is back within this; one that crashed may not be. */
 const RESTART_MS = 5000;
+/** node --watch (and bun, see vivari-patches.mjs), then nest with a type error. */
+const WATCHER_WAITS =
+  /(Completed|Failed) running .+Waiting for file changes|Found [1-9]\d* errors?\. Watching for file changes/;
 const CTRL_C = "\x03";
 const dim = (text: string) => `\x1b[2m${text}\x1b[0m`;
 
@@ -162,6 +165,14 @@ export class Session {
       return;
     }
     onOutput(text);
+    // A server under --watch that ended at once: the watcher goes on, so no prompt
+    // comes back. A slow one says nothing like this.
+    if (this.web && status.phase === "starting" && WATCHER_WAITS.test(text))
+      setStatus({
+        phase: "stopped",
+        message:
+          "The server stopped. The terminal says why. It starts again when you change a file.",
+      });
     // The prompt itself: now the terminal is ready for the next command.
     if (!text.endsWith("$\x1b[0m ")) return;
     this.folder = text.slice(text.lastIndexOf("\x1b[36m") + 5, -6);

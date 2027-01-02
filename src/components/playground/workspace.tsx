@@ -19,7 +19,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { useFontZoom } from "@/hooks/use-font-zoom";
@@ -30,18 +29,20 @@ import {
   type Divider,
   DOCK_IDS,
   type DockId,
+  firstLayout,
   frontOf,
   inDock,
   type Layout,
-  type LayoutMode,
-  MAX_SHARE,
+  type LayoutChange,
   MIN_PX,
   movePanel,
   openPanel,
   PANEL_IDS,
   type PanelId,
   programLayout,
+  type SizeKey,
   sanitizeLayout,
+  TRACK,
   toggleDock,
 } from "@/lib/layout";
 import { EDITOR_FONT_SIZE } from "@/lib/monaco/font";
@@ -82,12 +83,9 @@ const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
   theory: { label: "Theory", about: "Lesson notes next to the code.", icon: BookOpen },
 };
 
-/** In the side bar's colour, as in VS Code; the others look like the editor. */
-const SIDE_PANELS: PanelId[] = ["files", "terminal", "console", "ai", "theory"];
-
-const STORAGE_KEY = "playground:v3:layout";
+const STORAGE_KEY = "playground:v4:layout";
 /** Programs have other panels than web pages, so their layout is kept apart. */
-const PROGRAM_STORAGE_KEY = "playground:v3:layout:programs";
+const PROGRAM_STORAGE_KEY = "playground:v4:layout:programs";
 const WRAP_KEY = "playground:v2:word-wrap";
 
 function readJson(key: string): unknown {
@@ -113,9 +111,6 @@ interface Runner {
 
 interface WorkspaceContextValue {
   layout: Layout;
-  mode: LayoutMode;
-  /** Phones held sideways. */
-  landscape: boolean;
   /** Panels this language has, in display order. */
   panels: PanelInfo[];
   /** The panel covering the whole workspace, if any. */
@@ -132,10 +127,11 @@ interface WorkspaceContextValue {
   toggleDock: (dock: DockId) => void;
   move: (id: PanelId, dock: DockId) => void;
   toggleMaximize: (id: PanelId) => void;
-  resize: (divider: Divider, share: number) => void;
-  applyLayout: (layout: Partial<Layout>) => void;
+  /** Without a size: what it was on the first visit. */
+  resize: (key: SizeKey, size?: number) => void;
+  applyLayout: (layout: LayoutChange) => void;
   /** A preset as it looks with this language's panels. */
-  fullLayout: (layout: Partial<Layout>) => Layout;
+  fullLayout: (layout: LayoutChange) => Layout;
   /** Runs the code and makes sure its result is on screen. */
   run: () => void;
   /** Set by the terminal, so Run can turn into Stop anywhere. */
@@ -155,32 +151,18 @@ export function useWorkspace() {
   return ctx;
 }
 
-/** "1440x900": a string, so the snapshot only changes with the size. */
-function useWindowSize(): [number, number] {
-  const size = useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener("resize", onChange);
-      return () => window.removeEventListener("resize", onChange);
-    },
-    () => `${window.innerWidth}x${window.innerHeight}`,
-    () => "1440x900",
-  );
-  const [w, h] = size.split("x").map(Number);
-  return [w, h];
-}
-
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const { lang, actions } = usePlayground();
-  const [width, height] = useWindowSize();
+  const { state, lang, actions } = usePlayground();
   // Web pages show in the preview and have a console; programs run in the terminal.
   const isWeb = lang.kind === "web";
   const result: PanelId = isWeb ? "output" : "terminal";
   const storageKey = isWeb ? STORAGE_KEY : PROGRAM_STORAGE_KEY;
-  const fullLayout = (next: Partial<Layout>) => {
-    const full = { ...DEFAULT_LAYOUT, ...next };
+  const first = () => firstLayout(isWeb, window.innerWidth, window.innerHeight);
+  const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
+  const fullLayout = (next: LayoutChange) => {
+    const full = { ...DEFAULT_LAYOUT, ...next, size: { ...layout.size, ...next.size } };
     return isWeb ? full : programLayout(full);
   };
-  const [layout, setLayout] = useState<Layout>(() => fullLayout({}));
   // Saving starts once the stored layout is in, so defaults never overwrite it.
   const [restored, setRestored] = useState(false);
   const [maximized, setMaximized] = useState<PanelId | null>(null);
@@ -194,10 +176,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const restore = useEffectEvent(() => {
     const own = readJson(storageKey);
-    // A first program starts from how the web workspace was arranged.
-    setLayout(
-      own ? sanitizeLayout(own) : fullLayout(sanitizeLayout(readJson(STORAGE_KEY))),
-    );
+    setLayout(own ? sanitizeLayout(own) : first());
   });
   useLayoutEffect(() => {
     restore();
@@ -207,13 +186,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (restored) writeJson(storageKey, layout);
   }, [layout, restored, storageKey]);
-
-  const mode: LayoutMode =
-    width < 640 || height < 480
-      ? "pair"
-      : width < 1000 && height > width
-        ? "stacked"
-        : "columns";
 
   const panels = PANEL_IDS.filter(
     (id) => isWeb || (id !== "output" && id !== "console"),
@@ -227,34 +199,34 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   function isVisible(id: PanelId) {
     if (maximized) return maximized === id;
-    return mode === "pair"
-      ? layout.pair.includes(id)
-      : frontOf(layout, layout.dock[id], ids) === id;
+    return frontOf(layout, layout.dock[id], ids) === id;
   }
   const isDockOpen = (dock: DockId) =>
     maximized ? layout.dock[maximized] === dock : inDock(layout, dock, ids).length > 0;
   function open(id: PanelId) {
     // Another tab of the maximized panel takes its place.
-    setMaximized((m) =>
-      m && mode !== "pair" && layout.dock[m] === layout.dock[id] ? id : null,
-    );
-    setLayout((l) => openPanel(l, id, mode));
+    setMaximized((m) => (m && layout.dock[m] === layout.dock[id] ? id : null));
+    setLayout((l) => openPanel(l, id));
   }
+
+  // A file was opened, wherever that was asked for: the editor shows it.
+  const showEditor = useEffectEvent(() => open("editor"));
+  useEffect(() => {
+    if (state.fileOpens) showEditor();
+  }, [state.fileOpens]);
 
   const value: WorkspaceContextValue = {
     layout,
-    mode,
-    landscape: width > height,
     panels,
     maximized,
     dragging,
     setDragging,
     isVisible,
-    isOpen: (id) => (mode === "pair" ? layout.pair : layout.open).includes(id),
+    isOpen: (id) => layout.open.includes(id),
     open,
     close: (id) => {
       setMaximized(null);
-      setLayout((l) => closePanel(l, id, mode));
+      setLayout((l) => closePanel(l, id));
     },
     isDockOpen,
     toggleDock: (dock) => {
@@ -265,14 +237,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     move: (id, dock) => {
       setMaximized(null);
-      setLayout((l) => movePanel(l, id, dock, mode));
+      setLayout((l) => movePanel(l, id, dock));
     },
     toggleMaximize: (id) => setMaximized((m) => (m === id ? null : id)),
-    resize: ({ key }, share) =>
-      setLayout((l) => ({ ...l, size: { ...l.size, [key]: share } })),
+    resize: (key, size = first().size[key]) =>
+      setLayout((l) => ({ ...l, size: { ...l.size, [key]: size } })),
     applyLayout: (next) => {
       setMaximized(null);
-      setLayout(fullLayout({ pair: layout.pair, ...next }));
+      setLayout(fullLayout(next));
     },
     fullLayout,
     run: () => {
@@ -297,7 +269,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 /* Dividers                                                            */
 /* ------------------------------------------------------------------ */
 
-const KEYBOARD_STEP = 0.02;
+const KEYBOARD_STEP = 20;
+
+const DIVIDER_LABELS: Record<SizeKey, string> = {
+  left: "Resize the side bar",
+  right: "Resize the editor groups",
+  bottom: "Resize the bottom panel",
+  aux: "Resize the secondary side bar",
+};
 
 function DividerHandle({
   divider,
@@ -306,61 +285,69 @@ function DividerHandle({
   divider: Divider;
   gridRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { layout, resize } = useWorkspace();
+  const { layout, resize, toggleDock } = useWorkspace();
   const [active, setActive] = useState(false);
-  const { key, axis, sign } = divider;
+  const { key, axis, sign, rest, restMin } = divider;
   const horizontal = axis === "x";
 
-  /** What the share is of, in px. */
-  function extent() {
-    if (!gridRef.current) return 1;
-    const style = getComputedStyle(gridRef.current);
-    const sizes = (horizontal ? style.gridTemplateColumns : style.gridTemplateRows)
+  /** Starts a change from what is on screen now. The result sets a new size in px,
+   * and says no when that is so small that the dock should close. */
+  function begin() {
+    const style = getComputedStyle(gridRef.current as Element);
+    const tracks = (horizontal ? style.gridTemplateColumns : style.gridTemplateRows)
       .split(" ")
-      .map(Number.parseFloat)
-      .slice(...(divider.tracks ?? []));
-    return sizes.reduce((sum, px) => sum + px, 0) || 1;
+      .map(Number.parseFloat);
+    const start = tracks[TRACK[key]];
+    const others = rest.reduce((sum, i) => sum + tracks[i], 0);
+    const min = key === "right" ? MIN_PX.group : MIN_PX[key];
+    return (change: number) => {
+      const size = start + change * sign;
+      if (key !== "right" && size < Math.min(min, start) / 2) return false;
+      const px = Math.round(Math.max(min, Math.min(size, start + others - restMin)));
+      resize(key, key === "right" ? Math.min(0.9, px / (start + others)) : px);
+      return true;
+    };
   }
-  const clampShare = (share: number) =>
-    Math.min(MAX_SHARE[key], Math.max(MIN_PX[key] / extent(), share));
 
+  const percent = key === "right";
   return (
     // biome-ignore lint/a11y/useSemanticElements: an <hr> can't be focused/dragged; this is the ARIA window-splitter pattern.
     <div
       role="separator"
       aria-orientation={horizontal ? "vertical" : "horizontal"}
-      aria-label="Resize panels"
+      aria-label={DIVIDER_LABELS[key]}
       aria-valuemin={0}
-      aria-valuemax={MAX_SHARE[key] * 100}
-      aria-valuenow={Math.round(layout.size[key] * 100)}
+      aria-valuemax={percent ? 100 : horizontal ? window.innerWidth : window.innerHeight}
+      aria-valuenow={Math.round(layout.size[key] * (percent ? 100 : 1))}
       tabIndex={0}
       data-axis={axis}
       data-divider={key}
       data-dragging={active}
       style={{ gridArea: divider.area }}
       className="divider"
-      onDoubleClick={() => resize(divider, DEFAULT_LAYOUT.size[key])}
+      onDoubleClick={() => resize(key)}
+      // No text selection: the browser would drag that the next time.
+      onMouseDown={(e) => e.preventDefault()}
       onKeyDown={(e) => {
         const back = horizontal ? "ArrowLeft" : "ArrowUp";
         const forward = horizontal ? "ArrowRight" : "ArrowDown";
         if (e.key !== back && e.key !== forward) return;
         e.preventDefault();
-        const step = (e.key === forward ? KEYBOARD_STEP : -KEYBOARD_STEP) * sign;
-        resize(divider, clampShare(layout.size[key] + step));
+        begin()(e.key === forward ? KEYBOARD_STEP : -KEYBOARD_STEP);
       }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const handle = e.currentTarget;
         handle.setPointerCapture(e.pointerId);
-        const total = extent();
         const from = horizontal ? e.clientX : e.clientY;
-        const start = clampShare(layout.size[key]);
+        const change = begin();
         setActive(true);
         // Iframes would swallow the pointer mid-drag.
         document.body.classList.add("is-resizing");
         const move = (ev: PointerEvent) => {
-          const at = horizontal ? ev.clientX : ev.clientY;
-          resize(divider, clampShare(start + ((at - from) / total) * sign));
+          if (change((horizontal ? ev.clientX : ev.clientY) - from)) return;
+          end();
+          if (key !== "right") toggleDock(key);
         };
         const end = () => {
           handle.removeEventListener("pointermove", move);
@@ -402,7 +389,6 @@ function dropAt(
   y: number,
   dragged: PanelId,
   layout: Layout,
-  mode: LayoutMode,
   available: PanelId[],
 ): Drop | null {
   const hit = [...grid.querySelectorAll<HTMLElement>("[data-panel]:not([hidden])")].find(
@@ -422,7 +408,6 @@ function dropAt(
   const fx = (x - left) / width;
   const fy = (y - top) / height;
   const inEditors = dock === "main" || dock === "right";
-  const lower = { left, top: top + height * 0.65, width, height: height * 0.35 };
   const upper = { left, top, width, height: height * 0.35 };
   const only = DOCK_IDS.every((d) => d === dock || free(d));
 
@@ -467,17 +452,11 @@ function dropAt(
   if (dock === "bottom" && free("main") && free("right") && fy < 0.3)
     return { dock: "main", box: upper };
   if (over === dragged && inDock(layout, dock, available).length === 1) return null;
-  if (mode === "columns") {
-    const half = { top, width: width * 0.5, height };
-    if (dock === "main" && fx > 0.8 && free("right"))
-      return { dock: "right", box: { ...half, left: left + width * 0.5 } };
-    if (dock === "right" && fx < 0.2 && free("main"))
-      return { dock: "main", box: { ...half, left } };
-  } else {
-    if (dock === "main" && fy > 0.7 && free("right"))
-      return { dock: "right", box: lower };
-    if (dock === "right" && fy < 0.3 && free("main")) return { dock: "main", box: upper };
-  }
+  const half = { top, width: width * 0.5, height };
+  if (dock === "main" && fx > 0.8 && free("right"))
+    return { dock: "right", box: { ...half, left: left + width * 0.5 } };
+  if (dock === "right" && fx < 0.2 && free("main"))
+    return { dock: "main", box: { ...half, left } };
   if (over === dragged || layout.dock[dragged] === dock) return null;
   return { dock: layout.dock[over], joins: over, box: { left, top, width, height } };
 }
@@ -489,7 +468,7 @@ function DropZones({
   panel: PanelId;
   gridRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { mode, layout, panels, move, setDragging } = useWorkspace();
+  const { layout, panels, move, setDragging } = useWorkspace();
   const [drop, setDrop] = useState<Drop | null>(null);
 
   const find = (e: PointerEvent) =>
@@ -500,7 +479,6 @@ function DropZones({
       e.clientY,
       panel,
       layout,
-      mode,
       panels.map((p) => p.id),
     );
   const onMove = useEffectEvent((e: PointerEvent) => setDrop(find(e)));
@@ -553,24 +531,12 @@ function DropZones({
 
 export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
   const ws = useWorkspace();
-  const { layout, mode, landscape, maximized, dragging } = ws;
+  const { layout, maximized, dragging } = ws;
   const gridRef = useRef<HTMLDivElement | null>(null);
   const ids = ws.panels.map((p) => p.id);
-  const [width, height] = useWindowSize();
-
-  // The on-screen keyboard leaves room for one panel: the one being typed in.
-  const typing = mode === "pair" && width < 640 && height < 420 && width / height < 1.5;
-  let shown = layout;
-  if (typing && layout.pair.length > 1) {
-    const focused = document.activeElement
-      ?.closest("[data-panel]")
-      ?.getAttribute("data-panel") as PanelId | null | undefined;
-    shown = {
-      ...layout,
-      pair: [layout.pair.find((id) => id === focused) ?? layout.pair[0]],
-    };
-  }
-  const { columns, rows, areas, dividers } = arrange(shown, mode, ids, landscape);
+  const { columns, rows, areas, dividers } = arrange(layout, ids);
+  /** The two editor groups are one card, with a line between them. */
+  const split = !maximized && dividers.some((d) => d.key === "right");
 
   // Once opened a panel stays mounted (hidden), so closing or moving it never
   // loses its state. The one that runs the code always is.
@@ -603,10 +569,14 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
               hidden={!area}
               style={{ gridArea: area ?? undefined }}
               className={cn(
-                "@container min-h-0 min-w-0 overflow-hidden bg-(--surface) text-card-foreground",
-                SIDE_PANELS.includes(id)
-                  ? "[--surface:var(--background)]"
-                  : "[--surface:var(--card)]",
+                "@container min-h-0 min-w-0 overflow-hidden rounded-2xl border border-(--card-edge) bg-(--surface) text-card-foreground",
+                id === "editor"
+                  ? "[--surface:var(--card)]"
+                  : "[--surface:var(--background)]",
+                split && layout.dock[id] === "main" && "rounded-r-none border-r-0",
+                split && layout.dock[id] === "right" && "rounded-l-none border-l-0",
+                // One card with the activity bar.
+                layout.dock[id] === "left" && "rounded-l-none border-l-0",
               )}
             >
               {panels[id]}
@@ -642,9 +612,8 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
 
 /** Tabs of the dock a panel is in: usually just the panel itself. */
 export function useDockTabs(id: PanelId): PanelInfo[] {
-  const { layout, mode, panels } = useWorkspace();
+  const { layout, panels } = useWorkspace();
   const self = panels.filter((p) => p.id === id);
-  if (mode === "pair") return self;
   const ids = inDock(
     layout,
     layout.dock[id],

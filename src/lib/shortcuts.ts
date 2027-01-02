@@ -29,6 +29,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { action: "Run the project", keys: ["mod", "enter"] },
       { action: "Format the file", keys: ["shift", "alt", "F"] },
       { action: "Toggle word wrap", keys: ["alt", "Z"] },
+      { action: "Toggle the side bar", keys: ["mod", "B"] },
+      { action: "Toggle the bottom panel", keys: ["mod", "J"] },
     ],
   },
   {

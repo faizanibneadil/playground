@@ -5,34 +5,31 @@ import {
   Check,
   Columns2,
   Ellipsis,
-  Maximize2,
-  Minimize2,
+  Maximize,
+  Minimize,
   PanelBottom,
   PanelLeft,
   PanelRight,
   Square,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { usePlayground } from "@/context/playground-context";
 import { DOCK_IDS, type DockId, type PanelId } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import {
+  FileTabs,
+  TAB,
+  TAB_ACTIVE,
+  TAB_BUTTON,
+  TAB_INACTIVE,
+  tabClose,
+} from "./FileTabs";
 import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
 
 /** An icon button in a panel's header. */
 export const PANEL_BUTTON =
   "flex size-6 shrink-0 items-center justify-center rounded-md text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9";
-
-/** A tab as in VS Code: full height, a line between tabs, and the open one in
- * the colour of what is under it with the accent line on top. */
-export const TAB =
-  "relative flex h-full items-center border-r border-border text-[13px] outline-none";
-export const TAB_CLOSE =
-  "mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-md outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:size-7";
-export const TAB_ACTIVE =
-  "bg-(--surface) text-foreground shadow-[inset_0_1px_0_var(--tab-active)]";
-export const TAB_INACTIVE =
-  "text-muted-foreground hover:bg-(--surface) hover:text-foreground";
 
 /** VS Code's round counter. */
 const BADGE =
@@ -47,19 +44,16 @@ const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
 };
 
 const MENU_ITEM =
-  "flex h-6.5 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-selection";
+  "flex h-6.5 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-selection data-highlighted:text-primary-foreground";
 
 /** Every panel's top row, as VS Code draws it where the panel is: a title in the
- * side bar, titles with a line under the open one in the bottom panel and the
- * secondary side bar, tabs in the editor groups. Drag a title to move the panel. */
+ * side bar, a strip of tabs anywhere else. In the editor's place its files are tabs
+ * like the panels beside it. Drag a title to move the panel. */
 export function PanelHeader({
   id,
-  lead,
   children,
 }: {
   id: PanelId;
-  /** In place of the panel's own title (the editor's files). */
-  lead?: ReactNode;
   /** The panel's own tools. */
   children?: ReactNode;
 }) {
@@ -68,15 +62,34 @@ export function PanelHeader({
   const { state } = usePlayground();
   const errors = state.logs.filter((l) => l.level === "error").length;
   const label = ws.panels.find((p) => p.id === id)?.label ?? id;
-  const phone = ws.mode === "pair";
   const maximized = ws.maximized === id;
   const dock = ws.layout.dock[id];
-  const grouped = phone || dock === "main" || dock === "right";
-  const panelBar = !phone && (dock === "bottom" || dock === "aux");
+  const inEditors = dock === "main" || dock === "right";
+  const panelBar = dock === "bottom" || dock === "aux";
+  const filesAreTabs = state.openTabs.length > 0;
+
+  // The open tab stays in view: when another opens, and when the strip shows or
+  // changes its width. Not scrollIntoView, which would also slide the workspace.
+  const strip = useRef<HTMLDivElement | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another file is another open tab.
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      const tab = el.querySelector("[data-active=true]")?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      if (!tab) return;
+      if (tab.right > box.right) el.scrollLeft += tab.right - box.right;
+      if (tab.left < box.left) el.scrollLeft += tab.left - box.left;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [state.activePath, state.openTabs.length]);
 
   /** A press that moves is a drag; a press that doesn't selects the tab. */
   function startDrag(e: React.PointerEvent, panel: PanelId) {
-    if (phone || e.button !== 0) return;
+    // A finger scrolls the editor's tabs; the menu moves them.
+    if (e.button !== 0 || (inEditors && e.pointerType === "touch")) return;
     const { clientX, clientY } = e;
     const move = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < 6) return;
@@ -96,57 +109,53 @@ export function PanelHeader({
   return (
     <header
       className={cn(
-        "flex h-[35px] shrink-0 items-center gap-0.5 bg-background pr-2 pointer-coarse:h-11 pointer-coarse:pr-1",
-        // The line under the tabs is a shadow, so the open tab can cover it.
-        grouped ? "shadow-[inset_0_-1px_0_var(--border)]" : "pl-2",
+        "flex h-8 shrink-0 items-center gap-0.5 pr-1 pointer-coarse:h-11",
+        dock === "left" ? "pl-3" : "bg-border",
       )}
     >
-      <div className="flex h-full min-w-0 flex-1 items-center overflow-hidden">
+      <div
+        ref={strip}
+        onWheel={(e) => {
+          if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+        }}
+        className="flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+      >
         {tabs.map(({ id: tab, label: name, icon: Icon }) => {
           const active = tab === id;
-          if (lead && active)
+          if (tab === "editor" && filesAreTabs)
             return (
-              <div
+              <FileTabs
                 key={tab}
+                front={active}
                 onPointerDown={(e) => startDrag(e, tab)}
-                className={cn("flex h-full min-w-0", !phone && "touch-none")}
-              >
-                {lead}
-              </div>
+              />
             );
+          // Nothing to switch to: a title, which only drags.
+          const Title = tabs.length > 1 ? "button" : "span";
           return (
             <div
               key={tab}
+              data-active={active}
               className={cn(
-                "flex h-full min-w-0 items-center",
-                grouped && cn(TAB, active ? TAB_ACTIVE : TAB_INACTIVE),
+                dock === "left"
+                  ? "min-w-0 text-xs font-semibold"
+                  : cn(TAB, active ? TAB_ACTIVE : TAB_INACTIVE),
               )}
             >
-              <button
-                type="button"
-                aria-pressed={tabs.length > 1 ? active : undefined}
-                title={phone ? name : `${name} (drag to move it)`}
+              <Title
+                {...(tabs.length > 1 && { type: "button", "aria-pressed": active })}
+                title={`${name} (drag to move it)`}
                 onPointerDown={(e) => startDrag(e, tab)}
                 onClick={() => !active && ws.open(tab)}
                 className={cn(
-                  "flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
-                  !phone && "cursor-pointer touch-none",
-                  !grouped && "text-[11px] uppercase",
-                  !grouped && !active && "text-muted-foreground hover:text-foreground",
+                  dock === "left" ? "block truncate" : TAB_BUTTON,
+                  panelBar && "px-4",
+                  "cursor-pointer select-none",
+                  !inEditors && "touch-none",
                 )}
               >
-                {grouped && <Icon className="size-4 shrink-0" />}
-                <span
-                  className={cn(
-                    "truncate",
-                    panelBar &&
-                      active &&
-                      "leading-[22px] shadow-[inset_0_-1px_0_var(--tab-active)]",
-                    grouped && !active && "@max-[26rem]:hidden",
-                  )}
-                >
-                  {name}
-                </span>
+                {inEditors && <Icon className="size-4 shrink-0" />}
+                <span className="truncate">{name}</span>
                 {tab === "console" && errors > 0 && (
                   <span
                     className={BADGE}
@@ -155,14 +164,14 @@ export function PanelHeader({
                     {errors}
                   </span>
                 )}
-              </button>
-              {grouped && !phone && active && (
+              </Title>
+              {inEditors && (
                 <button
                   type="button"
                   onClick={() => ws.close(tab)}
                   aria-label={`Close ${name}`}
                   title={`Close ${name}`}
-                  className={TAB_CLOSE}
+                  className={tabClose(active)}
                 >
                   <X className="size-4" />
                 </button>
@@ -172,73 +181,68 @@ export function PanelHeader({
         })}
       </div>
       {children}
-      {!phone && (
-        <Menu.Root>
-          <Menu.Trigger
-            aria-label={`Arrange ${label}`}
-            title="Move, maximize or close"
-            className={PANEL_BUTTON}
-          >
-            <Ellipsis className="size-4" />
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner align="end" sideOffset={4} className="z-50 outline-none">
-              <Menu.Popup className="min-w-48 rounded-xl bg-popover p-1 text-popover-foreground shadow-pop outline-none">
-                <Menu.Item className={MENU_ITEM} onClick={() => ws.toggleMaximize(id)}>
-                  {maximized ? (
-                    <Minimize2 className="size-4 text-muted-foreground" />
-                  ) : (
-                    <Maximize2 className="size-4 text-muted-foreground" />
-                  )}
-                  {maximized ? "Restore size" : "Fill the workspace"}
-                </Menu.Item>
-                <Menu.Item className={MENU_ITEM} onClick={() => ws.close(id)}>
-                  <X className="size-4 text-muted-foreground" />
-                  Close {label}
-                </Menu.Item>
-                <div className="my-1 h-px bg-border" />
-                {DOCK_IDS.map((to) => {
-                  const Icon = DOCK_ICONS[to];
-                  return (
-                    <Menu.Item
-                      key={to}
-                      className={MENU_ITEM}
-                      onClick={() => ws.move(id, to)}
-                    >
-                      <Icon className="size-4 text-muted-foreground" />
-                      Move to {DOCK_LABELS[to].toLowerCase()}
-                      {dock === to && (
-                        <Check aria-label="Current place" className="ml-auto size-4" />
-                      )}
-                    </Menu.Item>
-                  );
-                })}
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      )}
+      <Menu.Root>
+        <Menu.Trigger
+          aria-label={`Arrange ${label}`}
+          title="Move, maximize or close"
+          className={PANEL_BUTTON}
+        >
+          <Ellipsis className="size-4" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner align="end" sideOffset={4} className="z-50 outline-none">
+            <Menu.Popup className="min-w-48 rounded-xl bg-popover p-1 text-popover-foreground shadow-pop outline-none">
+              <Menu.Item className={MENU_ITEM} onClick={() => ws.toggleMaximize(id)}>
+                {maximized ? (
+                  <Minimize className="size-4" />
+                ) : (
+                  <Maximize className="size-4" />
+                )}
+                {maximized ? "Restore size" : "Fill the workspace"}
+              </Menu.Item>
+              <Menu.Item className={MENU_ITEM} onClick={() => ws.close(id)}>
+                <X className="size-4" />
+                Close {label}
+              </Menu.Item>
+              <div className="my-1 h-px bg-border" />
+              {DOCK_IDS.map((to) => {
+                const Icon = DOCK_ICONS[to];
+                return (
+                  <Menu.Item
+                    key={to}
+                    className={MENU_ITEM}
+                    onClick={() => ws.move(id, to)}
+                  >
+                    <Icon className="size-4" />
+                    Move to {DOCK_LABELS[to].toLowerCase()}
+                    {dock === to && (
+                      <Check aria-label="Current place" className="ml-auto size-4" />
+                    )}
+                  </Menu.Item>
+                );
+              })}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
       {(maximized || panelBar) && (
         <button
           type="button"
           onClick={() => ws.toggleMaximize(id)}
           aria-label={maximized ? "Restore size" : "Maximize"}
           title={maximized ? "Restore size" : "Maximize"}
-          className={PANEL_BUTTON}
+          // Without room for it and the title, it is still in the menu.
+          className={cn(PANEL_BUTTON, !maximized && "@max-[12rem]:hidden")}
         >
-          {maximized ? (
-            <Minimize2 className="size-4" />
-          ) : (
-            <Maximize2 className="size-4" />
-          )}
+          {maximized ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
         </button>
       )}
-      {(phone || panelBar) && (
+      {panelBar && (
         <button
           type="button"
-          onClick={() => (phone ? ws.close(id) : ws.toggleDock(dock))}
-          aria-label={`Close ${phone ? label : DOCK_LABELS[dock].toLowerCase()}`}
-          title={`Close ${phone ? label : DOCK_LABELS[dock].toLowerCase()}`}
+          onClick={() => ws.toggleDock(dock)}
+          aria-label={`Close ${DOCK_LABELS[dock].toLowerCase()}`}
+          title={`Close ${DOCK_LABELS[dock].toLowerCase()}`}
           className={PANEL_BUTTON}
         >
           <X className="size-4" />

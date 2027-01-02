@@ -8,7 +8,8 @@ import { SettingsDialog } from "./SettingsDialog";
 import { useWorkspace } from "./workspace";
 
 const ITEM =
-  "relative flex size-12 shrink-0 items-center justify-center outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset";
+  "group flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset";
+const FILL = "flex size-8 items-center justify-center rounded-md";
 
 function Hint({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,16 +22,23 @@ function Hint({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The views of the side bar, then Settings. The open view's icon closes it. */
+/** Explorer and Theory wherever they are, whatever else is in the side bar, then
+ * Settings. The open view's icon closes it. */
 export function ActivityBar() {
-  const { layout, panels, isVisible, open, close } = useWorkspace();
+  const { layout, panels, isVisible, isDockOpen, open, close } = useWorkspace();
   return (
     <nav
       aria-label="Activity bar"
-      className="flex w-12 shrink-0 flex-col border-r border-border bg-background"
+      className={cn(
+        "flex w-11 shrink-0 flex-col items-center gap-2 overflow-y-auto rounded-2xl border border-(--card-edge) py-1 [scrollbar-width:none]",
+        // One card with the side bar.
+        isDockOpen("left") ? "rounded-r-none" : "mr-1",
+      )}
     >
       {panels
-        .filter(({ id }) => layout.dock[id] === "left")
+        .filter(
+          ({ id }) => id === "files" || id === "theory" || layout.dock[id] === "left",
+        )
         .map(({ id, label, icon: Icon }) => {
           const on = isVisible(id);
           return (
@@ -39,14 +47,13 @@ export function ActivityBar() {
                 aria-label={label}
                 aria-pressed={on}
                 onClick={() => (on ? close(id) : open(id))}
-                className={cn(
-                  ITEM,
-                  on
-                    ? "text-foreground before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-(--activity-active)"
-                    : "text-muted-foreground",
-                )}
+                className={cn(ITEM, on ? "text-foreground" : "text-muted-foreground")}
               >
-                <Icon className="size-6" strokeWidth={1.5} />
+                <span
+                  className={cn(FILL, on ? "bg-accent" : "group-hover:bg-foreground/5")}
+                >
+                  <Icon className="size-6" strokeWidth={1.5} />
+                </span>
               </TooltipTrigger>
             </Hint>
           );
@@ -58,7 +65,9 @@ export function ActivityBar() {
               aria-label="Settings"
               className={cn(ITEM, "mt-auto text-muted-foreground")}
             >
-              <Settings className="size-6" strokeWidth={1.5} />
+              <span className={cn(FILL, "group-hover:bg-foreground/5")}>
+                <Settings className="size-6" strokeWidth={1.5} />
+              </span>
             </TooltipTrigger>
           }
         />

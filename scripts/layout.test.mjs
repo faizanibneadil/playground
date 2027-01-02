@@ -4,6 +4,8 @@ import {
   arrange,
   closePanel,
   DEFAULT_LAYOUT,
+  firstLayout,
+  frontOf,
   inDock,
   movePanel,
   openPanel,
@@ -11,36 +13,95 @@ import {
   PRESETS,
   programLayout,
   sanitizeLayout,
+  TRACK,
   toggleDock,
 } from "../src/lib/layout.ts";
+import { sanitizeProjectNameInput } from "../src/lib/slugify.ts";
 
-const show = (open, extra = {}) => ({ ...DEFAULT_LAYOUT, open, ...extra });
+/** The px a list of tracks gets in `total` px, worked out as the browser does. */
+function solve(tracks, total) {
+  const parts = tracks.match(/min\(calc\(.*?\)\), [\d.]+%\)|minmax\(.*?fr\)|\S+/g);
+  const px = parts.map((t) => {
+    if (t === "var(--gutter)") return 4;
+    const [size, share] = t.match(/calc\((\d+)px.*, ([\d.]+)%/)?.slice(1) ?? [];
+    return size
+      ? Math.min(+size, (total * share) / 100)
+      : t.includes("fr")
+        ? 0
+        : +t.slice(0, -2);
+  });
+  const fr = parts.map((t) => +(t.match(/([\d.]+)fr/)?.[1] ?? 0));
+  const left = total - px.reduce((a, b) => a + b, 0);
+  const sum = fr.reduce((a, b) => a + b, 0);
+  return px.map((n, i) => n + (sum ? (left * fr[i]) / sum : 0));
+}
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.5, `${a} is not ${b}`);
 
-test("every combination of open panels fills the screen", () => {
-  for (const mode of ["columns", "stacked"]) {
+test("every combination of open panels fills the screen at every width", () => {
+  const layouts = [
+    DEFAULT_LAYOUT,
+    { ...DEFAULT_LAYOUT, ...PRESETS.find((p) => p.id === "preview").layout },
+  ];
+  for (const base of layouts)
     for (let bits = 1; bits < 2 ** PANEL_IDS.length; bits++) {
       const open = PANEL_IDS.filter((_, i) => bits & (2 ** i));
-      const { columns, rows, areas } = arrange(show(open), mode, PANEL_IDS);
-      // One track per axis takes the rest, so nothing overflows or is left empty.
-      assert.equal(columns.split("1fr").length, 2, `${mode} ${open} cols ${columns}`);
-      assert.equal(rows.split("1fr").length, 2, `${mode} ${open} rows ${rows}`);
-      const docks = new Set(open.map((id) => DEFAULT_LAYOUT.dock[id]));
-      assert.equal(Object.keys(areas).length, docks.size);
+      const { columns, rows, areas } = arrange(
+        { ...DEFAULT_LAYOUT, ...base, open },
+        PANEL_IDS,
+      );
+      for (const width of [300, 1392]) {
+        const px = solve(columns, width);
+        assert.equal(px.length, 7, columns);
+        near(
+          px.reduce((a, b) => a + b, 0),
+          width,
+        );
+        assert.ok(
+          px.every((n) => n >= 0),
+          `${open} ${px}`,
+        );
+        // Nothing open is squeezed away.
+        for (const area of Object.values(areas)) {
+          const [, from, , to] = area.split(" / ");
+          const end = Number(to) || Number(from) + 1;
+          assert.ok(
+            px.slice(from - 1, end - 1).some((n) => n > 40),
+            `${open} ${columns}`,
+          );
+        }
+      }
+      near(
+        solve(rows, 600).reduce((a, b) => a + b, 0),
+        600,
+      );
+      assert.equal(
+        Object.keys(areas).length,
+        new Set(open.map((id) => base.dock[id])).size,
+      );
     }
-  }
+});
+
+test("sizes are px while there is room, and shrink in proportion when there is not", () => {
+  const { columns, rows } = arrange(DEFAULT_LAYOUT, PANEL_IDS);
+  const wide = solve(columns, 1392);
+  assert.equal(wide[TRACK.left], 300);
+  assert.equal(wide[TRACK.aux], 300);
+  const narrow = solve(columns, 385);
+  near(narrow[TRACK.left], 150);
+  near(narrow[TRACK.aux], 150);
+  near(solve(rows, 181)[TRACK.bottom], 146);
 });
 
 test("moving a panel opens it in front of its new dock", () => {
-  const l = movePanel(DEFAULT_LAYOUT, "console", "right");
-  assert.equal(arrange(l, "columns", PANEL_IDS).areas.console, "1 / 5");
-  assert.equal(arrange(l, "columns", PANEL_IDS).areas.output, undefined);
-  assert.deepEqual(inDock(l, "right", PANEL_IDS), ["output", "console"]);
-  const closed = closePanel(l, "console", "columns");
-  assert.equal(arrange(closed, "columns", PANEL_IDS).areas.output, "1 / 5");
+  const l = movePanel(DEFAULT_LAYOUT, "console", "aux");
+  assert.equal(frontOf(l, "aux", PANEL_IDS), "console");
+  assert.equal(arrange(l, PANEL_IDS).areas.output, undefined);
+  assert.deepEqual(inDock(l, "aux", PANEL_IDS), ["output", "console", "ai"]);
+  assert.equal(frontOf(closePanel(l, "console"), "aux", PANEL_IDS), "output");
 });
 
 test("the side bar shows one view at a time", () => {
-  const theory = openPanel(DEFAULT_LAYOUT, "theory", "columns");
+  const theory = openPanel(DEFAULT_LAYOUT, "theory");
   assert.deepEqual(inDock(theory, "left", PANEL_IDS), ["theory"]);
   const agent = movePanel(theory, "ai", "left");
   assert.deepEqual(inDock(agent, "left", PANEL_IDS), ["ai"]);
@@ -54,53 +115,59 @@ test("the side bar shows one view at a time", () => {
   assert.deepEqual(both.open, ["theory", "editor"]);
 });
 
-test("the bottom panel comes back with all its titles, the last one open", () => {
-  const l = openPanel(DEFAULT_LAYOUT, "console", "columns");
+test("the bottom panel comes back with all its tabs, the last one open", () => {
+  const l = openPanel(DEFAULT_LAYOUT, "console");
   const back = toggleDock(toggleDock(l, "bottom", PANEL_IDS), "bottom", PANEL_IDS);
   assert.deepEqual(inDock(back, "bottom", PANEL_IDS), ["terminal", "console"]);
-  assert.equal(arrange(back, "columns", PANEL_IDS).areas.console, "3 / 3 / auto / 6");
+  assert.equal(frontOf(back, "bottom", PANEL_IDS), "console");
   // Nothing lives there any more: nothing to show.
-  const empty = movePanel(DEFAULT_LAYOUT, "ai", "right");
+  const empty = movePanel(movePanel(DEFAULT_LAYOUT, "ai", "left"), "output", "right");
   assert.equal(toggleDock(empty, "aux", PANEL_IDS), empty);
 });
 
-test("the editors share what the side bars leave", () => {
-  const l = openPanel(DEFAULT_LAYOUT, "ai", "columns");
-  const { columns, dividers } = arrange(l, "columns", PANEL_IDS);
-  assert.match(columns, /\(100% - clamp\(.*20%.*\) - clamp\(.*22%.*\)\) \* 0\.5/);
-  assert.deepEqual(dividers.find((d) => d.key === "right").tracks, [2, 5]);
+test("the first visit: sizes follow the window, small ones start with the editor", () => {
+  const wide = firstLayout(true, 1440, 900);
+  assert.deepEqual(wide.size, { left: 300, right: 0.5, bottom: 292, aux: 518 });
+  assert.deepEqual(wide.open, DEFAULT_LAYOUT.open);
+  assert.equal(frontOf(wide, "aux", PANEL_IDS), "output");
+  const phone = firstLayout(true, 390, 844);
+  assert.deepEqual(phone.open, ["editor", "terminal", "console"]);
+  assert.deepEqual(phone.size, { left: 170, right: 0.5, bottom: 281, aux: 170 });
 });
 
-test("phones show at most two panels and keep the editor on top", () => {
-  let l = openPanel(DEFAULT_LAYOUT, "files", "pair");
-  assert.deepEqual(l.pair, ["editor", "files"]);
-  l = closePanel(l, "editor", "pair");
-  l = openPanel(l, "console", "pair");
-  assert.deepEqual(l.pair, ["files", "console"]);
-  l = openPanel(l, "editor", "pair");
-  assert.deepEqual(l.pair, ["editor", "console"]);
-});
-
-test("a broken stored layout falls back to defaults", () => {
+test("a broken or older stored layout falls back to defaults", () => {
   assert.deepEqual(sanitizeLayout("nope"), DEFAULT_LAYOUT);
   const l = sanitizeLayout({
     open: ["x", "ai", "ai"],
-    size: { left: 9 },
+    // Once these were shares of the window.
+    size: { left: 0.2, right: 3, bottom: 400, aux: null },
     dock: { ai: "sky" },
   });
   assert.deepEqual(l.open, ["ai"]);
-  assert.equal(l.size.left, DEFAULT_LAYOUT.size.left);
+  assert.deepEqual(l.size, { ...DEFAULT_LAYOUT.size, bottom: 400 });
   assert.equal(l.dock.ai, "aux");
 });
 
 test("programs: the terminal stands in for the preview", () => {
-  const program = (layout) => programLayout({ ...DEFAULT_LAYOUT, ...layout });
-  const l = program({});
+  const ids = PANEL_IDS.filter((id) => id !== "output" && id !== "console");
+  const l = firstLayout(false, 1440, 900);
   assert.equal(l.dock.terminal, "bottom");
-  assert.deepEqual(l.pair, ["editor", "terminal"]);
-  for (const { id, layout } of PRESETS)
-    assert.equal(program(layout).open.includes("terminal"), id !== "focus", id);
-  const first = program(PRESETS.find((p) => p.id === "preview").layout);
+  // The right side bar has only the Agent left, and starts closed.
+  assert.deepEqual(inDock(l, "aux", ids), []);
+  assert.equal(l.size.aux, 300);
+  const program = (id) =>
+    programLayout({ ...DEFAULT_LAYOUT, ...PRESETS.find((p) => p.id === id).layout });
+  for (const { id } of PRESETS)
+    assert.equal(program(id).open.includes("terminal"), id !== "focus", id);
+  assert.equal(frontOf(program("agent"), "aux", ids), "ai");
+  const first = program("preview");
   assert.equal(first.dock.terminal, "main");
   assert.deepEqual(programLayout(first), first);
+});
+
+test("a project name keeps the letters of any script", () => {
+  assert.equal(sanitizeProjectNameInput("My  App!"), "my-app");
+  assert.equal(sanitizeProjectNameInput("اردو نام"), "اردو-نام");
+  assert.equal(sanitizeProjectNameInput("हिन्दी"), "हिन्दी");
+  assert.equal(sanitizeProjectNameInput("!!!"), "");
 });

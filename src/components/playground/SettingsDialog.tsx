@@ -32,7 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePlayground } from "@/context/playground-context";
 import { type ThemePreference, useTheme } from "@/context/theme-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { DEFAULT_LAYOUT, PRESETS } from "@/lib/layout";
+import { PRESETS } from "@/lib/layout";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { LayoutMap } from "./LayoutMap";
@@ -81,7 +81,7 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset aria-label={label} className="flex rounded-md bg-muted p-0.5">
+    <fieldset aria-label={label} className="flex rounded-md bg-border p-0.5">
       {options.map((o) => (
         <label
           key={o.value}
@@ -103,7 +103,7 @@ function Segmented<T extends string>({
 
 function LayoutSection({ onDone }: { onDone: () => void }) {
   const { preference, setTheme } = useTheme();
-  const { mode, applyLayout, panels } = useWorkspace();
+  const { applyLayout, panels } = useWorkspace();
   const hasPreview = panels.some((p) => p.id === "output");
   return (
     <>
@@ -119,66 +119,44 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
           ]}
         />
       </Row>
-      {mode === "pair" ? (
-        <Row
-          title="Panels"
-          hint="Tap an icon at the bottom to show or hide a panel. Two fit at a time. Drag the line between them to resize."
-        >
-          <Button
-            variant="outline"
-            onClick={() => {
-              applyLayout({ ...DEFAULT_LAYOUT });
-              onDone();
-            }}
-          >
-            Reset panels
-          </Button>
-        </Row>
-      ) : (
-        <div className="py-3">
-          <p className="text-sm font-medium">Arrangement</p>
-          <p className="text-[13px] text-muted-foreground">
-            Start from one of these. Drag a panel by its title to another place, or onto
-            another panel to join it, and drag the lines between panels to resize them.
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  applyLayout(p.layout);
-                  onDone();
-                }}
-                className="group flex flex-col gap-2 rounded-lg p-2 text-left text-[13px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <LayoutMap
-                  layout={p.layout}
-                  className="h-18 w-full rounded-sm border border-border bg-background p-1.5"
-                />
-                {hasPreview
-                  ? p.name
-                  : p.name
-                      .replace(/preview|console/, "terminal")
-                      .replace("Preview", "Terminal")}
-              </button>
-            ))}
-          </div>
+      <div className="py-3">
+        <p className="text-sm font-medium">Arrangement</p>
+        <p className="text-[13px] text-muted-foreground">
+          Start from one of these. Drag a panel by its title to another place, or onto
+          another panel to join it, and drag the lines between panels to resize them.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                applyLayout(p.layout);
+                onDone();
+              }}
+              className="group flex flex-col gap-2 rounded-lg p-2 text-left text-[13px] font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LayoutMap
+                layout={p.layout}
+                className="h-18 w-full rounded-sm border border-border bg-background p-1.5"
+              />
+              {hasPreview
+                ? p.name
+                : p.name
+                    .replace(/preview|console/, "terminal")
+                    .replace("Preview", "Terminal")}
+            </button>
+          ))}
         </div>
-      )}
+      </div>
     </>
   );
 }
 
 function PanelsSection() {
-  const { mode, panels, isOpen, open, close } = useWorkspace();
+  const { panels, isOpen, open, close } = useWorkspace();
   return (
     <>
-      {mode === "pair" && (
-        <p className="pt-3 text-[13px] text-muted-foreground">
-          Two panels fit on this screen. Turning on a third replaces one of them.
-        </p>
-      )}
       {panels.map(({ id, label, about }) => (
         <Row key={id} title={label} hint={about}>
           <Switch
@@ -197,7 +175,7 @@ function EditorSection() {
   return (
     <>
       <Row title="Font size">
-        <div className="flex items-center rounded-md bg-muted p-0.5">
+        <div className="flex items-center rounded-md bg-border p-0.5">
           <Button
             variant="ghost"
             size="icon"

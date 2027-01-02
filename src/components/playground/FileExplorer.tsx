@@ -2,7 +2,7 @@
 
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { ChevronRight, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import {
   AlertDialog,
@@ -37,8 +37,13 @@ interface MenuTarget {
   type: "file" | "folder" | "root";
 }
 
+const NEW = [
+  { kind: "new-file", label: "New file", icon: FilePlus },
+  { kind: "new-folder", label: "New folder", icon: FolderPlus },
+] as const;
+
 /** VS Code's: a nested name starts 8px further in. */
-const indent = (depth: number) => depth * 8 + 10;
+const indent = (depth: number) => depth * 8 + 8;
 
 /** Inline text field used for creating and renaming. */
 function NameInput({
@@ -121,7 +126,8 @@ function NameInput({
 /** A folder's contents, with a line down from its arrow. */
 function Branch({ depth, children }: { depth: number; children: ReactNode }) {
   return (
-    <ul className="relative">
+    // biome-ignore lint/a11y/useSemanticElements: a tree's group, not a form's.
+    <ul role="group" className="relative">
       <span
         aria-hidden
         style={{ left: indent(depth) + 8 }}
@@ -154,6 +160,58 @@ export function FileExplorer() {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
 
   const tree = buildTree(state.files, state.folders);
+  const root = useRef<HTMLUListElement | null>(null);
+  /** The one row Tab stops at; the arrows go to the others. */
+  const [current, setCurrent] = useState<string | null>(null);
+  const rows: string[] = [];
+  const listRows = (nodes: TreeNode[]) => {
+    for (const node of nodes) {
+      rows.push(node.path);
+      if (node.type === "folder" && !collapsed.has(node.path)) listRows(node.children);
+    }
+  };
+  listRows(tree);
+  const tabStop = [current, state.activePath, rows[0]].find((p) => p && rows.includes(p));
+
+  function focusRow(path: string | undefined) {
+    const all = root.current?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? [];
+    for (const row of all) if (row.title === path) row.focus();
+  }
+
+  /** The row to focus once a name field is gone. */
+  const focusNext = useRef<string | null>(null);
+  useEffect(() => {
+    if (draft || focusNext.current === null) return;
+    focusRow(focusNext.current);
+    focusNext.current = null;
+  });
+  function endDraft(path: string) {
+    // Not when the field closed because the user clicked elsewhere.
+    if (root.current?.contains(document.activeElement)) focusNext.current = path;
+    setDraft(null);
+  }
+
+  /** The keys of a tree, as in VS Code. Enter is the row's own click. */
+  function onTreeKey(e: KeyboardEvent) {
+    const row = (e.target as HTMLElement).closest<HTMLElement>("[role=treeitem]");
+    if (!row) return;
+    const path = row.title;
+    const at = rows.indexOf(path);
+    const expanded = row.getAttribute("aria-expanded");
+    if (e.key === "ArrowDown") focusRow(rows[at + 1]);
+    else if (e.key === "ArrowUp") focusRow(rows[at - 1]);
+    else if (e.key === "Home") focusRow(rows[0]);
+    else if (e.key === "End") focusRow(rows.at(-1));
+    else if (e.key === "ArrowRight") {
+      if (expanded === "false") toggle(path);
+      else if (expanded) focusRow(rows[at + 1]);
+    } else if (e.key === "ArrowLeft") {
+      if (expanded === "true") toggle(path);
+      else focusRow(dirname(path));
+    } else return;
+    e.preventDefault();
+  }
+
   const allFolderPaths = allFolders(state.files, state.folders);
 
   function startCreate(kind: "new-file" | "new-folder", parent: string) {
@@ -199,11 +257,11 @@ export function FileExplorer() {
             <span className="size-4 shrink-0" />
           )
         }
-        onCancel={() => setDraft(null)}
+        onCancel={() => endDraft(parent)}
         onSubmit={(name) => {
           const path = pathForNewItem(parent, name);
           const err = isFolder ? actions.createFolder(path) : actions.createFile(path);
-          if (!err) setDraft(null);
+          if (!err) endDraft(path);
           return err;
         }}
       />
@@ -216,7 +274,7 @@ export function FileExplorer() {
 
     if (draft?.kind === "rename" && draft.path === node.path) {
       return (
-        <li key={node.path}>
+        <li key={node.path} role="none">
           <NameInput
             depth={depth}
             initial={node.name}
@@ -227,13 +285,11 @@ export function FileExplorer() {
                 <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
               )
             }
-            onCancel={() => setDraft(null)}
+            onCancel={() => endDraft(node.path)}
             onSubmit={(name) => {
-              const err = actions.renamePath(
-                node.path,
-                joinPath(dirname(node.path), name),
-              );
-              if (!err) setDraft(null);
+              const path = joinPath(dirname(node.path), name);
+              const err = actions.renamePath(node.path, path);
+              if (!err) endDraft(normalizePath(path));
               return err;
             }}
           />
@@ -250,10 +306,16 @@ export function FileExplorer() {
     const isTarget = menuTarget.path === node.path && menuTarget.type !== "root";
 
     return (
-      <li key={node.path}>
+      <li key={node.path} role="none">
         <button
           type="button"
+          role="treeitem"
+          aria-level={depth + 1}
+          aria-expanded={isFolder ? isOpen : undefined}
+          aria-selected={isActive}
+          tabIndex={node.path === tabStop ? 0 : -1}
           title={node.path}
+          onFocus={() => setCurrent(node.path)}
           onClick={() => {
             if (isFolder) {
               toggle(node.path);
@@ -275,7 +337,7 @@ export function FileExplorer() {
           }}
           style={{ paddingLeft: indent(depth) }}
           className={cn(
-            "flex h-5.5 w-full items-center gap-1 pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
+            "flex h-5.5 w-full items-center gap-1 rounded-md pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
             "hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
             isActive ? "bg-accent text-foreground" : "text-foreground",
             isTarget && !isActive && "bg-accent/50",
@@ -304,7 +366,7 @@ export function FileExplorer() {
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-selection data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-selection data-[highlighted]:text-primary-foreground data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -313,48 +375,44 @@ export function FileExplorer() {
         : "";
 
   return (
-    <aside className="flex h-full flex-col" aria-label="Explorer">
-      <PanelHeader id="files">
+    <aside className="group/explorer flex h-full flex-col" aria-label="Explorer">
+      <PanelHeader id="files" />
+      <div className="mx-[5px] flex h-7 shrink-0 items-center pr-1 pointer-coarse:h-10">
         <button
           type="button"
-          title="New file"
-          aria-label="New file"
-          onClick={() => startCreate("new-file", currentFolder())}
-          className={PANEL_BUTTON}
+          aria-expanded={projectOpen}
+          onClick={() => setProjectOpen((open) => !open)}
+          className="flex h-full min-w-0 flex-1 items-center gap-0.5 rounded-md pl-1 text-left text-xs font-bold outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          <FilePlus className="size-4" />
+          <ChevronRight
+            className={cn(
+              "size-4 shrink-0 transition-transform",
+              projectOpen && "rotate-90",
+            )}
+          />
+          <span className="truncate">{state.projectName}</span>
         </button>
-        <button
-          type="button"
-          title="New folder"
-          aria-label="New folder"
-          onClick={() => startCreate("new-folder", currentFolder())}
-          // In a narrow panel it is still in the right-click menu.
-          className={cn(PANEL_BUTTON, "pointer-coarse:@max-[14rem]:hidden")}
-        >
-          <FolderPlus className="size-4" />
-        </button>
-      </PanelHeader>
-
-      <button
-        type="button"
-        aria-expanded={projectOpen}
-        onClick={() => setProjectOpen((open) => !open)}
-        className="flex h-5.5 shrink-0 items-center gap-0.5 pr-2 pl-0.5 text-left text-[11px] font-bold uppercase outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-10"
-      >
-        <ChevronRight
-          className={cn(
-            "size-4 shrink-0 transition-transform",
-            projectOpen && "rotate-90",
-          )}
-        />
-        <span className="truncate">{state.projectName}</span>
-      </button>
+        {NEW.map(({ kind, label, icon: Icon }) => (
+          <button
+            key={kind}
+            type="button"
+            title={label}
+            aria-label={label}
+            onClick={() => startCreate(kind, currentFolder())}
+            className={cn(
+              PANEL_BUTTON,
+              "opacity-0 group-focus-within/explorer:opacity-100 group-hover/explorer:opacity-100 pointer-coarse:opacity-100",
+            )}
+          >
+            <Icon className="size-4" />
+          </button>
+        ))}
+      </div>
 
       <ContextMenu.Root>
         <ContextMenu.Trigger
           hidden={!projectOpen}
-          className="min-h-0 flex-1 overflow-auto pb-1.5"
+          className="min-h-0 flex-1 overflow-auto px-[5px] pb-1.5"
           onContextMenu={(e) => {
             // Right-click on empty space targets the project root.
             if (e.target === e.currentTarget) setMenuTarget({ path: "", type: "root" });
@@ -364,7 +422,8 @@ export function FileExplorer() {
             if (e.target === e.currentTarget) setSelectedFolder("");
           }}
         >
-          <ul>
+          {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: HTML has no tree. */}
+          <ul ref={root} role="tree" aria-label="Files" onKeyDown={onTreeKey}>
             {renderDraftFor("", 0)}
             {tree.map((node) => renderNode(node, 0))}
           </ul>
@@ -379,14 +438,14 @@ export function FileExplorer() {
                 className={menuItem}
                 onClick={() => startCreate("new-file", targetFolder)}
               >
-                <FilePlus className="size-3.5 text-muted-foreground" />
+                <FilePlus className="size-3.5" />
                 New file
               </ContextMenu.Item>
               <ContextMenu.Item
                 className={menuItem}
                 onClick={() => startCreate("new-folder", targetFolder)}
               >
-                <FolderPlus className="size-3.5 text-muted-foreground" />
+                <FolderPlus className="size-3.5" />
                 New folder
               </ContextMenu.Item>
               <div className="my-1 h-px bg-border" />
@@ -401,18 +460,21 @@ export function FileExplorer() {
                   })
                 }
               >
-                <Pencil className="size-3.5 text-muted-foreground" />
+                <Pencil className="size-3.5" />
                 Rename
-                <span className="ml-auto text-xs text-muted-foreground">F2</span>
+                <span className="ml-auto text-xs opacity-70">F2</span>
               </ContextMenu.Item>
               <ContextMenu.Item
-                className={cn(menuItem, "text-destructive")}
+                className={cn(
+                  menuItem,
+                  "text-destructive data-[highlighted]:text-primary-foreground",
+                )}
                 disabled={menuTarget.type === "root"}
                 onClick={() => setPendingDelete(menuTarget)}
               >
                 <Trash2 className="size-3.5" />
                 Delete
-                <span className="ml-auto text-xs text-muted-foreground">Del</span>
+                <span className="ml-auto text-xs opacity-70">Del</span>
               </ContextMenu.Item>
             </ContextMenu.Popup>
           </ContextMenu.Positioner>

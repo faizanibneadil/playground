@@ -37,6 +37,12 @@ export interface ConsoleLogEntry {
   timestamp: number;
 }
 
+interface Notice {
+  text: string;
+  /** Until the user closes it. */
+  stays?: boolean;
+}
+
 interface PlaygroundState {
   language: string;
   projectName: string;
@@ -53,11 +59,13 @@ interface PlaygroundState {
   logs: ConsoleLogEntry[];
   /** Older console entries dropped to keep at most MAX_LOGS. */
   logsDropped: number;
+  /** Bumped when a file is opened or made, so that the editor comes into view. */
+  fileOpens: number;
   /** Bumped when the user runs the project. */
   userRunVersion: number;
   /** Bumped by Reset: then files that only the VM has go too. */
   resets: number;
-  notice: string | null;
+  notice: Notice | null;
 }
 
 type Action =
@@ -77,7 +85,7 @@ type Action =
   | { type: "RUN" }
   | { type: "ADD_LOGS"; entries: Omit<ConsoleLogEntry, "id">[] }
   | { type: "CLEAR_LOGS" }
-  | { type: "SET_NOTICE"; message: string | null };
+  | { type: "SET_NOTICE"; notice: Notice | null };
 
 function starterState(
   lang: LanguageDef,
@@ -102,6 +110,7 @@ function initialState(language: string): PlaygroundState {
     logs: [],
     logsDropped: 0,
     filesRevision: 0,
+    fileOpens: 0,
     userRunVersion: 0,
     resets: 0,
     notice: null,
@@ -118,7 +127,7 @@ const MAX_LOGS = 1000;
 function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundState {
   switch (action.type) {
     case "SET_PROJECT_NAME": {
-      const clean = sanitizeProjectNameInput(action.name);
+      const clean = sanitizeProjectNameInput(action.name).replace(/^-|-$/g, "");
       return { ...state, projectName: clean || DEFAULT_PROJECT_NAME };
     }
     case "SET_FILE":
@@ -140,6 +149,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
       if (!state.files.some((f) => f.path === action.path)) return state;
       return {
         ...state,
+        fileOpens: state.fileOpens + 1,
         activePath: action.path,
         openTabs: state.openTabs.includes(action.path)
           ? state.openTabs
@@ -158,6 +168,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
       if (state.files.some((f) => f.path === action.path)) return state;
       return {
         ...state,
+        fileOpens: state.fileOpens + 1,
         files: [...state.files, { path: action.path, content: action.content }],
         folders: state.folders.filter((d) => !isInside(action.path, d)),
         openTabs: [...state.openTabs, action.path],
@@ -252,7 +263,7 @@ function playgroundReducer(state: PlaygroundState, action: Action): PlaygroundSt
     case "CLEAR_LOGS":
       return { ...state, logs: [], logsDropped: 0 };
     case "SET_NOTICE":
-      return { ...state, notice: action.message };
+      return { ...state, notice: action.notice };
     default:
       return state;
   }
@@ -274,6 +285,7 @@ export interface PlaygroundActions {
   addLog: (entry: Omit<ConsoleLogEntry, "id">) => void;
   addLogs: (entries: Omit<ConsoleLogEntry, "id">[]) => void;
   clearLogs: () => void;
+  closeNotice: () => void;
   /** Takes over files that changed inside the VM (npm install, touch, rm). */
   syncFromDisk: (changes: DiskChange[]) => void;
   /** Runs the project. */
@@ -347,10 +359,14 @@ export function PlaygroundProvider({
         files: draft.files.filter((f) => f.content.length <= BIG_FILE),
       });
     if (stored) last.current = { work, savedAt: draft.savedAt };
-    else
+    // Said once, not again on every key press after it was closed.
+    else if (draftStored.current)
       dispatch({
         type: "SET_NOTICE",
-        message: "Your browser's storage is full: changes are no longer saved here",
+        notice: {
+          text: "Your browser's storage is full: changes are no longer saved here",
+          stays: true,
+        },
       });
     draftStored.current = stored;
   }
@@ -400,14 +416,14 @@ export function PlaygroundProvider({
     };
     if (draft && workSnapshot(draft) !== baseline.current) {
       dispatch({ type: "RESTORE_DRAFT", draft });
-      dispatch({ type: "SET_NOTICE", message: "Restored your last work" });
+      dispatch({ type: "SET_NOTICE", notice: { text: "Restored your last work" } });
     }
     setReady(true);
   }, [language]);
 
   useEffect(() => {
-    if (!state.notice) return;
-    const timer = setTimeout(() => dispatch({ type: "SET_NOTICE", message: null }), 3000);
+    if (!state.notice || state.notice.stays) return;
+    const timer = setTimeout(() => dispatch({ type: "SET_NOTICE", notice: null }), 3000);
     return () => clearTimeout(timer);
   }, [state.notice]);
 
@@ -461,6 +477,7 @@ export function PlaygroundProvider({
     addLog: (entry) => dispatch({ type: "ADD_LOGS", entries: [entry] }),
     addLogs: (entries) => dispatch({ type: "ADD_LOGS", entries }),
     clearLogs: () => dispatch({ type: "CLEAR_LOGS" }),
+    closeNotice: () => dispatch({ type: "SET_NOTICE", notice: null }),
     syncFromDisk: (changes) => dispatch({ type: "SYNC_FROM_DISK", changes }),
     refresh: () => dispatch({ type: "RUN" }),
     reset,

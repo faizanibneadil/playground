@@ -29,7 +29,7 @@ const LONG_ENTRY_CHARS = 5000;
 const LEVEL_STYLES: Record<string, string> = {
   log: "text-foreground",
   info: "text-code-type",
-  warn: "bg-warning/10 text-warning",
+  warn: "bg-warning/10 text-foreground",
   error: "bg-destructive/10 text-destructive",
 };
 const LEVEL_ICON: Record<string, LucideIcon> = {
@@ -99,6 +99,7 @@ export function ConsoleView({
               className={cn(
                 "mt-[3px] size-3.5 shrink-0",
                 entry.level === "log" && "text-muted-foreground",
+                entry.level === "warn" && "text-warning",
               )}
             />
             <ConsoleMessage message={entry.message} />
@@ -278,14 +279,13 @@ export function OutputPanel() {
           disabled={!ready}
           title="Refresh preview"
           aria-label="Refresh preview"
-          // Run in the top bar does the same when there is no room here.
-          className={cn(PANEL_BUTTON, "@max-[18rem]:hidden")}
+          className={PANEL_BUTTON}
         >
           <RotateCw className="size-4" />
         </button>
       </PanelHeader>
 
-      <div className="relative min-h-0 flex-1 bg-panel">
+      <div className="relative min-h-0 flex-1">
         {ready && (
           <iframe
             ref={frame}
@@ -344,7 +344,7 @@ function Problem({
   onAction: () => void;
 }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-panel p-6 text-center">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-(--surface) p-6 text-center">
       <CircleAlert className="size-6 text-warning" />
       <div>
         <p className="text-sm font-semibold text-foreground">{title}</p>

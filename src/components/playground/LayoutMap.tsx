@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { arrange, type Layout } from "@/lib/layout";
+import { arrange, type LayoutChange } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "./workspace";
 
@@ -9,13 +9,12 @@ export function LayoutMap({
   layout,
   className,
 }: {
-  layout: Partial<Layout>;
+  layout: LayoutChange;
   className?: string;
 }) {
   const { fullLayout, panels } = useWorkspace();
   const { columns, rows, areas } = arrange(
     fullLayout(layout),
-    "columns",
     panels.map((p) => p.id),
   );
   return (
@@ -24,7 +23,8 @@ export function LayoutMap({
       className={cn("grid", className)}
       style={
         {
-          "--map-scale": 0.05,
+          "--scale-x": 0.09,
+          "--scale-y": 0.06,
           "--gutter": "2px",
           gridTemplateColumns: columns,
           gridTemplateRows: rows,

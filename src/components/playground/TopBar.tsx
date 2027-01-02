@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  Info,
-  PanelBottom,
-  PanelLeft,
-  PanelRight,
-  Play,
-  Settings,
-  Square,
-} from "lucide-react";
+import { Info, PanelBottom, PanelLeft, PanelRight, Play, Square, X } from "lucide-react";
 import { usePlayground } from "@/context/playground-context";
 import type { DockId } from "@/lib/layout";
 import { usePlatform } from "@/lib/shortcuts";
@@ -16,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { LanguagePicker } from "./LanguagePicker";
 import { PANEL_BUTTON } from "./PanelHeader";
 import { ProjectNameField } from "./ProjectNameField";
-import { SettingsDialog } from "./SettingsDialog";
 import { useWorkspace } from "./workspace";
 
 function RunButton() {
@@ -47,23 +38,25 @@ function RunButton() {
 
 /** Notifications as VS Code draws them, in the bottom left corner. */
 function Toast() {
-  const { state } = usePlayground();
-  const { mode } = useWorkspace();
+  const { state, actions } = usePlayground();
   return (
     <div
       aria-live="polite"
-      className={cn(
-        "pointer-events-none fixed left-2 z-50 w-[min(450px,calc(100vw-1rem))]",
-        // Above the panel switches of phones, or the status bar.
-        mode === "pair"
-          ? "bottom-[calc(3.75rem+env(safe-area-inset-bottom))]"
-          : "bottom-7.5",
-      )}
+      className="pointer-events-none fixed bottom-8 left-2 z-50 w-[min(450px,calc(100vw-1rem))]"
     >
       {state.notice && (
-        <div className="pointer-events-auto flex min-h-[42px] items-start gap-2.5 rounded-md bg-popover py-2.5 pr-1.5 pl-2.5 text-[13px] leading-[22px] text-popover-foreground shadow-pop animate-in fade-in-0 slide-in-from-bottom-2">
+        <div className="pointer-events-auto flex min-h-[42px] items-start gap-2.5 rounded-2xl bg-popover py-2.5 pr-1.5 pl-2.5 text-[13px] leading-[22px] text-popover-foreground shadow-pop animate-in fade-in-0 slide-in-from-bottom-2">
           <Info className="mt-[3px] size-4 shrink-0 text-link" />
-          <span className="min-w-0 flex-1 break-words">{state.notice}</span>
+          <span className="min-w-0 flex-1 break-words">{state.notice.text}</span>
+          <button
+            type="button"
+            onClick={actions.closeNotice}
+            aria-label="Close notification"
+            title="Close notification"
+            className={PANEL_BUTTON}
+          >
+            <X className="size-4" />
+          </button>
         </div>
       )}
     </div>
@@ -106,7 +99,7 @@ function LayoutToggles() {
         // Every panel may have been moved out of it.
         disabled={!panels.some(({ id }) => layout.dock[id] === dock)}
         onClick={() => toggleDock(dock)}
-        className={cn(PANEL_BUTTON, "text-muted-foreground")}
+        className={PANEL_BUTTON}
       >
         <Icon className="size-4" strokeWidth={1.5}>
           {on && <rect {...fill} fill="currentColor" stroke="none" />}
@@ -117,42 +110,16 @@ function LayoutToggles() {
 }
 
 export function TopBar() {
-  const phone = useWorkspace().mode === "pair";
   return (
     // The name is centred on the screen, or in what is left where that is less.
-    <header
-      className={cn(
-        "grid h-(--topbar) shrink-0 items-center gap-2 border-b border-border bg-background px-2",
-        phone
-          ? "grid-cols-[1fr_minmax(0,15rem)_1fr]"
-          : "grid-cols-[1fr_minmax(0,37.5rem)_1fr]",
-      )}
-    >
+    <header className="grid h-(--topbar) shrink-0 grid-cols-[1fr_minmax(0,min(38vw,37.5rem))_1fr] items-center gap-2 px-1">
       <div className="flex items-center">
         <LanguagePicker />
       </div>
-      <div className="min-w-0">
-        <div className="max-[359px]:hidden">
-          <ProjectNameField className="h-6 rounded-xl border border-input bg-panel dark:bg-background" />
-        </div>
-      </div>
+      <ProjectNameField className="h-6 rounded-xl border border-[#c2c2c2] bg-[#ebebeb] text-foreground dark:border-[#454545] dark:bg-[#232323]" />
       <div className="flex items-center justify-end gap-0.5">
-        {phone && (
-          <SettingsDialog
-            trigger={
-              <button
-                type="button"
-                aria-label="Settings"
-                title="Settings"
-                className={cn(PANEL_BUTTON, "mr-1 text-muted-foreground")}
-              >
-                <Settings className="size-4" />
-              </button>
-            }
-          />
-        )}
         <RunButton />
-        {!phone && <LayoutToggles />}
+        <LayoutToggles />
       </div>
       <Toast />
     </header>

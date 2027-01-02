@@ -368,6 +368,13 @@ const SHELL_TYPED_AHEAD = raw`
 
 /** kernel-worker-*.js: starts the programs and holds the source of sh, node and others. */
 export const KERNEL = [
+  // bun --watch said nothing when its program ended, so nobody could tell a crashed
+  // server from a slow one. Now it says what node --watch says.
+  [
+    "      onRunEnd: null,\n      onRestart: null,",
+    `      onRunEnd: (code) => err((code === 0 ? 'Completed' : 'Failed') + " running '" + target + "'. Waiting for file changes before restarting..."),
+      onRestart: null,`,
+  ],
   // An error after a top-level await vanished and the program ended well.
   [
     "\n  Module.runMain(abs);\n}\n`",

@@ -9,7 +9,6 @@ import { iconForPath, monacoLanguageForPath } from "@/lib/languages";
 import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { BrandMark } from "./BrandMark";
 import type { CodeEditorHandle } from "./CodeEditor";
-import { FileTabs } from "./FileTabs";
 import { PANEL_BUTTON, PanelHeader } from "./PanelHeader";
 import { ShortcutKeys } from "./ShortcutKeys";
 import { useWorkspace } from "./workspace";
@@ -38,7 +37,7 @@ const MONACO_FORMATTABLE = new Set([
 
 export function EditorPanel() {
   const { state, actions } = usePlayground();
-  const { fontSize, zoomFont, wordWrap, setWordWrap, mode } = useWorkspace();
+  const { fontSize, zoomFont, wordWrap, setWordWrap } = useWorkspace();
   const editorRef = useRef<CodeEditorHandle | null>(null);
   const { activePath } = state;
   const canFormat = activePath
@@ -47,18 +46,7 @@ export function EditorPanel() {
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-editor" aria-label="Editor">
-      <PanelHeader
-        id="editor"
-        lead={
-          state.openTabs.length > 0 ? (
-            <FileTabs />
-          ) : (
-            <span className="flex min-w-0 items-center truncate px-2.5 text-[13px] text-muted-foreground">
-              No file open
-            </span>
-          )
-        }
-      >
+      <PanelHeader id="editor">
         {canFormat && (
           <button
             type="button"
@@ -72,7 +60,7 @@ export function EditorPanel() {
         )}
       </PanelHeader>
 
-      {activePath && mode !== "pair" && <Breadcrumbs path={activePath} />}
+      {activePath && <Breadcrumbs path={activePath} />}
       <div className="relative min-h-0 flex-1">
         {activePath ? (
           <div className="absolute inset-0">

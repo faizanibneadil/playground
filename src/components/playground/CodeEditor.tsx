@@ -186,7 +186,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           wordWrap: wordWrap ? "on" : "off",
           readOnly,
           bracketPairColorization: { enabled: true },
-          renderLineHighlight: "all",
+          renderLineHighlight: "line",
           padding: { bottom: 10 },
           smoothScrolling: true,
           cursorBlinking: "smooth",
