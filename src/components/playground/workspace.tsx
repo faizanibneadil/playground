@@ -4,7 +4,7 @@ import {
   BookOpen,
   Bot,
   Code2,
-  FolderTree,
+  Files,
   type LucideIcon,
   MonitorPlay,
   SquareTerminal,
@@ -30,7 +30,6 @@ import {
   type Divider,
   DOCK_IDS,
   type DockId,
-  dockOf,
   frontOf,
   inDock,
   type Layout,
@@ -43,6 +42,7 @@ import {
   type PanelId,
   programLayout,
   sanitizeLayout,
+  toggleDock,
 } from "@/lib/layout";
 import { EDITOR_FONT_SIZE } from "@/lib/monaco/font";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,11 @@ export interface PanelInfo {
 }
 
 const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
-  files: { label: "Files", about: "The project's files and folders.", icon: FolderTree },
+  files: {
+    label: "Explorer",
+    about: "The project's files and folders.",
+    icon: Files,
+  },
   editor: { label: "Editor", about: "Where you write the code.", icon: Code2 },
   output: { label: "Preview", about: "Your page, live.", icon: MonitorPlay },
   console: {
@@ -79,11 +83,11 @@ const PANEL_INFO: Record<PanelId, Omit<PanelInfo, "id">> = {
 };
 
 /** In the side bar's colour, as in VS Code; the others look like the editor. */
-const SIDE_PANELS: PanelId[] = ["files", "console", "terminal", "ai"];
+const SIDE_PANELS: PanelId[] = ["files", "terminal", "console", "ai", "theory"];
 
-const STORAGE_KEY = "playground:v2:docks";
+const STORAGE_KEY = "playground:v3:layout";
 /** Programs have other panels than web pages, so their layout is kept apart. */
-const PROGRAM_STORAGE_KEY = "playground:v2:docks:programs";
+const PROGRAM_STORAGE_KEY = "playground:v3:layout:programs";
 const WRAP_KEY = "playground:v2:word-wrap";
 
 function readJson(key: string): unknown {
@@ -124,6 +128,8 @@ interface WorkspaceContextValue {
   isOpen: (id: PanelId) => boolean;
   open: (id: PanelId) => void;
   close: (id: PanelId) => void;
+  isDockOpen: (dock: DockId) => boolean;
+  toggleDock: (dock: DockId) => void;
   move: (id: PanelId, dock: DockId) => void;
   toggleMaximize: (id: PanelId) => void;
   resize: (divider: Divider, share: number) => void;
@@ -223,10 +229,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (maximized) return maximized === id;
     return mode === "pair"
       ? layout.pair.includes(id)
-      : frontOf(layout, dockOf(layout, id, mode), ids, mode) === id;
+      : frontOf(layout, layout.dock[id], ids) === id;
   }
+  const isDockOpen = (dock: DockId) =>
+    maximized ? layout.dock[maximized] === dock : inDock(layout, dock, ids).length > 0;
   function open(id: PanelId) {
-    setMaximized(null);
+    // Another tab of the maximized panel takes its place.
+    setMaximized((m) =>
+      m && mode !== "pair" && layout.dock[m] === layout.dock[id] ? id : null,
+    );
     setLayout((l) => openPanel(l, id, mode));
   }
 
@@ -244,6 +255,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     close: (id) => {
       setMaximized(null);
       setLayout((l) => closePanel(l, id, mode));
+    },
+    isDockOpen,
+    toggleDock: (dock) => {
+      setMaximized(null);
+      // Behind a maximized panel the dock may be open already.
+      if (isDockOpen(dock) || !inDock(layout, dock, ids).length)
+        setLayout((l) => toggleDock(l, dock, ids));
     },
     move: (id, dock) => {
       setMaximized(null);
@@ -293,9 +311,15 @@ function DividerHandle({
   const { key, axis, sign } = divider;
   const horizontal = axis === "x";
 
+  /** What the share is of, in px. */
   function extent() {
-    const box = gridRef.current?.getBoundingClientRect();
-    return (horizontal ? box?.width : box?.height) || 1;
+    if (!gridRef.current) return 1;
+    const style = getComputedStyle(gridRef.current);
+    const sizes = (horizontal ? style.gridTemplateColumns : style.gridTemplateRows)
+      .split(" ")
+      .map(Number.parseFloat)
+      .slice(...(divider.tracks ?? []));
+    return sizes.reduce((sum, px) => sum + px, 0) || 1;
   }
   const clampShare = (share: number) =>
     Math.min(MAX_SHARE[key], Math.max(MIN_PX[key] / extent(), share));
@@ -356,12 +380,11 @@ function DividerHandle({
 /* ------------------------------------------------------------------ */
 
 export const DOCK_LABELS: Record<DockId, string> = {
-  left: "Left",
-  main: "Center",
-  right: "Right",
-  mainBelow: "Below center",
-  rightBelow: "Below right",
-  bottom: "Bottom",
+  left: "Side bar",
+  main: "Main editor group",
+  right: "Second editor group",
+  bottom: "Bottom panel",
+  aux: "Secondary side bar",
 };
 
 interface Drop {
@@ -390,73 +413,72 @@ function dropAt(
   );
   if (!hit) return null;
   const over = hit.dataset.panel as PanelId;
-  const free = (dock: DockId) => !inDock(layout, dock, available, mode).length;
-  const dock = dockOf(layout, over, mode);
-  if (over === dragged && inDock(layout, dock, available, mode).length === 1) return null;
+  const free = (dock: DockId) => !inDock(layout, dock, available).length;
+  const dock = layout.dock[over];
 
   const all = grid.getBoundingClientRect();
   const r = hit.getBoundingClientRect();
   const { left, top, width, height } = r;
   const fx = (x - left) / width;
   const fy = (y - top) / height;
-  const columns = mode === "columns";
+  const inEditors = dock === "main" || dock === "right";
   const lower = { left, top: top + height * 0.65, width, height: height * 0.35 };
   const upper = { left, top, width, height: height * 0.35 };
+  const only = DOCK_IDS.every((d) => d === dock || free(d));
 
   if (free("left") && x < all.left + 48)
     return {
       dock: "left",
       box: { left: all.left, top: all.top, width: all.width * 0.2, height: all.height },
     };
-  if (dock === "left" && fx > 0.7 && DOCK_IDS.every((d) => d === "left" || free(d)))
+  if (free("aux") && x > all.right - 48)
+    return {
+      dock: "aux",
+      box: {
+        left: all.right - all.width * 0.2,
+        top: all.top,
+        width: all.width * 0.2,
+        height: all.height,
+      },
+    };
+  // A side bar that fills the workspace makes room for the editors.
+  if (only && ((dock === "left" && fx > 0.7) || (dock === "aux" && fx < 0.3)))
     return {
       dock: "main",
-      box: { left: left + width * 0.3, top, width: width * 0.7, height },
+      box: {
+        left: dock === "left" ? left + width * 0.3 : left,
+        top,
+        width: width * 0.7,
+        height,
+      },
     };
-  if (free("bottom") && dock !== "left" && y > all.bottom - 32) {
-    const h = all.height * 0.28;
-    // Beside the left dock, under everything else.
-    const from = free("left")
-      ? all.left
-      : (grid.querySelector("[data-divider=left]")?.getBoundingClientRect().right ??
-        all.left);
+  if (free("bottom") && inEditors && y > all.bottom - 32) {
+    // Under both editor groups, between the side bars.
+    const edge = (key: string, side: "left" | "right") =>
+      grid.querySelector(`[data-divider=${key}]`)?.getBoundingClientRect()[side];
+    const from = edge("left", "right") ?? all.left;
+    const to = edge("aux", "left") ?? all.right;
+    const h = all.height * 0.3;
     return {
       dock: "bottom",
-      box: { left: from, top: all.bottom - h, width: all.right - from, height: h },
+      box: { left: from, top: all.bottom - h, width: to - from, height: h },
     };
   }
-  if (columns) {
-    if ((dock === "main" || dock === "mainBelow") && fx > 0.8)
-      if (free("right") && free("rightBelow"))
-        return {
-          dock: "right",
-          box: {
-            left: left + width * 0.6,
-            top: all.top,
-            width: width * 0.4,
-            height: all.height,
-          },
-        };
-    if ((dock === "right" || dock === "rightBelow") && fx < 0.2)
-      if (free("main") && free("mainBelow"))
-        return {
-          dock: "main",
-          box: { left, top: all.top, width: width * 0.4, height: all.height },
-        };
-    if (dock === "main" && fy > 0.7 && free("mainBelow"))
-      return { dock: "mainBelow", box: lower };
-    if (dock === "right" && fy > 0.7 && free("rightBelow"))
-      return { dock: "rightBelow", box: lower };
-    if (dock === "mainBelow" && fy < 0.3 && free("main"))
-      return { dock: "main", box: upper };
-    if (dock === "rightBelow" && fy < 0.3 && free("right"))
-      return { dock: "right", box: upper };
+  if (dock === "bottom" && free("main") && free("right") && fy < 0.3)
+    return { dock: "main", box: upper };
+  if (over === dragged && inDock(layout, dock, available).length === 1) return null;
+  if (mode === "columns") {
+    const half = { top, width: width * 0.5, height };
+    if (dock === "main" && fx > 0.8 && free("right"))
+      return { dock: "right", box: { ...half, left: left + width * 0.5 } };
+    if (dock === "right" && fx < 0.2 && free("main"))
+      return { dock: "main", box: { ...half, left } };
   } else {
     if (dock === "main" && fy > 0.7 && free("right"))
       return { dock: "right", box: lower };
     if (dock === "right" && fy < 0.3 && free("main")) return { dock: "main", box: upper };
   }
-  if (over === dragged || dockOf(layout, dragged, mode) === dock) return null;
+  if (over === dragged || layout.dock[dragged] === dock) return null;
   return { dock: layout.dock[over], joins: over, box: { left, top, width, height } };
 }
 
@@ -518,7 +540,7 @@ function DropZones({
         >
           {drop.joins
             ? `Add ${name(panel)} as a tab with ${name(drop.joins)}`
-            : `${name(panel)}: ${mode === "stacked" && drop.dock === "right" ? "Middle" : DOCK_LABELS[drop.dock]}`}
+            : `${name(panel)}: ${DOCK_LABELS[drop.dock]}`}
         </div>
       )}
     </div>
@@ -563,7 +585,7 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
     <main
       ref={gridRef}
       aria-label="Workspace"
-      className="relative grid min-h-0 flex-1 border-t border-border"
+      className="relative grid min-h-0 min-w-0 flex-1"
       style={{ gridTemplateColumns: columns, gridTemplateRows: rows }}
     >
       {ids
@@ -620,14 +642,13 @@ export function Workspace({ panels }: { panels: Record<PanelId, ReactNode> }) {
 
 /** Tabs of the dock a panel is in: usually just the panel itself. */
 export function useDockTabs(id: PanelId): PanelInfo[] {
-  const { layout, mode, maximized, panels } = useWorkspace();
+  const { layout, mode, panels } = useWorkspace();
   const self = panels.filter((p) => p.id === id);
-  if (mode === "pair" || maximized) return self;
+  if (mode === "pair") return self;
   const ids = inDock(
     layout,
-    dockOf(layout, id, mode),
+    layout.dock[id],
     panels.map((p) => p.id),
-    mode,
   );
   return ids.includes(id) ? panels.filter((p) => ids.includes(p.id)) : self;
 }

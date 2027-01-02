@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
@@ -23,12 +23,11 @@ export function LanguagePicker() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={`Language: ${lang.name}. Change language`}
-        title="Change language"
-        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/10"
+        title={`${lang.name}: change language`}
+        className="flex h-6 shrink-0 items-center gap-2 rounded-md px-2 text-[13px] pointer-coarse:h-9 outline-none transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-foreground/10"
       >
-        <LanguageIcon {...lang} className="size-4.5 text-[9px]" />
-        <span className="max-lg:hidden">{lang.name}</span>
-        <ChevronDown className="size-4 text-muted-foreground" />
+        <LanguageIcon {...lang} className="size-4 text-[8px]" />
+        <span className="max-sm:hidden">playground</span>
       </PopoverTrigger>
       <PopoverContent
         align="start"

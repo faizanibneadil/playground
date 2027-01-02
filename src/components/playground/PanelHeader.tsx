@@ -3,6 +3,7 @@
 import { Menu } from "@base-ui/react/menu";
 import {
   Check,
+  Columns2,
   Ellipsis,
   Maximize2,
   Minimize2,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePlayground } from "@/context/playground-context";
-import { DOCK_IDS, type DockId, dockOf, type PanelId } from "@/lib/layout";
+import { DOCK_IDS, type DockId, type PanelId } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { DOCK_LABELS, useDockTabs, useWorkspace } from "./workspace";
 
@@ -26,32 +27,38 @@ export const PANEL_BUTTON =
  * the colour of what is under it with the accent line on top. */
 export const TAB =
   "relative flex h-full items-center border-r border-border text-[13px] outline-none";
+export const TAB_CLOSE =
+  "mr-1.5 flex size-5 shrink-0 items-center justify-center rounded-md outline-none hover:bg-foreground/10 focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:size-7";
 export const TAB_ACTIVE =
-  "bg-(--surface) text-foreground shadow-[inset_0_1px_0_var(--primary)] dark:text-white";
+  "bg-(--surface) text-foreground shadow-[inset_0_1px_0_var(--tab-active)]";
 export const TAB_INACTIVE =
   "text-muted-foreground hover:bg-(--surface) hover:text-foreground";
+
+/** VS Code's round counter. */
+const BADGE =
+  "flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-normal text-primary-foreground";
 
 const DOCK_ICONS: Record<DockId, typeof PanelLeft> = {
   left: PanelLeft,
   main: Square,
-  mainBelow: PanelBottom,
-  rightBelow: PanelBottom,
-  right: PanelRight,
+  right: Columns2,
   bottom: PanelBottom,
+  aux: PanelRight,
 };
 
 const MENU_ITEM =
-  "flex h-6.5 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-primary data-highlighted:text-primary-foreground data-highlighted:[&_svg]:text-primary-foreground";
+  "flex h-6.5 cursor-default items-center gap-2.5 rounded-sm px-2 pointer-coarse:h-10 text-[13px] outline-none select-none data-highlighted:bg-selection";
 
-/** Every panel's top row: its name (drag it to move the panel), the tabs of
- * the panels sharing its place, its own tools, then arrange and close. */
+/** Every panel's top row, as VS Code draws it where the panel is: a title in the
+ * side bar, titles with a line under the open one in the bottom panel and the
+ * secondary side bar, tabs in the editor groups. Drag a title to move the panel. */
 export function PanelHeader({
   id,
   lead,
   children,
 }: {
   id: PanelId;
-  /** Shown after the name and takes the free width (the editor's files). */
+  /** In place of the panel's own title (the editor's files). */
   lead?: ReactNode;
   /** The panel's own tools. */
   children?: ReactNode;
@@ -59,10 +66,13 @@ export function PanelHeader({
   const ws = useWorkspace();
   const tabs = useDockTabs(id);
   const { state } = usePlayground();
-  const hasErrors = state.logs.some((l) => l.level === "error");
+  const errors = state.logs.filter((l) => l.level === "error").length;
   const label = ws.panels.find((p) => p.id === id)?.label ?? id;
   const phone = ws.mode === "pair";
   const maximized = ws.maximized === id;
+  const dock = ws.layout.dock[id];
+  const grouped = phone || dock === "main" || dock === "right";
+  const panelBar = !phone && (dock === "bottom" || dock === "aux");
 
   /** A press that moves is a drag; a press that doesn't selects the tab. */
   function startDrag(e: React.PointerEvent, panel: PanelId) {
@@ -84,66 +94,89 @@ export function PanelHeader({
   }
 
   return (
-    // The line under the tabs is a shadow, so the open tab can cover it.
-    <header className="flex h-[35px] shrink-0 items-center gap-0.5 bg-background pr-1.5 shadow-[inset_0_-1px_0_var(--border)] pointer-coarse:h-11 pointer-coarse:pr-1">
-      <div
-        className={cn(
-          "flex h-full items-center",
-          !lead && "min-w-0 flex-1 overflow-hidden",
-        )}
-      >
-        {/* A phone can't drag, and the open files already say "editor". */}
-        {(phone && lead ? [] : tabs).map(({ id: tab, label: name, icon: Icon }) => {
+    <header
+      className={cn(
+        "flex h-[35px] shrink-0 items-center gap-0.5 bg-background pr-2 pointer-coarse:h-11 pointer-coarse:pr-1",
+        // The line under the tabs is a shadow, so the open tab can cover it.
+        grouped ? "shadow-[inset_0_-1px_0_var(--border)]" : "pl-2",
+      )}
+    >
+      <div className="flex h-full min-w-0 flex-1 items-center overflow-hidden">
+        {tabs.map(({ id: tab, label: name, icon: Icon }) => {
           const active = tab === id;
+          if (lead && active)
+            return (
+              <div
+                key={tab}
+                onPointerDown={(e) => startDrag(e, tab)}
+                className={cn("flex h-full min-w-0", !phone && "touch-none")}
+              >
+                {lead}
+              </div>
+            );
           return (
-            <button
+            <div
               key={tab}
-              type="button"
-              aria-pressed={tabs.length > 1 ? active : undefined}
-              aria-label={
-                tab === "console" && hasErrors && !active ? `${name}, has errors` : name
-              }
-              title={phone ? name : `${name} (drag onto another panel to join it)`}
-              onPointerDown={(e) => startDrag(e, tab)}
-              onClick={() => !active && ws.open(tab)}
               className={cn(
-                TAB,
-                "min-w-7 justify-center gap-1.5 px-2.5 @max-[26rem]:px-1.5 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
-                !phone && "cursor-grab touch-none",
-                // In the editor the open file is the open tab.
-                lead && active ? "text-foreground" : active ? TAB_ACTIVE : TAB_INACTIVE,
+                "flex h-full min-w-0 items-center",
+                grouped && cn(TAB, active ? TAB_ACTIVE : TAB_INACTIVE),
               )}
             >
-              <Icon className="size-4 shrink-0" />
-              {(!lead || tabs.length > 1) && (
+              <button
+                type="button"
+                aria-pressed={tabs.length > 1 ? active : undefined}
+                title={phone ? name : `${name} (drag to move it)`}
+                onPointerDown={(e) => startDrag(e, tab)}
+                onClick={() => !active && ws.open(tab)}
+                className={cn(
+                  "flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
+                  !phone && "cursor-pointer touch-none",
+                  !grouped && "text-[11px] uppercase",
+                  !grouped && !active && "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {grouped && <Icon className="size-4 shrink-0" />}
                 <span
                   className={cn(
                     "truncate",
-                    // Icons alone when the panel is narrow.
-                    lead
-                      ? "@max-[36rem]:hidden"
-                      : active
-                        ? "@max-[13rem]:hidden"
-                        : "@max-[26rem]:hidden",
+                    panelBar &&
+                      active &&
+                      "leading-[22px] shadow-[inset_0_-1px_0_var(--tab-active)]",
+                    grouped && !active && "@max-[26rem]:hidden",
                   )}
                 >
                   {name}
                 </span>
+                {tab === "console" && errors > 0 && (
+                  <span
+                    className={BADGE}
+                    title={`${errors} ${errors === 1 ? "error" : "errors"}`}
+                  >
+                    {errors}
+                  </span>
+                )}
+              </button>
+              {grouped && !phone && active && (
+                <button
+                  type="button"
+                  onClick={() => ws.close(tab)}
+                  aria-label={`Close ${name}`}
+                  title={`Close ${name}`}
+                  className={TAB_CLOSE}
+                >
+                  <X className="size-4" />
+                </button>
               )}
-              {tab === "console" && hasErrors && !active && (
-                <span className="absolute top-1.5 right-1 size-1.5 rounded-full bg-destructive" />
-              )}
-            </button>
+            </div>
           );
         })}
       </div>
-      {lead}
       {children}
       {!phone && (
         <Menu.Root>
           <Menu.Trigger
             aria-label={`Arrange ${label}`}
-            title="Move or maximize"
+            title="Move, maximize or close"
             className={PANEL_BUTTON}
           >
             <Ellipsis className="size-4" />
@@ -159,40 +192,22 @@ export function PanelHeader({
                   )}
                   {maximized ? "Restore size" : "Fill the workspace"}
                 </Menu.Item>
+                <Menu.Item className={MENU_ITEM} onClick={() => ws.close(id)}>
+                  <X className="size-4 text-muted-foreground" />
+                  Close {label}
+                </Menu.Item>
                 <div className="my-1 h-px bg-border" />
-                {/* A narrow header can't show this many tabs. */}
-                {tabs.length > 3 && (
-                  <>
-                    {tabs.map(({ id: tab, label: name, icon: Icon }) => (
-                      <Menu.Item
-                        key={tab}
-                        className={MENU_ITEM}
-                        onClick={() => ws.open(tab)}
-                      >
-                        <Icon className="size-4 text-muted-foreground" />
-                        Show {name}
-                      </Menu.Item>
-                    ))}
-                    <div className="my-1 h-px bg-border" />
-                  </>
-                )}
-                {DOCK_IDS.filter(
-                  (d) => ws.mode === "columns" || !d.endsWith("Below"),
-                ).map((dock) => {
-                  const Icon = DOCK_ICONS[dock];
-                  const name =
-                    ws.mode === "stacked" && dock === "right"
-                      ? "middle"
-                      : DOCK_LABELS[dock].toLowerCase();
+                {DOCK_IDS.map((to) => {
+                  const Icon = DOCK_ICONS[to];
                   return (
                     <Menu.Item
-                      key={dock}
+                      key={to}
                       className={MENU_ITEM}
-                      onClick={() => ws.move(id, dock)}
+                      onClick={() => ws.move(id, to)}
                     >
                       <Icon className="size-4 text-muted-foreground" />
-                      Move to {name}
-                      {dockOf(ws.layout, id, ws.mode) === dock && (
+                      Move to {DOCK_LABELS[to].toLowerCase()}
+                      {dock === to && (
                         <Check aria-label="Current place" className="ml-auto size-4" />
                       )}
                     </Menu.Item>
@@ -203,26 +218,32 @@ export function PanelHeader({
           </Menu.Portal>
         </Menu.Root>
       )}
-      {maximized && (
+      {(maximized || panelBar) && (
         <button
           type="button"
           onClick={() => ws.toggleMaximize(id)}
-          aria-label="Restore size"
-          title="Restore size"
+          aria-label={maximized ? "Restore size" : "Maximize"}
+          title={maximized ? "Restore size" : "Maximize"}
           className={PANEL_BUTTON}
         >
-          <Minimize2 className="size-4" />
+          {maximized ? (
+            <Minimize2 className="size-4" />
+          ) : (
+            <Maximize2 className="size-4" />
+          )}
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => ws.close(id)}
-        aria-label={`Close ${label}`}
-        title={`Close ${label}`}
-        className={PANEL_BUTTON}
-      >
-        <X className="size-4" />
-      </button>
+      {(phone || panelBar) && (
+        <button
+          type="button"
+          onClick={() => (phone ? ws.close(id) : ws.toggleDock(dock))}
+          aria-label={`Close ${phone ? label : DOCK_LABELS[dock].toLowerCase()}`}
+          title={`Close ${phone ? label : DOCK_LABELS[dock].toLowerCase()}`}
+          className={PANEL_BUTTON}
+        >
+          <X className="size-4" />
+        </button>
+      )}
     </header>
   );
 }

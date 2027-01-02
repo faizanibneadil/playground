@@ -30,7 +30,7 @@ function terminalTheme(theme: Theme): ITheme {
     foreground: resolveCssVar("--foreground"),
     cursor: resolveCssVar("--foreground"),
     cursorAccent: resolveCssVar("--background"),
-    selectionBackground: theme === "dark" ? "#264f78" : "#add6ff",
+    selectionBackground: theme === "dark" ? "#3994bc55" : "#0069cc33",
     ...{ black, red, green, yellow, blue, magenta, cyan, white },
     brightBlack: bright[0],
     brightRed: bright[1],

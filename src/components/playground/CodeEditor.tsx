@@ -15,6 +15,7 @@ import { fontZoomStep } from "@/hooks/use-font-zoom";
 import { monacoLanguageForPath, type ProjectFile } from "@/lib/languages";
 import { registerAutoCloseTag } from "@/lib/monaco/auto-close-tag";
 import { EDITOR_FONT_FAMILY, lineHeightFor } from "@/lib/monaco/font";
+import { trackEditorStatus } from "@/lib/monaco/status";
 import { registerTagRenameSync } from "@/lib/monaco/tag-rename-sync";
 import { applyMonacoTheme } from "@/lib/monaco/theme";
 import { cn } from "@/lib/utils";
@@ -186,7 +187,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(
           readOnly,
           bracketPairColorization: { enabled: true },
           renderLineHighlight: "all",
-          padding: { top: 10, bottom: 10 },
+          padding: { bottom: 10 },
           smoothScrolling: true,
           cursorBlinking: "smooth",
           cursorSmoothCaretAnimation: "on",
@@ -297,6 +298,12 @@ interface ImportMeta { [key: string]: any }`,
           // measured its glyphs — re-measure so the cursor lines up.
           void document.fonts?.ready.then(() => monaco.editor.remeasureFonts());
 
+          trackEditorStatus(editorInstance, (id) => {
+            const language = monaco.languages
+              .getLanguages()
+              .find((l: { id: string }) => l.id === id);
+            return language?.aliases?.[0] ?? id;
+          });
           registerAutoCloseTag(monaco, editorInstance, "html");
           registerTagRenameSync(monaco, "html");
         }}

@@ -6,70 +6,87 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ---------------------------------------------------------------------
- * Design tokens: VS Code's own "Light Modern" and "Dark Modern" themes
+ * Design tokens: VS Code's default themes, "Light 2026" and "Dark 2026"
  * (microsoft/vscode, extensions/theme-defaults). Names on the right are
  * the theme keys each value comes from.
  * ------------------------------------------------------------------- */
 :root {
-  --topbar: 40px;
+  --topbar: 35px;
   /* The line between two panels. The dividers live in it. */
   --gutter: 1px;
 
-  --background: #f8f8f8; /* sideBar, panel, titleBar, tab.inactive */
-  --foreground: #3b3b3b;
+  --background: #fafafd; /* sideBar, panel, titleBar, statusBar, tab.inactive */
+  --foreground: #202020;
   --card: #ffffff; /* editor, tab.active */
-  --popover: #ffffff;
-  --muted: #f8f8f8;
-  --muted-foreground: #616161; /* tab.inactiveForeground */
-  --accent: #e8e8e8; /* list.activeSelection */
-  --primary: #005fb8; /* button, tab.activeBorderTop */
+  --popover: #fafafd; /* menu, quickInput, notifications */
+  --muted: #fafafd;
+  --muted-foreground: #606060; /* descriptionForeground */
+  --accent: #e7e7e9; /* list.inactiveSelection, on the side bar */
+  --selection: #0069cc1a; /* menu.selection */
+  --primary: #0069cc; /* button */
   --primary-foreground: #ffffff;
-  --link: #005fb8; /* textLink */
-  --destructive: #b01011; /* list.errorForeground */
+  --link: #0069cc; /* textLink */
+  --destructive: #ad0707; /* errorForeground */
   --success: #007100;
-  --warning: #855f00; /* list.warningForeground */
-  --border: #e5e5e5;
-  --input: #cecece;
-  --ring: #005fb8; /* focusBorder */
+  --warning: #667309; /* list.warningForeground */
+  --border: #f0f1f2; /* sideBar.border, panel.border, tab.border */
+  --input: #d8d8d8; /* commandCenter.border, quickInput.border */
+  --ring: #0069cc; /* focusBorder */
   --scrim: rgb(0 0 0 / 30%);
+  --tab-active: #000000; /* tab.activeBorderTop, panelTitle.activeBorder */
+  --activity-active: #000000; /* activityBar.activeBorder */
 
-  /* Light+ and Dark+ code colours. Monaco's own themes have the rest. */
-  --code-comment: #008000;
-  --code-number: #098658;
-  --code-type: #267f99;
-  --code-string: #a31515;
-  --code-function: #795e26;
-  --code-line-number: #6e7681;
-  --code-line-number-active: #171184;
+  /* Code colours, from the themes' tokenColors. */
+  --code-comment: #6e7781;
+  --code-keyword: #cf222e;
+  --code-constant: #0550ae;
+  --code-type: #953800; /* entity.name */
+  --code-string: #0a3069;
+  --code-tag: #116329;
+  --code-function: #8250df;
+  --code-line-number: #606060;
+  --code-line-number-active: #202020;
+  --code-line: #eaeaea40; /* editor.lineHighlight */
+  --code-selection: #0069cc40;
+  --code-same-word: #0069cc26; /* editor.wordHighlight */
 
   --panel-shadow: 0 0 0 1px var(--input);
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 16%);
 }
 
 .dark {
-  --background: #181818;
-  --foreground: #cccccc;
-  --card: #1f1f1f;
-  --popover: #1f1f1f;
-  --muted: #181818;
-  --muted-foreground: #9d9d9d;
-  --accent: #37373d; /* list.inactiveSelection */
-  --primary: #0078d4;
-  --link: #4daafc;
-  --destructive: #f88070;
+  --background: #191a1b;
+  --foreground: #bfbfbf;
+  --card: #121314;
+  --popover: #202122;
+  --muted: #191a1b;
+  --muted-foreground: #8c8c8c;
+  --accent: #2c2d2e;
+  --selection: #3994bc26;
+  --primary: #297aa0;
+  --link: #48a0c7;
+  --destructive: #f48771;
   --success: #73c991;
-  --warning: #cca700;
-  --border: #2b2b2b;
-  --input: #454545; /* menu.border */
-  --ring: #0078d4;
+  --warning: #e5ba7d;
+  --border: #2a2b2c;
+  --input: #333536;
+  --ring: #3994bc;
   --scrim: rgb(0 0 0 / 50%);
+  --tab-active: #3994bc;
+  --activity-active: #bfbfbf;
 
-  --code-comment: #6a9955;
-  --code-number: #b5cea8;
-  --code-type: #4ec9b0;
-  --code-string: #ce9178;
-  --code-function: #dcdcaa;
-  --code-line-number-active: #cccccc;
+  --code-comment: #8b949e;
+  --code-keyword: #ff7b72;
+  --code-constant: #79c0ff;
+  --code-type: #ffa657;
+  --code-string: #a5d6ff;
+  --code-tag: #7ee787;
+  --code-function: #d2a8ff;
+  --code-line-number: #858889;
+  --code-line-number-active: #bbbebf;
+  --code-line: #242526;
+  --code-selection: #276782dd;
+  --code-same-word: #27678250;
 
   --pop-shadow: 0 0 0 1px var(--input), 0 2px 8px rgb(0 0 0 / 36%);
 }
@@ -103,6 +120,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selection: var(--selection);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);

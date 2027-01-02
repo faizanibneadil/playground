@@ -7,7 +7,7 @@ import { usePlayground } from "@/context/playground-context";
 import { iconForPath } from "@/lib/languages";
 import { basename } from "@/lib/project-files";
 import { cn } from "@/lib/utils";
-import { TAB, TAB_ACTIVE, TAB_INACTIVE } from "./PanelHeader";
+import { TAB, TAB_ACTIVE, TAB_CLOSE, TAB_INACTIVE } from "./PanelHeader";
 
 /** Open-file tabs, shown in the Editor panel header. Like browser tabs, they
  * shrink to their icons instead of scrolling. */
@@ -74,11 +74,13 @@ export function FileTabs() {
               aria-label={`Close ${basename(path)}`}
               onClick={() => actions.closeTab(path)}
               className={cn(
-                "mr-1 flex size-5 shrink-0 items-center justify-center rounded-md pointer-coarse:size-7 outline-none hover:bg-foreground/10",
-                !isActive && "hidden group-hover:flex pointer-coarse:hidden",
+                TAB_CLOSE,
+                // Keeps its place, as in VS Code, so a tab never changes width.
+                !isActive &&
+                  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 @max-[26rem]:hidden pointer-coarse:hidden",
               )}
             >
-              <X className="size-3.5" />
+              <X className="size-4" />
             </button>
           </div>
         );

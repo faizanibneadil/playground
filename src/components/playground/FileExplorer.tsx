@@ -1,15 +1,7 @@
 "use client";
 
 import { ContextMenu } from "@base-ui/react/context-menu";
-import {
-  ChevronRight,
-  FilePlus,
-  Folder,
-  FolderOpen,
-  FolderPlus,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { ChevronRight, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { LanguageIcon } from "@/components/icons/LanguageIcon";
 import {
@@ -45,7 +37,8 @@ interface MenuTarget {
   type: "file" | "folder" | "root";
 }
 
-const INDENT = 12;
+/** VS Code's: a nested name starts 8px further in. */
+const indent = (depth: number) => depth * 8 + 10;
 
 /** Inline text field used for creating and renaming. */
 function NameInput({
@@ -88,9 +81,8 @@ function NameInput({
   }
 
   return (
-    <div style={{ paddingLeft: depth * INDENT + 12 }} className="py-0.5 pr-2">
-      <div className="flex items-center gap-1.5">
-        <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
+    <div style={{ paddingLeft: indent(depth) }} className="pr-2">
+      <div className="flex h-5.5 items-center gap-1 pointer-coarse:h-10">
         {icon}
         <input
           ref={ref}
@@ -114,7 +106,7 @@ function NameInput({
             }
           }}
           className={cn(
-            "h-6 min-w-0 flex-1 rounded-md border bg-editor px-1.5 font-mono text-xs text-foreground outline-none",
+            "h-5.5 min-w-0 flex-1 border bg-editor px-1 text-[13px] text-foreground outline-none",
             error ? "border-destructive" : "border-primary",
           )}
         />
@@ -123,6 +115,20 @@ function NameInput({
         <p className="mt-1 pl-5 text-xs leading-tight text-destructive">{error}</p>
       )}
     </div>
+  );
+}
+
+/** A folder's contents, with a line down from its arrow. */
+function Branch({ depth, children }: { depth: number; children: ReactNode }) {
+  return (
+    <ul className="relative">
+      <span
+        aria-hidden
+        style={{ left: indent(depth) + 8 }}
+        className="pointer-events-none absolute inset-y-0 w-px bg-foreground/15"
+      />
+      {children}
+    </ul>
   );
 }
 
@@ -139,6 +145,7 @@ function pathForNewItem(parent: string, name: string): string {
 
 export function FileExplorer() {
   const { state, actions } = usePlayground();
+  const [projectOpen, setProjectOpen] = useState(true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [menuTarget, setMenuTarget] = useState<MenuTarget>({ path: "", type: "root" });
@@ -150,6 +157,7 @@ export function FileExplorer() {
   const allFolderPaths = allFolders(state.files, state.folders);
 
   function startCreate(kind: "new-file" | "new-folder", parent: string) {
+    setProjectOpen(true);
     if (parent) {
       setCollapsed((prev) => {
         const next = new Set(prev);
@@ -186,9 +194,9 @@ export function FileExplorer() {
         initial=""
         icon={
           isFolder ? (
-            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
           ) : (
-            <span className="size-3.5 shrink-0" />
+            <span className="size-4 shrink-0" />
           )
         }
         onCancel={() => setDraft(null)}
@@ -214,12 +222,9 @@ export function FileExplorer() {
             initial={node.name}
             icon={
               isFolder ? (
-                <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               ) : (
-                <LanguageIcon
-                  {...iconForPath(node.path)}
-                  className="size-3.5 text-[8px]"
-                />
+                <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
               )
             }
             onCancel={() => setDraft(null)}
@@ -233,7 +238,9 @@ export function FileExplorer() {
             }}
           />
           {isFolder && isOpen && (
-            <ul>{node.children.map((child) => renderNode(child, depth + 1))}</ul>
+            <Branch depth={depth}>
+              {node.children.map((child) => renderNode(child, depth + 1))}
+            </Branch>
           )}
         </li>
       );
@@ -266,48 +273,38 @@ export function FileExplorer() {
               setPendingDelete({ path: node.path, type: node.type });
             }
           }}
-          style={{ paddingLeft: depth * INDENT + 12 }}
+          style={{ paddingLeft: indent(depth) }}
           className={cn(
-            "flex h-5.5 w-full items-center gap-1.5 pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
+            "flex h-5.5 w-full items-center gap-1 pr-2 text-left text-[13px] pointer-coarse:h-10 outline-none transition-colors",
             "hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset",
             isActive ? "bg-accent text-foreground" : "text-foreground",
             isTarget && !isActive && "bg-accent/50",
           )}
         >
           {isFolder ? (
-            <>
-              <ChevronRight
-                className={cn(
-                  "size-3.5 shrink-0 text-muted-foreground transition-transform",
-                  isOpen && "rotate-90",
-                )}
-              />
-              {isOpen ? (
-                <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+            <ChevronRight
+              className={cn(
+                "size-4 shrink-0 text-muted-foreground transition-transform",
+                isOpen && "rotate-90",
               )}
-            </>
+            />
           ) : (
-            <>
-              <span className="w-3.5 shrink-0 group-data-flat/tree:hidden" />
-              <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
-            </>
+            <LanguageIcon {...iconForPath(node.path)} className="size-4 text-[8px]" />
           )}
           <span className="truncate">{node.name}</span>
         </button>
         {isFolder && isOpen && (
-          <ul>
+          <Branch depth={depth}>
             {renderDraftFor(node.path, depth + 1)}
             {node.children.map((child) => renderNode(child, depth + 1))}
-          </ul>
+          </Branch>
         )}
       </li>
     );
   }
 
   const menuItem =
-    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground data-[highlighted]:[&_svg]:text-primary-foreground data-[disabled]:opacity-40";
+    "flex w-full cursor-default items-center gap-2.5 rounded-sm px-2 h-6.5 pointer-coarse:h-10 text-[13px] text-popover-foreground outline-none select-none data-[highlighted]:bg-selection data-[disabled]:opacity-40";
   const targetFolder =
     menuTarget.type === "folder"
       ? menuTarget.path
@@ -316,7 +313,7 @@ export function FileExplorer() {
         : "";
 
   return (
-    <aside className="flex h-full flex-col" aria-label="Files">
+    <aside className="flex h-full flex-col" aria-label="Explorer">
       <PanelHeader id="files">
         <button
           type="button"
@@ -333,14 +330,30 @@ export function FileExplorer() {
           aria-label="New folder"
           onClick={() => startCreate("new-folder", currentFolder())}
           // In a narrow panel it is still in the right-click menu.
-          className={cn(PANEL_BUTTON, "@max-[12rem]:hidden")}
+          className={cn(PANEL_BUTTON, "pointer-coarse:@max-[14rem]:hidden")}
         >
           <FolderPlus className="size-4" />
         </button>
       </PanelHeader>
 
+      <button
+        type="button"
+        aria-expanded={projectOpen}
+        onClick={() => setProjectOpen((open) => !open)}
+        className="flex h-5.5 shrink-0 items-center gap-0.5 pr-2 pl-0.5 text-left text-[11px] font-bold uppercase outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:h-10"
+      >
+        <ChevronRight
+          className={cn(
+            "size-4 shrink-0 transition-transform",
+            projectOpen && "rotate-90",
+          )}
+        />
+        <span className="truncate">{state.projectName}</span>
+      </button>
+
       <ContextMenu.Root>
         <ContextMenu.Trigger
+          hidden={!projectOpen}
           className="min-h-0 flex-1 overflow-auto pb-1.5"
           onContextMenu={(e) => {
             // Right-click on empty space targets the project root.
@@ -351,16 +364,12 @@ export function FileExplorer() {
             if (e.target === e.currentTarget) setSelectedFolder("");
           }}
         >
-          <ul
-            // Without folders there is no arrow column to line up with.
-            data-flat={!tree.some((n) => n.type === "folder") || undefined}
-            className="group/tree"
-          >
+          <ul>
             {renderDraftFor("", 0)}
             {tree.map((node) => renderNode(node, 0))}
           </ul>
-          <p className="px-3 pt-3 text-xs leading-relaxed text-muted-foreground">
-            Right-click or hold a file to rename or delete it.
+          <p className="hidden px-3 pt-3 text-xs leading-relaxed text-muted-foreground pointer-coarse:block">
+            Hold a file to rename or delete it.
           </p>
         </ContextMenu.Trigger>
         <ContextMenu.Portal>

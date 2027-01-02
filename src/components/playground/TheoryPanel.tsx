@@ -141,7 +141,7 @@ export function TheoryPanel() {
             "--theory-text-font": theoryFont(fonts.text, "text").family,
           } as CSSProperties
         }
-        className="theory-notes flex h-full flex-col overflow-y-auto bg-editor outline-none"
+        className="theory-notes flex h-full flex-col overflow-y-auto bg-(--surface) outline-none"
       >
         {/* Bottom padding keeps the last lines clear of the toolbar. */}
         <div

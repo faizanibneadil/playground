@@ -9,14 +9,12 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Minus,
-  Mouse,
   PanelsTopLeft,
   Plus,
   RotateCcw,
-  Settings,
   X,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,10 +33,11 @@ import { usePlayground } from "@/context/playground-context";
 import { type ThemePreference, useTheme } from "@/context/theme-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { DEFAULT_LAYOUT, PRESETS } from "@/lib/layout";
-import { SHORTCUT_GROUPS, shortcutKeys, usePlatform } from "@/lib/shortcuts";
+import { SHORTCUT_GROUPS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { LayoutMap } from "./LayoutMap";
 import { ProjectNameField } from "./ProjectNameField";
+import { ShortcutKeys } from "./ShortcutKeys";
 import { useWorkspace } from "./workspace";
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
@@ -139,8 +138,8 @@ function LayoutSection({ onDone }: { onDone: () => void }) {
         <div className="py-3">
           <p className="text-sm font-medium">Arrangement</p>
           <p className="text-[13px] text-muted-foreground">
-            Start from one of these. Drag a panel by its name onto another one to join
-            them as tabs, and drag the lines between panels to make it yours.
+            Start from one of these. Drag a panel by its title to another place, or onto
+            another panel to join it, and drag the lines between panels to resize them.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PRESETS.map((p) => (
@@ -235,7 +234,6 @@ function EditorSection() {
 }
 
 function ShortcutsSection() {
-  const platform = usePlatform();
   return (
     <div className="grid gap-x-8 gap-y-5 py-3 sm:grid-cols-2">
       {SHORTCUT_GROUPS.map((group) => (
@@ -248,19 +246,8 @@ function ShortcutsSection() {
                 className="flex items-center justify-between gap-3 py-1.5"
               >
                 <dt className="min-w-0 text-[13px]">{s.action}</dt>
-                <dd className="flex shrink-0 gap-1">
-                  {shortcutKeys(s, platform).map((k) => (
-                    <kbd
-                      key={k}
-                      className="flex h-6 min-w-6 items-center justify-center rounded-md bg-muted px-1.5 font-sans text-[13px] text-muted-foreground"
-                    >
-                      {k === "wheel" ? (
-                        <Mouse className="size-3.5" aria-label="Wheel" />
-                      ) : (
-                        k
-                      )}
-                    </kbd>
-                  ))}
+                <dd>
+                  <ShortcutKeys shortcut={s} />
                 </dd>
               </div>
             ))}
@@ -317,8 +304,8 @@ function ProjectSection({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Everything that isn't needed while coding, behind one gear. */
-export function SettingsDialog() {
+/** Everything that isn't needed while coding, behind one gear (the trigger). */
+export function SettingsDialog({ trigger }: { trigger: ReactElement }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState("layout");
   const wide = useMediaQuery("(min-width: 640px)");
@@ -326,13 +313,7 @@ export function SettingsDialog() {
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger
-        aria-label="Settings"
-        title="Settings"
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors pointer-coarse:size-9 hover:bg-foreground/10 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Settings className="size-4" />
-      </Dialog.Trigger>
+      <Dialog.Trigger render={trigger} />
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
